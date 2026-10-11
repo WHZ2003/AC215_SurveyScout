@@ -1,0 +1,25 @@
+[project]
+name = "data-collector"
+version = "0.1.0"
+description = "SurveyScout data collection: arXiv metadata and Semantic Scholar citations into versioned raw snapshots"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "defusedxml>=0.7.1",
+    "httpx>=0.28",
+    "surveyscout-common",
+]
+
+[dependency-groups]
+test = ["pytest>=8.4", "pytest-cov>=6.2"]
+dev = [{ include-group = "test" }]
+
+[tool.uv]
+package = false # an application run with `python -m collector.cli`, not a library
+
+[tool.uv.sources]
+surveyscout-common = { path = "../common", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=collector --cov-report=term-missing"

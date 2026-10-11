@@ -1,0 +1,18 @@
+# The build context of the Python services is src/, so that each image can include src/common.
+# Nothing here is needed inside an image (L04): local environments, caches, tests' outputs,
+# the frontend's node_modules, data and secrets.
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.coverage
+**/htmlcov
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+**/secrets
+**/*service-account*.json
+**/.DS_Store
+frontend-app

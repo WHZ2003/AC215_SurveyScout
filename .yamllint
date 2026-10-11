@@ -1,0 +1,8 @@
+# Settings for yamllint, which checks every YAML file in the repository (L09).
+extends: default
+ignore-from-file: .gitignore
+rules:
+  line-length: {max: 120}
+  document-start: disable  # a file need not start with a line of three dashes
+  truthy:
+    check-keys: false      # GitHub Actions and compose use keys such as `on:`

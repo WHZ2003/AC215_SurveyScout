@@ -1,0 +1,40 @@
+# Secrets and machine-specific settings never enter git (L04, L10). Keys live in ../secrets/
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*service-account*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+npm-debug.log*
+
+# Data: DVC tracks it (see docs/data_versioning.md). Only the .dvc pointer files and the README are in git
+/data/*
+!/data/README.md
+!/data/*.dvc
+!/data/.gitignore
+
+# Outputs of runs and evaluations
+outputs/
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/

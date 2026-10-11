@@ -1,0 +1,473 @@
+{
+    "run_id": "56a1d6006b97",
+    "status": "done",
+    "config": {
+        "question": "How is long-context retrieval in large language models evaluated, and how does it compare with RAG?",
+        "max_rounds": 3,
+        "k_per_query": 12,
+        "accept_threshold": 0.7,
+        "reject_threshold": 0.3,
+        "novelty_stop": 0.1,
+        "max_llm_calls": 80,
+        "max_cards": 60,
+        "year_max": null,
+        "categories": null
+    },
+    "providers": {
+        "llm": "offline",
+        "relevance": "offline"
+    },
+    "subtopics": [
+        {
+            "id": "s1",
+            "name": "Overview",
+            "description": "",
+            "queries": [],
+            "tried": [
+                "How is long-context retrieval in large language models evaluated, and how does it compare with RAG?",
+                "long-context retrieval large language models evaluated compare RAG"
+            ],
+            "retrieved": 15,
+            "accepted": 10,
+            "novelty": [
+                0.667
+            ],
+            "sparse": true
+        },
+        {
+            "id": "s2",
+            "name": "How is long-context retrieval in large language models evaluated",
+            "description": "",
+            "queries": [],
+            "tried": [
+                "long-context retrieval large language models evaluated",
+                "long-context retrieval large language models evaluated methods"
+            ],
+            "retrieved": 2,
+            "accepted": 2,
+            "novelty": [
+                1.0
+            ],
+            "sparse": true
+        },
+        {
+            "id": "s3",
+            "name": "how does it compare with RAG",
+            "description": "",
+            "queries": [],
+            "tried": [
+                "compare RAG",
+                "compare RAG methods",
+                "compare RAG evaluation"
+            ],
+            "retrieved": 15,
+            "accepted": 0,
+            "novelty": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "sparse": false
+        }
+    ],
+    "cards": [
+        {
+            "arxiv_id": "2501.01880",
+            "title": "Long Context vs. RAG for LLMs: An Evaluation and Revisits",
+            "year": 2024,
+            "subtopic_id": "s1",
+            "relevance": 0.622,
+            "decided_by": "offline",
+            "found_by": "How is long-context retrieval in large language models evaluated, and how does it compare with RAG?",
+            "contribution": "Extending context windows (i.e., Long Context, LC) and using retrievers to selectively access relevant information (i.e., Retrieval-Augmented Generation, RAG) are the two main strategies to enable LLMs to incorporate extremely long external contexts.",
+            "method": "Not stated in the abstract.",
+            "key_result": "We show that LC generally outperforms RAG in question-answering benchmarks, especially for Wikipedia-based questions.",
+            "limitation": "However, RAG has advantages in dialogue-based and general question queries.",
+            "card_source": "library:heuristic"
+        },
+        {
+            "arxiv_id": "2501.00353",
+            "title": "RAG-Instruct: Boosting LLMs with Diverse Retrieval-Augmented Instructions",
+            "year": 2024,
+            "subtopic_id": "s1",
+            "relevance": 0.563,
+            "decided_by": "offline",
+            "found_by": "How is long-context retrieval in large language models evaluated, and how does it compare with RAG?",
+            "contribution": "Retrieval-Augmented Generation (RAG) has emerged as a key paradigm for enhancing large language models (LLMs) by incorporating external knowledge.",
+            "method": "To address these limitations, we propose RAG-Instruct, a general method for synthesizing diverse and high-quality RAG instruction data based on any source corpus.",
+            "key_result": "Experiments demonstrate that RAG-Instruct effectively enhances LLMs' RAG capabilities, achieving strong zero-shot performance and significantly outperforming various RAG baselines across a diverse set of tasks.",
+            "limitation": "However, current RAG methods face two limitations: (1) they only cover limited RAG scenarios.",
+            "card_source": "library:heuristic"
+        },
+        {
+            "arxiv_id": "2501.00593",
+            "title": "Setting Standards in Turkish NLP: TR-MMLU for Large Language Model Evaluation",
+            "year": 2024,
+            "subtopic_id": "s1",
+            "relevance": 0.5323,
+            "decided_by": "offline",
+            "found_by": "How is long-context retrieval in large language models evaluated, and how does it compare with RAG?",
+            "contribution": "Language models have made remarkable advancements in understanding and generating human language, achieving notable success across a wide array of applications.",
+            "method": "To address this gap, we introduce the Turkish MMLU (TR-MMLU) benchmark, a comprehensive evaluation framework designed to assess the linguistic and conceptual capabilities of large language models (LLMs) in Turkish.",
+            "key_result": "Language models have made remarkable advancements in understanding and generating human language, achieving notable success across a wide array of applications.",
+            "limitation": "However, evaluating these models remains a significant challenge, particularly for resource-limited languages such as Turkish.",
+            "card_source": "library:heuristic"
+        },
+        {
+            "arxiv_id": "2412.20595",
+            "title": "Controlling Out-of-Domain Gaps in LLMs for Genre Classification and Generated Text Detection",
+            "year": 2024,
+            "subtopic_id": "s1",
+            "relevance": 0.5109,
+            "decided_by": "offline",
+            "found_by": "How is long-context retrieval in large language models evaluated, and how does it compare with RAG?",
+            "contribution": "This study demonstrates that the modern generation of Large Language Models (LLMs, such as GPT-4) suffers from the same out-of-domain (OOD) performance gap observed in prior research on pre-trained Language Models (PLMs, such as BERT).",
+            "method": "To address this, we introduce a method that controls which predictive indicators are used and which are excluded during classification.",
+            "key_result": "Our results show that when demonstration examples for In-Context Learning (ICL) come from one domain (e.g., travel) and the system is tested on another domain (e.g., history), classification performance declines significantly.",
+            "limitation": "Not stated in the abstract.",
+            "card_source": "library:heuristic"
+        },
+        {
+            "arxiv_id": "2412.20440",
+            "title": "Enhancing Entertainment Translation for Indian Languages using Adaptive Context, Style and LLMs",
+            "year": 2024,
+            "subtopic_id": "s1",
+            "relevance": 0.5035,
+            "decided_by": "offline",
+            "found_by": "How is long-context retrieval in large language models evaluated, and how does it compare with RAG?",
+            "contribution": "We address the challenging task of neural machine translation (NMT) in the entertainment domain, where the objective is to automatically translate a given dialogue from a source language content to a target language.",
+            "method": "We demonstrate their significance through several examples and propose a novel framework for entertainment translation, which, to our knowledge, is the first of its kind.",
+            "key_result": "We demonstrate the effectiveness of our algorithm through various numerical studies and observe significant improvement in the COMET scores over various state-of-the-art LLMs.",
+            "limitation": "Not stated in the abstract.",
+            "card_source": "library:heuristic"
+        },
+        {
+            "arxiv_id": "2412.20309",
+            "title": "Understanding the Impact of Confidence in Retrieval Augmented Generation: A Case Study in the Medical Domain",
+            "year": 2024,
+            "subtopic_id": "s1",
+            "relevance": 0.5011,
+            "decided_by": "offline",
+            "found_by": "How is long-context retrieval in large language models evaluated, and how does it compare with RAG?",
+            "contribution": "Retrieval Augmented Generation (RAG) complements the knowledge of Large Language Models (LLMs) by leveraging external information to enhance response accuracy for queries.",
+            "method": "This approach is widely applied in several fields by taking its advantage of injecting the most up-to-date information, and researchers are focusing on understanding and improving this aspect to unlock the full potential of RAG in such high-stakes applications.",
+            "key_result": "This approach is widely applied in several fields by taking its advantage of injecting the most up-to-date information, and researchers are focusing on understanding and improving this aspect to unlock the full potential of RAG in such high-stakes applications.",
+            "limitation": "However, despite the potential of RAG to address these needs, the mechanisms behind the confidence levels of its outputs remain underexplored.",
+            "card_source": "library:heuristic"
+        },
+        {
+            "arxiv_id": "2412.20412",
+            "title": "Multi-Objective Large Language Model Unlearning",
+            "year": 2024,
+            "subtopic_id": "s1",
+            "relevance": 0.5,
+            "decided_by": "offline",
+            "found_by": "How is long-context retrieval in large language models evaluated, and how does it compare with RAG?",
+            "contribution": "Machine unlearning in the domain of large language models (LLMs) has attracted great attention recently, which aims to effectively eliminate undesirable behaviors from LLMs without full retraining from scratch.",
+            "method": "In this paper, we explore the Gradient Ascent (GA) approach in LLM unlearning, which is a proactive way to decrease the prediction probability of the model on the target data in order to remove their influence.",
+            "key_result": "Our empirical results verify that MoLLM outperforms the SOTA GA-based LLM unlearning methods in terms of unlearning effect and model utility preservation.",
+            "limitation": "We analyze two challenges that render the process impractical: gradient explosion and catastrophic forgetting.",
+            "card_source": "library:heuristic"
+        },
+        {
+            "arxiv_id": "2501.00332",
+            "title": "MAIN-RAG: Multi-Agent Filtering Retrieval-Augmented Generation",
+            "year": 2024,
+            "subtopic_id": "s1",
+            "relevance": 0.5352,
+            "decided_by": "offline",
+            "found_by": "long-context retrieval large language models evaluated compare RAG",
+            "contribution": "Large Language Models (LLMs) are becoming essential tools for various natural language processing tasks but often suffer from generating outdated or incorrect information.",
+            "method": "To tackle this problem, we propose Multi-Agent Filtering Retrieval-Augmented Generation (MAIN-RAG), a training-free RAG framework that leverages multiple LLM agents to collaboratively filter and score retrieved documents.",
+            "key_result": "Experimental results across four QA benchmarks demonstrate that MAIN-RAG consistently outperforms traditional RAG approaches, achieving a 2-11% improvement in answer accuracy while reducing the number of irrelevant retrieved documents.",
+            "limitation": "However, the existing RAG systems frequently struggle with the quality of retrieval documents, as irrelevant or noisy documents degrade performance, increase computational overhead, and undermine response reliability.",
+            "card_source": "library:heuristic"
+        },
+        {
+            "arxiv_id": "2412.20212",
+            "title": "Building a Rich Dataset to Empower the Persian Question Answering Systems",
+            "year": 2024,
+            "subtopic_id": "s1",
+            "relevance": 0.5243,
+            "decided_by": "offline",
+            "found_by": "long-context retrieval large language models evaluated compare RAG",
+            "contribution": "Question answering systems provide short, precise, and specific answers to questions.",
+            "method": "Not stated in the abstract.",
+            "key_result": "Not stated in the abstract.",
+            "limitation": "Not stated in the abstract.",
+            "card_source": "library:heuristic"
+        },
+        {
+            "arxiv_id": "2412.20597",
+            "title": "GliLem: Leveraging GliNER for Contextualized Lemmatization in Estonian",
+            "year": 2024,
+            "subtopic_id": "s1",
+            "relevance": 0.5203,
+            "decided_by": "offline",
+            "found_by": "long-context retrieval large language models evaluated compare RAG",
+            "contribution": "We present GliLem -- a novel hybrid lemmatization system for Estonian that enhances the highly accurate rule-based morphological analyzer Vabamorf with an external disambiguation module based on GliNER -- an open vocabulary NER model that is able to match text spans with text labels in natural language.",
+            "method": "We present GliLem -- a novel hybrid lemmatization system for Estonian that enhances the highly accurate rule-based morphological analyzer Vabamorf with an external disambiguation module based on GliNER -- an open vocabulary NER model that is able to match text spans with text labels in natural language.",
+            "key_result": "We leverage the flexibility of a pre-trained GliNER model to improve the lemmatization accuracy of Vabamorf by 10% compared to its original disambiguation module and achieve an improvement over the token classification-based baseline.",
+            "limitation": "Not stated in the abstract.",
+            "card_source": "library:heuristic"
+        },
+        {
+            "arxiv_id": "2501.00097",
+            "title": "CaseSumm: A Large-Scale Dataset for Long-Context Summarization from U.S. Supreme Court Opinions",
+            "year": 2024,
+            "subtopic_id": "s2",
+            "relevance": 0.5511,
+            "decided_by": "offline",
+            "found_by": "long-context retrieval large language models evaluated",
+            "contribution": "This paper introduces CaseSumm, a novel dataset for long-context summarization in the legal domain that addresses the need for longer and more complex datasets for summarization evaluation.",
+            "method": "Not stated in the abstract.",
+            "key_result": "Our evaluation shows Mistral 7b, a smaller open-source model, outperforms larger models on most automatic metrics and successfully generates syllabus-like summaries.",
+            "limitation": "These findings demonstrate the limitations of current automatic evaluation methods for legal summarization and highlight the critical role of human evaluation in assessing summary quality, particularly in complex, high-stakes domains.",
+            "card_source": "library:heuristic"
+        },
+        {
+            "arxiv_id": "2412.20677",
+            "title": "Align Attention Heads Before Merging Them: An Effective Way for Converting MHA to GQA",
+            "year": 2024,
+            "subtopic_id": "s2",
+            "relevance": 0.5411,
+            "decided_by": "offline",
+            "found_by": "long-context retrieval large language models evaluated",
+            "contribution": "Large language models (LLMs) have demonstrated exceptional performance across diverse natural language processing tasks.",
+            "method": "In this work, we propose a cost-effective method for converting MHA into GQA with any compression ratio of KV heads.",
+            "key_result": "The key point of our method lies in the application of Procrustes analysis to the attention heads, which enhances the similarity among attention heads while preserving computational invariance, thereby improving the model's post-training performance.",
+            "limitation": "However, as the model size and the input sequence's length increase, the linearly increasing key-value (KV) cache significantly degrades inference throughput.",
+            "card_source": "library:heuristic"
+        }
+    ],
+    "rejected": [
+        "2501.00330",
+        "2501.00343",
+        "2412.19966",
+        "2501.00233",
+        "2412.20061",
+        "2412.19906",
+        "2501.00560",
+        "2501.00045",
+        "2501.00309",
+        "2412.20834",
+        "2412.21199",
+        "2501.00269",
+        "2502.15694",
+        "2501.00054",
+        "2412.20127",
+        "2412.21061",
+        "2412.20984",
+        "2501.00257",
+        "2501.00273",
+        "2501.00119"
+    ],
+    "seen": [
+        "2501.01880",
+        "2501.00353",
+        "2501.00593",
+        "2412.20595",
+        "2412.20440",
+        "2412.20309",
+        "2412.20412",
+        "2501.00330",
+        "2501.00343",
+        "2412.19966",
+        "2501.00233",
+        "2412.20061",
+        "2501.00332",
+        "2412.20212",
+        "2412.20597",
+        "2501.00097",
+        "2412.20677",
+        "2412.19906",
+        "2501.00560",
+        "2501.00045",
+        "2501.00309",
+        "2412.20834",
+        "2412.21199",
+        "2501.00269",
+        "2502.15694",
+        "2501.00054",
+        "2412.20127",
+        "2412.21061",
+        "2412.20984",
+        "2501.00257",
+        "2501.00273",
+        "2501.00119"
+    ],
+    "budget": {
+        "llm_calls": 0,
+        "relevance_calls": 32,
+        "tool_calls": 19,
+        "rounds": 3
+    },
+    "events": [
+        {
+            "at": "2026-10-11T20:48:06.337420Z",
+            "kind": "plan",
+            "message": "3 subtopics",
+            "data": {
+                "subtopics": [
+                    "Overview",
+                    "How is long-context retrieval in large language models evaluated",
+                    "how does it compare with RAG"
+                ]
+            }
+        },
+        {
+            "at": "2026-10-11T20:48:06.462374Z",
+            "kind": "search",
+            "message": "Overview: 'How is long-context retrieval in large language models evaluated, and how does it compare with RAG?' -> 12 new of 12",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.488929Z",
+            "kind": "screen",
+            "message": "Overview: accepted 7 of 12",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.526326Z",
+            "kind": "search",
+            "message": "Overview: 'long-context retrieval large language models evaluated compare RAG' -> 3 new of 12",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.538581Z",
+            "kind": "screen",
+            "message": "Overview: accepted 3 of 3",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.570082Z",
+            "kind": "search",
+            "message": "How is long-context retrieval in large language models evaluated: 'long-context retrieval large language models evaluated' -> 2 new of 12",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.576525Z",
+            "kind": "screen",
+            "message": "How is long-context retrieval in large language models evaluated: accepted 2 of 2",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.607810Z",
+            "kind": "search",
+            "message": "how does it compare with RAG: 'compare RAG' -> 7 new of 12",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.607854Z",
+            "kind": "screen",
+            "message": "how does it compare with RAG: accepted 0 of 7",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.607865Z",
+            "kind": "round",
+            "message": "round 1: 12 accepted of 24 new",
+            "data": {
+                "novelty": 0.5
+            }
+        },
+        {
+            "at": "2026-10-11T20:48:06.650566Z",
+            "kind": "search",
+            "message": "how does it compare with RAG: 'compare RAG methods' -> 5 new of 12",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.650612Z",
+            "kind": "screen",
+            "message": "how does it compare with RAG: accepted 0 of 5",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.681330Z",
+            "kind": "search",
+            "message": "How is long-context retrieval in large language models evaluated: 'long-context retrieval large language models evaluated methods' -> 0 new of 12",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.681367Z",
+            "kind": "round",
+            "message": "round 2: 0 accepted of 5 new",
+            "data": {
+                "novelty": 0.0
+            }
+        },
+        {
+            "at": "2026-10-11T20:48:06.727642Z",
+            "kind": "search",
+            "message": "how does it compare with RAG: 'compare RAG evaluation' -> 3 new of 12",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.727661Z",
+            "kind": "screen",
+            "message": "how does it compare with RAG: accepted 0 of 3",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.727668Z",
+            "kind": "round",
+            "message": "round 3: 0 accepted of 3 new",
+            "data": {
+                "novelty": 0.0
+            }
+        },
+        {
+            "at": "2026-10-11T20:48:06.727670Z",
+            "kind": "stop",
+            "message": "coverage saturated",
+            "data": {}
+        },
+        {
+            "at": "2026-10-11T20:48:06.727783Z",
+            "kind": "done",
+            "message": "12 papers in the review",
+            "data": {}
+        }
+    ],
+    "report": {
+        "question": "How is long-context retrieval in large language models evaluated, and how does it compare with RAG?",
+        "sections": [
+            {
+                "subtopic_id": "s1",
+                "heading": "Overview",
+                "text": "- [2501.01880] Long Context vs. RAG for LLMs: An Evaluation and Revisits (2024): Extending context windows (i.e., Long Context, LC) and using retrievers to selectively access relevant information (i.e., Retrieval-Augmented Generation, RAG) are the two main strategies to enable LLMs to incorporate extremely long external contexts.\n- [2501.00353] RAG-Instruct: Boosting LLMs with Diverse Retrieval-Augmented Instructions (2024): Retrieval-Augmented Generation (RAG) has emerged as a key paradigm for enhancing large language models (LLMs) by incorporating external knowledge.\n- [2501.00593] Setting Standards in Turkish NLP: TR-MMLU for Large Language Model Evaluation (2024): Language models have made remarkable advancements in understanding and generating human language, achieving notable success across a wide array of applications.\n- [2412.20595] Controlling Out-of-Domain Gaps in LLMs for Genre Classification and Generated Text Detection (2024): This study demonstrates that the modern generation of Large Language Models (LLMs, such as GPT-4) suffers from the same out-of-domain (OOD) performance gap observed in prior research on pre-trained Language Models (PLMs, such as BERT).\n- [2412.20440] Enhancing Entertainment Translation for Indian Languages using Adaptive Context, Style and LLMs (2024): We address the challenging task of neural machine translation (NMT) in the entertainment domain, where the objective is to automatically translate a given dialogue from a source language content to a target language.\n- [2412.20309] Understanding the Impact of Confidence in Retrieval Augmented Generation: A Case Study in the Medical Domain (2024): Retrieval Augmented Generation (RAG) complements the knowledge of Large Language Models (LLMs) by leveraging external information to enhance response accuracy for queries.\n- [2412.20412] Multi-Objective Large Language Model Unlearning (2024): Machine unlearning in the domain of large language models (LLMs) has attracted great attention recently, which aims to effectively eliminate undesirable behaviors from LLMs without full retraining from scratch.\n- [2501.00332] MAIN-RAG: Multi-Agent Filtering Retrieval-Augmented Generation (2024): Large Language Models (LLMs) are becoming essential tools for various natural language processing tasks but often suffer from generating outdated or incorrect information.\n- [2412.20212] Building a Rich Dataset to Empower the Persian Question Answering Systems (2024): Question answering systems provide short, precise, and specific answers to questions.\n- [2412.20597] GliLem: Leveraging GliNER for Contextualized Lemmatization in Estonian (2024): We present GliLem -- a novel hybrid lemmatization system for Estonian that enhances the highly accurate rule-based morphological analyzer Vabamorf with an external disambiguation module based on GliNER -- an open vocabulary NER model that is able to match text spans with text labels in natural language.",
+                "citations": [
+                    "2501.01880",
+                    "2501.00353",
+                    "2501.00593",
+                    "2412.20595",
+                    "2412.20440",
+                    "2412.20309",
+                    "2412.20412",
+                    "2501.00332",
+                    "2412.20212",
+                    "2412.20597"
+                ]
+            },
+            {
+                "subtopic_id": "s2",
+                "heading": "How is long-context retrieval in large language models evaluated",
+                "text": "- [2501.00097] CaseSumm: A Large-Scale Dataset for Long-Context Summarization from U.S. Supreme Court Opinions (2024): This paper introduces CaseSumm, a novel dataset for long-context summarization in the legal domain that addresses the need for longer and more complex datasets for summarization evaluation.\n- [2412.20677] Align Attention Heads Before Merging Them: An Effective Way for Converting MHA to GQA (2024): Large language models (LLMs) have demonstrated exceptional performance across diverse natural language processing tasks.",
+                "citations": [
+                    "2501.00097",
+                    "2412.20677"
+                ]
+            }
+        ],
+        "coverage": {
+            "s1": 10,
+            "s2": 2,
+            "s3": 0
+        },
+        "removed_citations": [],
+        "partial": false,
+        "written_by": "offline"
+    },
+    "error": null
+}

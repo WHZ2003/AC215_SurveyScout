@@ -1,0 +1,172 @@
+# SurveyScout: the whole pipeline and app with one command (MS2).
+#
+#   docker compose up --build     (or: make run)
+#
+# Order, enforced by depends_on conditions (L04):
+#   postgres, chromadb (healthy) -> data-collector (completes) -> data-processor (completes)
+#   -> mcp-service (healthy) -> api-service (healthy) -> frontend-app
+#
+# Settings come from .env when it exists (copy .env.example): Compose reads .env only to fill the
+# ${VAR} values below; each service then gets them through `environment:` (L04: build time vs run
+# time). With no .env at all, everything runs offline with local models and no API keys.
+name: surveyscout
+
+x-python-env: &python-env
+  DATA_DIR: /data
+  DATABASE_URL: postgresql+psycopg://surveyscout:${POSTGRES_PASSWORD:-surveyscout}@postgres:5432/surveyscout
+  CHROMA_HOST: chromadb
+  CHROMA_PORT: "8000"
+  ANONYMIZED_TELEMETRY: "False"
+  GOOGLE_APPLICATION_CREDENTIALS: /secrets/surveyscout-service-account.json
+  GCP_PROJECT: ${GCP_PROJECT:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.6-luna}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: surveyscout
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-surveyscout}
+      POSTGRES_DB: surveyscout
+    volumes:
+      - postgres_data:/var/lib/postgresql/data  # database files: a named volume (L02)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U surveyscout -d surveyscout"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  chromadb:
+    image: chromadb/chroma:1.5.9  # the same version as the chromadb client in the uv.lock files
+    environment:
+      IS_PERSISTENT: "TRUE"
+      ANONYMIZED_TELEMETRY: "FALSE"
+    volumes:
+      - chroma_data:/data
+    ports:
+      - "127.0.0.1:8001:8000"  # only for inspecting the collections from the laptop
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/8000"]  # the image has bash, not curl
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  data-collector:
+    build:
+      context: ./src
+      dockerfile: data-collector/Dockerfile
+    command: ["all"]
+    environment:
+      DATA_DIR: /data
+      COLLECT_CATEGORIES: ${COLLECT_CATEGORIES:-cs.CL,cs.LG}
+      COLLECT_DATE_FROM: ${COLLECT_DATE_FROM:-2024-01-01}
+      COLLECT_DATE_TO: ${COLLECT_DATE_TO:-2024-12-31}
+      COLLECT_MAX_RESULTS: ${COLLECT_MAX_RESULTS:-500}
+      COLLECT_REFERENCES: ${COLLECT_REFERENCES:-true}
+      S2_API_KEY: ${S2_API_KEY:-}
+    volumes:
+      - ./data:/data  # raw snapshots land in the repository's data/, versioned by DVC
+    restart: "no"
+
+  data-processor:
+    build:
+      context: ./src
+      dockerfile: data-processor/Dockerfile
+    command: ["all"]
+    environment:
+      <<: *python-env
+      EMBEDDER: ${EMBEDDER:-minilm}
+      CHUNK_METHOD: ${CHUNK_METHOD:-recursive}
+      CHUNK_SIZE: ${CHUNK_SIZE:-1000}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-100}
+      CARD_PROVIDER: ${CARD_PROVIDER:-heuristic}
+      CARD_LIMIT: ${CARD_LIMIT:-}
+    volumes:
+      - ./data:/data
+      - model_cache:/home/app/.cache  # the local embedding model, downloaded once
+      - ${SECRETS_DIR:-../secrets}:/secrets:ro  # only used by the vertex embedder
+    depends_on:
+      data-collector:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      chromadb:
+        condition: service_healthy
+    restart: "no"
+
+  mcp-service:
+    build:
+      context: ./src
+      dockerfile: mcp-service/Dockerfile
+    environment:
+      <<: *python-env
+      MCP_PORT: "8080"
+    volumes:
+      - ./data:/data:ro  # the library is read-only for every reader
+      - model_cache:/home/app/.cache
+      - ${SECRETS_DIR:-../secrets}:/secrets:ro
+    ports:
+      - "127.0.0.1:8080:8080"  # for the Codex baseline and MCP inspectors on the laptop
+    depends_on:
+      data-processor:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
+
+  api-service:
+    build:
+      context: ./src/api-service
+    environment:
+      MCP_URL: http://mcp-service:8080/mcp
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.6-luna}
+      TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+      JEV_MODEL: ${JEV_MODEL:-jev-latest}
+      LLM_PROVIDER: ${LLM_PROVIDER:-auto}
+      RELEVANCE_PROVIDER: ${RELEVANCE_PROVIDER:-auto}
+      ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    ports:
+      - "127.0.0.1:9000:9000"
+    depends_on:
+      mcp-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  frontend-app:
+    build:
+      context: ./src/frontend-app
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:9000}  # the browser calls the API
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api-service:
+        condition: service_healthy
+
+  # A tool, not part of `up`: `docker compose run --rm data-versioning` (or make data-version)
+  data-versioning:
+    profiles: ["tools"]
+    build:
+      context: ./src/data-versioning
+    working_dir: /repo
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /secrets/surveyscout-service-account.json
+    volumes:
+      - .:/repo
+      - ${SECRETS_DIR:-../secrets}:/secrets:ro
+    stdin_open: true
+    tty: true
+
+volumes:
+  postgres_data:
+  chroma_data:
+  model_cache:

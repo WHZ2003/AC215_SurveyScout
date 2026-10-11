@@ -1,0 +1,30 @@
+[project]
+name = "mcp-service"
+version = "0.1.0"
+description = "SurveyScout library tools over MCP: semantic search, keyword grep, metadata filters, citation graph"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "chromadb>=1.1",
+    "fastmcp>=2.12",
+    "psycopg[binary]>=3.2",
+    "sqlalchemy>=2.0.40",
+    "surveyscout-common[db,embeddings]",
+]
+
+[dependency-groups]
+test = ["pytest>=8.4", "pytest-cov>=6.2"]
+dev = [{ include-group = "test" }]
+
+[tool.uv]
+# cryptography 47+ (pulled in by fastmcp -> mcp) dies with "Illegal instruction" in Docker Desktop
+# on Apple M4 (tested 2026-10-11, Docker Engine 24.0.7); 46.0.3 works. Remove when no longer needed.
+constraint-dependencies = ["cryptography<47"]
+package = false # an application run with `python -m mcp_server.server`, not a library
+
+[tool.uv.sources]
+surveyscout-common = { path = "../common", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=mcp_server --cov-report=term-missing"

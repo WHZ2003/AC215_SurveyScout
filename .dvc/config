@@ -1,0 +1,5 @@
+[core]
+    remote = surveyscout-gcs
+    autostage = false
+['remote "surveyscout-gcs"']
+    url = gs://ac215-surveyscout-data/dvc_store

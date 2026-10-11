@@ -1,0 +1,9 @@
+# Development image: Node and a shell; the code is mounted, `npm run dev` hot-reloads (course pattern)
+FROM node:20-alpine
+# hadolint asks for pinned apk versions (DL3018). Alpine replaces a package with each fix, so a
+# pinned version stops building within weeks; the pinned base image is the pin
+# hadolint ignore=DL3018
+RUN apk add --no-cache bash
+WORKDIR /app
+EXPOSE 3000
+ENTRYPOINT ["/bin/bash"]

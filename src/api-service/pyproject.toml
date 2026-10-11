@@ -1,0 +1,28 @@
+[project]
+name = "api-service"
+version = "0.1.0"
+description = "SurveyScout API: the review workflow (planner, retrieval, Jev relevance, cards, report) behind FastAPI"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.118",
+    "fastmcp>=2.12",
+    "httpx>=0.28",
+    "openai>=1.100",
+    "pydantic>=2.11",
+    "uvicorn[standard]>=0.35",
+]
+
+[dependency-groups]
+test = ["pytest>=8.4", "pytest-cov>=6.2"]
+dev = [{ include-group = "test" }]
+
+[tool.uv]
+# cryptography 47+ (pulled in by fastmcp -> mcp) dies with "Illegal instruction" in Docker Desktop
+# on Apple M4 (tested 2026-10-11, Docker Engine 24.0.7); 46.0.3 works. Remove when no longer needed.
+constraint-dependencies = ["cryptography<47"]
+package = false # an application served by uvicorn, not a library
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=api --cov-report=term-missing"

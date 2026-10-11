@@ -1,0 +1,10 @@
+# Not needed in the image (L04): local environment, caches, tests, secrets
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+tests
+.env
+.env.*

@@ -1,0 +1,36 @@
+# docker compose logs data-collector data-processor (download progress bars removed)
+# Two runs: the first reused existing chunks; the second ran after data/processed was deleted.
+# The very first run downloaded 500 papers from arXiv and 15,824 citation edges from Semantic Scholar.
+2026-10-11 20:43:08,847 INFO processor.library: Library library-20261011-6dccef67: {'papers': 500, 'citations': 15824, 'citations_within_library': 11, 'cards': 500}
+2026-10-11 20:43:08,922 INFO processor.cards: Cards written by heuristic: 0 new, 500 total
+2026-10-11 20:43:11,671 INFO processor.library: Library library-20261011-6dccef67: {'papers': 500, 'citations': 15824, 'citations_within_library': 11, 'cards': 500}
+2026-10-11 20:43:13,728 INFO processor.database: Database loaded: {'papers': 500, 'authors': 2371, 'paper_authors': 2509, 'paper_categories': 1208, 'citations': 15824, 'cards': 500}
+2026-10-11 20:43:13,744 INFO processor.indexing: Chunks are up to date (chunks-20261011-42222593)
+2026-10-11 20:43:15,434 INFO processor.indexing: Embeddings are up to date (embeddings-20261011-2a9eec12)
+2026-10-11 20:43:15,755 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/auth/identity "HTTP/1.1 200 OK"
+2026-10-11 20:43:15,867 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant "HTTP/1.1 200 OK"
+2026-10-11 20:43:15,895 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database "HTTP/1.1 200 OK"
+2026-10-11 20:43:16,047 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database/collections "HTTP/1.1 200 OK"
+2026-10-11 20:43:16,119 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database/collections/papers-recursive-minilm "HTTP/1.1 200 OK"
+2026-10-11 20:43:16,218 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database/collections/08c6b70f-2bca-495a-a8c1-1859b2ddebc4/count?read_level=index_and_wal "HTTP/1.1 200 OK"
+2026-10-11 20:43:16,219 INFO processor.indexing: Collection papers-recursive-minilm is up to date (1138 chunks)
+2026-10-11 20:43:16,220 INFO processor: Pipeline done: library library-20261011-6dccef67, {'papers': 500, 'citations': 15824, 'citations_within_library': 11, 'cards': 500}
+2026-10-11 20:44:10,133 INFO processor.library: Library library-20261011-6dccef67: {'papers': 500, 'citations': 15824, 'citations_within_library': 11, 'cards': 500}
+2026-10-11 20:44:10,151 INFO processor.cards: Cards written by heuristic: 0 new, 500 total
+2026-10-11 20:44:10,442 INFO processor.library: Library library-20261011-6dccef67: {'papers': 500, 'citations': 15824, 'citations_within_library': 11, 'cards': 500}
+2026-10-11 20:44:11,149 INFO processor.database: Database loaded: {'papers': 500, 'authors': 2371, 'paper_authors': 2509, 'paper_categories': 1208, 'citations': 15824, 'cards': 500}
+2026-10-11 20:44:11,174 INFO processor.indexing: Chunked 500 papers into 1138 chunks
+2026-10-11 20:44:11,668 INFO processor.indexing: Embedding 1138 chunks with minilm
+2026-10-11 20:44:33,360 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/auth/identity "HTTP/1.1 200 OK"
+2026-10-11 20:44:33,375 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant "HTTP/1.1 200 OK"
+2026-10-11 20:44:33,376 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database "HTTP/1.1 200 OK"
+2026-10-11 20:44:33,379 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database/collections "HTTP/1.1 200 OK"
+2026-10-11 20:44:33,593 INFO httpx: HTTP Request: DELETE http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database/collections/papers-recursive-minilm "HTTP/1.1 200 OK"
+2026-10-11 20:44:33,715 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/pre-flight-checks "HTTP/1.1 200 OK"
+2026-10-11 20:44:34,447 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database/collections/4c61e219-56d5-4d9c-a2f6-88c378fb25bc/count?read_level=index_and_wal "HTTP/1.1 200 OK"
+2026-10-11 20:44:34,447 INFO processor.indexing: Loaded 1138 chunks into papers-recursive-minilm
+2026-10-11 20:44:34,451 INFO processor: Pipeline done: library library-20261011-6dccef67, {'papers': 500, 'citations': 15824, 'citations_within_library': 11, 'cards': 500}
+2026-10-11 20:43:04,826 INFO collector.snapshots: Reusing arxiv-20261011-471b9b36: same parameters (use --force to collect again)
+2026-10-11 20:43:04,831 INFO collector.snapshots: Reusing s2-20261011-6850c5f7: same parameters (use --force to collect again)
+2026-10-11 20:44:09,118 INFO collector.snapshots: Reusing arxiv-20261011-471b9b36: same parameters (use --force to collect again)
+2026-10-11 20:44:09,118 INFO collector.snapshots: Reusing s2-20261011-6850c5f7: same parameters (use --force to collect again)

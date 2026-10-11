@@ -1,0 +1,149 @@
+import asyncio
+
+from api.harness import context, planner, synthesizer
+from api.harness.carder import library_card
+from api.harness.contracts import Card, RunConfig, RunState, Subtopic
+from api.harness.loop import Harness
+from api.harness.relevance import LLMDecider, OfflineDecider
+from tests.fakes import FakeLibrary, FakeLLM, entry
+
+
+def run(config=None, llm=None, decider=None, library=None):
+    state = RunState(
+        run_id="t", config=config or RunConfig(question="How is long-context retrieval evaluated?")
+    )
+    library = library or FakeLibrary()
+    harness = Harness(state, library, llm, decider or OfflineDecider())
+    return asyncio.run(harness.run()), library
+
+
+def test_offline_run_completes_with_a_verified_report():
+    state, library = run()
+    assert state.status == "done", state.error
+    accepted = {c.arxiv_id for c in state.cards}
+    assert "2401.00001" in accepted
+    assert "2401.00004" not in accepted  # similarity 0.12 is rejected
+    assert state.report.written_by == "offline"
+    cited = {i for s in state.report.sections for i in s.citations}
+    assert cited <= accepted
+    assert all(c.card_source == "library:heuristic" for c in state.cards)
+    assert ("read_paper", {"arxiv_id": "2401.00001"}) in library.calls
+    assert state.budget.tool_calls == len(library.calls)
+    assert [e.kind for e in state.events][0] == "plan"
+    assert state.events[-1].kind == "done"
+
+
+def test_papers_are_never_screened_twice():
+    state, _ = run()
+    assert len(state.seen) == len(set(state.seen))
+
+
+def test_year_limit_reaches_the_library():
+    state, library = run(
+        config=RunConfig(question="How is long-context retrieval evaluated?", year_max=2023)
+    )
+    searches = [a for tool, a in library.calls if tool == "search_papers"]
+    assert all(a["year_max"] == 2023 for a in searches)
+    assert all((c.year or 0) <= 2023 for c in state.cards)
+
+
+def test_model_run_uses_the_model_and_drops_invented_citations():
+    llm = FakeLLM()
+    state, _ = run(llm=llm, decider=LLMDecider(llm))
+    assert state.status == "done", state.error
+    schemas = [name for name, _ in llm.prompts]
+    assert schemas[0] == "PlanDraft"
+    assert "ReplanDraft" in schemas
+    assert "9999.99999" in state.report.removed_citations
+    assert all("9999.99999" not in s.text for s in state.report.sections)
+    assert state.report.written_by == "model"
+    assert state.budget.llm_calls >= len(llm.prompts)
+
+
+def test_cards_come_from_the_model_when_the_library_has_none():
+    llm = FakeLLM()
+    state, _ = run(llm=llm, decider=LLMDecider(llm), library=FakeLibrary(cards=False))
+    assert {c.card_source for c in state.cards} == {"model"}
+    assert state.cards[0].contribution == "model card"
+
+
+def test_budget_limit_ends_with_a_partial_report():
+    llm = FakeLLM()
+    config = RunConfig(question="How is long-context retrieval evaluated?", max_llm_calls=5)
+    state, _ = run(config=config, llm=llm, decider=LLMDecider(llm))
+    assert state.status == "done"
+    assert state.report.partial
+    assert state.budget.llm_calls <= 5
+    assert any(e.kind == "stop" and "budget" in e.message for e in state.events)
+
+
+def test_failures_are_reported_in_the_run():
+    class Broken(FakeLibrary):
+        async def call(self, tool, arguments):
+            raise RuntimeError("library down")
+
+    state, _ = run(library=Broken())
+    assert state.status == "failed"
+    assert "library down" in state.error
+
+
+def test_offline_plan_splits_clauses():
+    subtopics = planner.offline_plan(
+        "How do retrieval benchmarks, position bias and KV cache compression interact?"
+    )
+    assert subtopics[0].name == "Overview"
+    assert len(subtopics) == 4
+    assert planner.keywords("How is the model evaluated?") == "model evaluated"
+
+
+def test_planner_view_never_contains_paper_text():
+    state, _ = run()
+    view = context.planner_view(state)
+    assert "Coverage table" in view
+    assert "A benchmark for long contexts" not in view
+
+
+def test_library_card_parsing():
+    assert library_card(entry("2401.00001"))["contribution"] == "A library card contribution."
+    assert library_card(entry("2401.00001", with_card=False)) is None
+
+
+def test_verify_removes_unknown_ids():
+    text, kept, removed = synthesizer.verify(
+        "A [2401.00001] B [1234.56789] C [2401.00001]", {"2401.00001"}
+    )
+    assert kept == ["2401.00001"]
+    assert removed == ["1234.56789"]
+    assert "1234.56789" not in text
+
+
+def test_replan_marks_done_subtopics_sparse():
+    state = RunState(
+        run_id="t", config=RunConfig(question="How is long-context retrieval evaluated?")
+    )
+    state.subtopics = [Subtopic(id="s1", name="a"), Subtopic(id="s2", name="b", queries=["x"])]
+
+    async def ask(instructions, prompt, schema):
+        return await FakeLLM().parse(instructions, prompt, schema)
+
+    assert asyncio.run(planner.replan(state, ask)) is True
+    assert state.subtopics[1].sparse
+    assert state.subtopics[0].queries == ["kv cache"]
+
+
+def test_synthesizer_view_lists_only_cards():
+    card = Card(
+        arxiv_id="1",
+        title="T",
+        subtopic_id="s1",
+        relevance=0.9,
+        decided_by="x",
+        found_by="q",
+        contribution="c",
+        method="m",
+        key_result="r",
+        limitation="l",
+        card_source="model",
+    )
+    view = context.synthesizer_view("Q", Subtopic(id="s1", name="S"), [card])
+    assert "[1] T (n.d.)" in view

@@ -1,0 +1,27 @@
+[project]
+name = "data-processor"
+version = "0.1.0"
+description = "SurveyScout data processing: library files, graph tables, chunks, embeddings and the vector index"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "chromadb>=1.1",
+    "openai>=1.100",
+    "psycopg[binary]>=3.2",
+    "sqlalchemy>=2.0.40",
+    "surveyscout-common[db,embeddings]",
+]
+
+[dependency-groups]
+test = ["pytest>=8.4", "pytest-cov>=6.2"]
+dev = [{ include-group = "test" }]
+
+[tool.uv]
+package = false # an application run with `python -m processor.cli`, not a library
+
+[tool.uv.sources]
+surveyscout-common = { path = "../common", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=processor --cov-report=term-missing"

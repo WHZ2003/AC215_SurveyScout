@@ -1,0 +1,163 @@
+"""Relevance: is this paper part of the review? The TA's suggestion is Jev, a decision model.
+
+Three deciders give a probability that a paper is relevant to the question:
+
+    JevDecider      TypeSafe's Jev, a yes-or-no ("noul") question; calibrated, cheap, no text
+    LLMDecider      an LLM asked for a probability; the baseline Jev is compared against
+    OfflineDecider  the retrieval similarity itself; no key, for demos and tests
+
+The router turns a probability into a route: accept above one threshold, reject below another,
+and send the uncertain middle band to an LLM adjudicator, so the expensive model only sees the
+hard cases (docs/architecture.md).
+"""
+
+import asyncio
+import os
+from typing import Literal, Protocol
+
+import httpx
+from pydantic import BaseModel, Field
+
+from api.harness.context import relevance_view
+from api.harness.contracts import Paper, RunConfig, Verdict
+from api.harness.llm import StructuredLLM
+
+JEV_URL = "https://api.typesafe.ai/v1/systemone"
+RELEVANCE_QUESTION = (
+    "Would a careful researcher include this paper in a literature review that answers the "
+    "research question?"
+)
+
+
+class RelevanceDecider(Protocol):
+    """Anything that gives each paper a probability of being relevant."""
+
+    name: str
+
+    async def probabilities(self, question: str, papers: list[Paper]) -> list[float]:
+        """One probability per paper, in order."""
+        ...
+
+
+class OfflineDecider:
+    """Use the retrieval similarity as the probability. Weak, but needs nothing."""
+
+    name = "offline"
+
+    async def probabilities(self, question: str, papers: list[Paper]) -> list[float]:
+        """Clamp each similarity into [0, 1]."""
+        return [min(1.0, max(0.0, p.similarity)) for p in papers]
+
+
+class JevDecider:
+    """Ask Jev one yes-or-no question per paper; requests run concurrently."""
+
+    def __init__(
+        self,
+        api_key: str | None = None,  # TYPESAFE_API_KEY
+        model: str = "jev-latest",  # the model identifier Jev's quickstart uses
+        url: str = JEV_URL,
+        client: httpx.AsyncClient | None = None,  # injected in tests
+        concurrency: int = 8,
+    ) -> None:
+        """Configure the client."""
+        self._api_key = api_key or os.environ.get("TYPESAFE_API_KEY", "")
+        self._model = model
+        self._url = url
+        self._client = client
+        self._semaphore = asyncio.Semaphore(concurrency)
+        self.name = f"jev:{model}"
+
+    async def _one(self, client: httpx.AsyncClient, question: str, paper: Paper) -> float:
+        """One request: the paper is the state, relevance is a noul question."""
+        body = {
+            "model": self._model,
+            "state": relevance_view(question, paper),
+            "questions": {"relevant": {"type": "noul", "instructions": RELEVANCE_QUESTION}},
+        }
+        async with self._semaphore:
+            response = await client.post(
+                self._url, json=body, headers={"Authorization": f"Bearer {self._api_key}"}
+            )
+        response.raise_for_status()
+        return float(response.json()["answers"]["relevant"]["noul"])
+
+    async def probabilities(self, question: str, papers: list[Paper]) -> list[float]:
+        """All papers at once, with at most `concurrency` requests in flight."""
+        if self._client is not None:
+            return list(
+                await asyncio.gather(*(self._one(self._client, question, p) for p in papers))
+            )
+        async with httpx.AsyncClient(timeout=30) as client:
+            return list(await asyncio.gather(*(self._one(client, question, p) for p in papers)))
+
+
+class RelevanceJudgement(BaseModel):
+    """What the LLM decider fills."""
+
+    probability: float = Field(ge=0, le=1, description="Probability that the paper belongs")
+    reason: str = Field(description="One sentence")
+
+
+RELEVANCE_INSTRUCTIONS = (
+    "You screen papers for a literature review. Given the research question and one paper's "
+    "title and snippet, give the probability that the paper belongs in the review."
+)
+
+
+class LLMDecider:
+    """Ask an LLM for a probability: the baseline for comparing with Jev."""
+
+    def __init__(self, llm: StructuredLLM) -> None:
+        """Wrap a structured LLM."""
+        self._llm = llm
+        self.name = f"llm:{llm.name}"
+
+    async def probabilities(self, question: str, papers: list[Paper]) -> list[float]:
+        """One call per paper, concurrently."""
+        judgements = await asyncio.gather(
+            *(
+                self._llm.parse(
+                    RELEVANCE_INSTRUCTIONS, relevance_view(question, p), RelevanceJudgement
+                )
+                for p in papers
+            )
+        )
+        return [j.probability for j in judgements]
+
+
+def route(probability: float, config: RunConfig) -> Literal["accept", "reject", "adjudicate"]:
+    """Accept, reject, or send the uncertain middle band to the adjudicator."""
+    if probability >= config.accept_threshold:
+        return "accept"
+    if probability <= config.reject_threshold:
+        return "reject"
+    return "adjudicate"
+
+
+def verdicts(
+    papers: list[Paper], probabilities: list[float], config: RunConfig, decided_by: str
+) -> list[Verdict]:
+    """Pair papers with their probabilities and routes."""
+    return [
+        Verdict(
+            arxiv_id=p.arxiv_id,
+            probability=round(prob, 4),
+            route=route(prob, config),
+            decided_by=decided_by,
+        )
+        for p, prob in zip(papers, probabilities, strict=True)
+    ]
+
+
+class Adjudication(BaseModel):
+    """What the adjudicator fills for an uncertain paper."""
+
+    include: bool = Field(description="Whether the paper belongs in the review")
+    reason: str = Field(description="One sentence")
+
+
+ADJUDICATION_INSTRUCTIONS = (
+    "A first screen was unsure whether this paper belongs in a literature review on the research "
+    "question. Decide: include it or not. Prefer precision: include only clearly relevant papers."
+)

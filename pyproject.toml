@@ -1,0 +1,66 @@
+# The repository root holds only the development tools and the shared quality settings.
+# Every service under src/ is its own uv project with its own pyproject.toml and uv.lock (MS2).
+[project]
+name = "surveyscout"
+version = "0.1.0"
+description = "SurveyScout: a coverage-tracked literature-review harness (AC215 Fall 2026)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+# Repository-level tests: the compose file, the Dockerfiles and the layout agree with each other
+test = ["pytest>=8.4", "pyyaml>=6.0"]
+# Format, lint and config checks used by `make check` and the pre-commit hook (L09)
+lint = [
+    "hadolint-bin>=2.12",
+    "pre-commit>=4.3",
+    "ruff>=0.13",
+    "validate-pyproject>=0.24",
+    "yamllint>=1.37",
+]
+dev = [{ include-group = "test" }, { include-group = "lint" }]
+
+[tool.uv]
+package = false # the root is not a Python package, only a place for tools
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+# One configuration for every service: ruff reads the nearest pyproject.toml that has [tool.ruff],
+# and the service pyprojects have none, so this file applies everywhere.
+line-length = 100
+target-version = "py312"
+extend-exclude = ["src/frontend-app"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.ruff.lint]
+# The rule families from L09, one line each with the reason it is on.
+select = [
+    "E",   # pycodestyle errors: the basics, from indentation to line length
+    "W",   # pycodestyle warnings: stray whitespace and the like
+    "F",   # pyflakes: names that are unused, undefined or redefined
+    "I",   # isort: imports in one order, standard library first
+    "B",   # bugbear: constructs that are likely bugs, such as a mutable default argument
+    "UP",  # pyupgrade: older syntax that this Python has a newer form for
+    "SIM", # simplify: code that can be said in fewer words
+    "S",   # bandit: security, from hard-coded passwords to unsafe XML parsing
+    "N",   # pep8-naming: classes CamelCase, functions and variables lower_case
+    "ANN", # annotations: every parameter and every return value has a type
+    "D1",  # pydocstyle: every public module, class and function has a docstring
+]
+ignore = [
+    "S104", # services bind 0.0.0.0 on purpose: they run inside containers
+]
+
+[tool.ruff.lint.isort]
+# Our own packages, one per service, so imports group them after the third-party ones
+known-first-party = ["api", "collector", "mcp_server", "processor", "surveyscout_common", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests are written with assert, and their helpers need no docstrings or annotations
+"**/tests/**" = ["S101", "S105", "S106", "ANN", "D1"]

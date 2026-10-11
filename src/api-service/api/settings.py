@@ -1,0 +1,43 @@
+"""Settings of the API service, read from the environment (docker-compose.yml sets them).
+
+Providers are chosen automatically from the keys that are present, and can be forced:
+
+    LLM_PROVIDER        auto | openai | offline     auto: openai when OPENAI_API_KEY is set
+    RELEVANCE_PROVIDER  auto | jev | llm | offline  auto: jev when TYPESAFE_API_KEY is set
+"""
+
+import os
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Where the library is and which models to use."""
+
+    mcp_url: str
+    llm_provider: str
+    relevance_provider: str
+    openai_model: str
+    jev_model: str
+    allowed_origins: list[str]
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        """Read the settings and resolve 'auto' from the keys that are set."""
+        has_openai = bool(os.environ.get("OPENAI_API_KEY"))
+        has_jev = bool(os.environ.get("TYPESAFE_API_KEY"))
+        llm = os.environ.get("LLM_PROVIDER", "auto")
+        if llm == "auto":
+            llm = "openai" if has_openai else "offline"
+        relevance = os.environ.get("RELEVANCE_PROVIDER", "auto")
+        if relevance == "auto":
+            relevance = "jev" if has_jev else ("llm" if llm == "openai" else "offline")
+        origins = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+        return cls(
+            mcp_url=os.environ.get("MCP_URL", "http://mcp-service:8080/mcp"),
+            llm_provider=llm,
+            relevance_provider=relevance,
+            openai_model=os.environ.get("OPENAI_MODEL", "gpt-5.6-luna"),
+            jev_model=os.environ.get("JEV_MODEL", "jev-latest"),
+            allowed_origins=[o.strip() for o in origins.split(",") if o.strip()],
+        )

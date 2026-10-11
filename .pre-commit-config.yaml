@@ -1,0 +1,29 @@
+# What every commit must pass. `make setup` installs it as a git hook (L09).
+#
+# The project's own checks are one hook that runs `make check-fast`, so the hook and the terminal
+# run the same thing. The hooks before it guard against files that should never be committed.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+      - id: check-merge-conflict
+  - repo: local
+    hooks:
+      - id: no-env-file
+        name: no .env file
+        entry: A .env file holds the settings and secrets of one machine. It is never committed
+        language: fail
+        files: (^|/)\.env$
+      - id: no-service-account-key
+        name: no service account key
+        entry: Service account keys live in ../secrets/, outside the repository
+        language: fail
+        files: service-account.*\.json$
+      - id: check
+        name: make check-fast
+        entry: make check-fast
+        language: system
+        pass_filenames: false
+        always_run: true
