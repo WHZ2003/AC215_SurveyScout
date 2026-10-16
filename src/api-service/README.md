@@ -26,9 +26,13 @@ It reaches the library only through the mcp-service, like any other agent.
 Every step has an offline fallback, so the workflow runs end to end without any key. Providers:
 
 ```bash
-LLM_PROVIDER=auto|openai|offline          # auto: openai when OPENAI_API_KEY is set
+LLM_PROVIDER=auto|gemini|openai|offline   # auto: Gemini key, then OpenAI key, else offline
 RELEVANCE_PROVIDER=auto|jev|llm|offline   # auto: jev when TYPESAFE_API_KEY is set
 ```
+
+Gemini uses `GEMINI_API_KEY` and `GEMINI_MODEL` (default `gemini-3.5-flash`), with JSON
+Schema output and Pydantic validation. No GCP project or service account is needed for this
+Developer API integration. See `docs/local_run.md` at the repository root.
 
 Jev is called at `https://api.typesafe.ai/v1/systemone` with one `noul` (yes-or-no) question per
 paper; the probability it returns is routed by `accept_threshold` and `reject_threshold`.

@@ -2,7 +2,7 @@
 
 Providers are chosen automatically from the keys that are present, and can be forced:
 
-    LLM_PROVIDER        auto | openai | offline     auto: openai when OPENAI_API_KEY is set
+    LLM_PROVIDER        auto | gemini | openai | offline   auto prefers a configured Gemini key
     RELEVANCE_PROVIDER  auto | jev | llm | offline  auto: jev when TYPESAFE_API_KEY is set
 """
 
@@ -20,18 +20,20 @@ class Settings:
     openai_model: str
     jev_model: str
     allowed_origins: list[str]
+    gemini_model: str = "gemini-3.5-flash"
 
     @classmethod
     def from_env(cls) -> "Settings":
         """Read the settings and resolve 'auto' from the keys that are set."""
         has_openai = bool(os.environ.get("OPENAI_API_KEY"))
+        has_gemini = bool(os.environ.get("GEMINI_API_KEY"))
         has_jev = bool(os.environ.get("TYPESAFE_API_KEY"))
         llm = os.environ.get("LLM_PROVIDER", "auto")
         if llm == "auto":
-            llm = "openai" if has_openai else "offline"
+            llm = "gemini" if has_gemini else ("openai" if has_openai else "offline")
         relevance = os.environ.get("RELEVANCE_PROVIDER", "auto")
         if relevance == "auto":
-            relevance = "jev" if has_jev else ("llm" if llm == "openai" else "offline")
+            relevance = "jev" if has_jev else ("llm" if llm in {"openai", "gemini"} else "offline")
         origins = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
         return cls(
             mcp_url=os.environ.get("MCP_URL", "http://mcp-service:8080/mcp"),
@@ -40,4 +42,5 @@ class Settings:
             openai_model=os.environ.get("OPENAI_MODEL", "gpt-5.6-luna"),
             jev_model=os.environ.get("JEV_MODEL", "jev-latest"),
             allowed_origins=[o.strip() for o in origins.split(",") if o.strip()],
+            gemini_model=os.environ.get("GEMINI_MODEL", "gemini-3.5-flash"),
         )

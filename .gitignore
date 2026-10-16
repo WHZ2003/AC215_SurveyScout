@@ -10,6 +10,7 @@ secrets/
 __pycache__/
 *.py[cod]
 .venv/
+.local/
 .pytest_cache/
 .ruff_cache/
 .coverage

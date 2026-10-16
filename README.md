@@ -27,6 +27,8 @@ make run                # one command: the data pipeline, then the app
 `make` lists every task: `make logs`, `make ps`, `make pipeline`, `make test`, `make check`,
 `make retrieval-example`, `make data-version`, `make down`.
 
+For the native Windows setup with Gemini, see [docs/local_run.md](docs/local_run.md).
+
 ## How it works
 
 ```mermaid

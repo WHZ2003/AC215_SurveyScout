@@ -123,6 +123,9 @@ services:
       context: ./src/api-service
     environment:
       MCP_URL: http://mcp-service:8080/mcp
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
+      GEMINI_MIN_INTERVAL_SECONDS: ${GEMINI_MIN_INTERVAL_SECONDS:-12}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.6-luna}
       TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}

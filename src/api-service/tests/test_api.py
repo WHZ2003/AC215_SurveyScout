@@ -68,6 +68,7 @@ def test_review_runs_in_the_background_and_reports(client):
 
 
 def test_settings_resolve_providers_from_keys(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
     monkeypatch.delenv("LLM_PROVIDER", raising=False)

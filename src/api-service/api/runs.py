@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Callable
 
 from api.harness.contracts import RunConfig, RunState
-from api.harness.llm import OpenAILLM, StructuredLLM
+from api.harness.llm import GeminiLLM, OpenAILLM, StructuredLLM
 from api.harness.loop import Harness
 from api.harness.relevance import JevDecider, LLMDecider, OfflineDecider, RelevanceDecider
 from api.library_client import LibraryClient
@@ -17,6 +17,8 @@ from api.settings import Settings
 
 def make_llm(settings: Settings) -> StructuredLLM | None:
     """The model for the LLM steps, or None to run the offline fallbacks."""
+    if settings.llm_provider == "gemini":
+        return GeminiLLM(settings.gemini_model)
     return OpenAILLM(settings.openai_model) if settings.llm_provider == "openai" else None
 
 

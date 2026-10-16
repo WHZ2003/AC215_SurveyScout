@@ -1,0 +1,28 @@
+PROJECT src/common
+.......................                                                  [100%]
+23 passed in 1.64s
+
+
+PROJECT src/data-collector
+........................                                                 [100%]
+24 passed in 1.55s
+
+
+PROJECT src/data-processor
+.......................                                                  [100%]
+23 passed in 3.95s
+
+
+PROJECT src/mcp-service
+..................                                                       [100%]
+18 passed in 8.68s
+
+
+PROJECT src/api-service
+...............................                                          [100%]
+31 passed in 3.40s
+
+
+PROJECT .
+........                                                                 [100%]
+8 passed in 1.19s
