@@ -1,0 +1,178 @@
+{
+  "checked_at": "2026-10-17T11:22:40.282965-04:00",
+  "mode": "real_deepseek_topic_screening_in_container",
+  "model": "deepseek-flash",
+  "baseline_run": "97c3d158b9bd",
+  "limits": {
+    "papers": 3,
+    "topics": 3,
+    "api_attempts": 18
+  },
+  "historical_run_modified": false,
+  "decisions": [
+    {
+      "include": false,
+      "reason": "The paper presents a benchmark for evaluating long-context understanding (including QA and retrieval-related tasks) but does not present a retrieval model or architecture for long documents, so it does not directly support the specified subtopic on Long-Context Retrieval Models and Architectures.",
+      "question_hash": "41a17b47fa6d21aecc1028a22bca57fabec6da3f88238a5d3ad2e7e79f69d892",
+      "subtopic": "s1",
+      "verdict": {
+        "arxiv_id": "2308.14508",
+        "probability": 0.35,
+        "route": "adjudicate",
+        "decided_by": "llm:deepseek-flash"
+      },
+      "source_version": "f669b3cdcffa3c4368617f4a22523e1dca88828e8def4ead9cfc32b0949040ba"
+    },
+    {
+      "include": true,
+      "reason": "The paper directly addresses the evaluation of long-context retrieval in LLMs (NIAH test and the RULER benchmark with multi-hop tracing, aggregation, and varied needle configurations), which squarely matches the subtopic on long-context retrieval models and architectures for LLMs.",
+      "question_hash": "41a17b47fa6d21aecc1028a22bca57fabec6da3f88238a5d3ad2e7e79f69d892",
+      "subtopic": "s1",
+      "verdict": {
+        "arxiv_id": "2404.06654",
+        "probability": 0.35,
+        "route": "adjudicate",
+        "decided_by": "llm:deepseek-flash"
+      },
+      "source_version": "f669b3cdcffa3c4368617f4a22523e1dca88828e8def4ead9cfc32b0949040ba"
+    },
+    {
+      "include": false,
+      "reason": "This paper analyzes how LLMs use long contexts via evaluation protocols (multi-document QA, key-value retrieval) but does not present a long-context retrieval model or architecture, so it does not directly support the requested subtopic.",
+      "question_hash": "41a17b47fa6d21aecc1028a22bca57fabec6da3f88238a5d3ad2e7e79f69d892",
+      "subtopic": "s1",
+      "verdict": {
+        "arxiv_id": "2307.03172",
+        "probability": 0.55,
+        "route": "adjudicate",
+        "decided_by": "llm:deepseek-flash"
+      },
+      "source_version": "f669b3cdcffa3c4368617f4a22523e1dca88828e8def4ead9cfc32b0949040ba"
+    },
+    {
+      "include": true,
+      "reason": "LongBench is a benchmark explicitly designed for evaluating long-context understanding, including retrieval-related tasks and analysis of retrieval-based context compression, making it directly relevant to the subtopic on evaluation benchmarks for long-context retrieval.",
+      "question_hash": "41a17b47fa6d21aecc1028a22bca57fabec6da3f88238a5d3ad2e7e79f69d892",
+      "subtopic": "s2",
+      "verdict": {
+        "arxiv_id": "2308.14508",
+        "probability": 0.85,
+        "route": "accept",
+        "decided_by": "llm:deepseek-flash"
+      },
+      "source_version": "f669b3cdcffa3c4368617f4a22523e1dca88828e8def4ead9cfc32b0949040ba"
+    },
+    {
+      "include": true,
+      "reason": "This paper directly introduces RULER, a benchmark extending the NIAH test for evaluating long-context retrieval and related behaviors in LMs, making it a strong fit for the subtopic on evaluation benchmarks for long-context retrieval.",
+      "question_hash": "41a17b47fa6d21aecc1028a22bca57fabec6da3f88238a5d3ad2e7e79f69d892",
+      "subtopic": "s2",
+      "verdict": {
+        "arxiv_id": "2404.06654",
+        "probability": 0.95,
+        "route": "accept",
+        "decided_by": "llm:deepseek-flash"
+      },
+      "source_version": "f669b3cdcffa3c4368617f4a22523e1dca88828e8def4ead9cfc32b0949040ba"
+    },
+    {
+      "include": true,
+      "reason": "This paper directly introduces evaluation protocols and tasks (multi-document QA, key-value retrieval) for assessing long-context retrieval in LLMs, squarely fitting the Evaluation Benchmarks for Long-Context Retrieval subtopic.",
+      "question_hash": "41a17b47fa6d21aecc1028a22bca57fabec6da3f88238a5d3ad2e7e79f69d892",
+      "subtopic": "s2",
+      "verdict": {
+        "arxiv_id": "2307.03172",
+        "probability": 0.95,
+        "route": "accept",
+        "decided_by": "llm:deepseek-flash"
+      },
+      "source_version": "f669b3cdcffa3c4368617f4a22523e1dca88828e8def4ead9cfc32b0949040ba"
+    },
+    {
+      "include": true,
+      "reason": "LongBench is a benchmark for evaluating long context understanding (including retrieval-related tasks and retrieval-based context compression analysis), which directly analyzes effectiveness and limitations of long-context retrieval in LLMs, supporting the performance analysis and challenges subtopic.",
+      "question_hash": "41a17b47fa6d21aecc1028a22bca57fabec6da3f88238a5d3ad2e7e79f69d892",
+      "subtopic": "s4",
+      "verdict": {
+        "arxiv_id": "2308.14508",
+        "probability": 0.55,
+        "route": "adjudicate",
+        "decided_by": "llm:deepseek-flash"
+      },
+      "source_version": "f669b3cdcffa3c4368617f4a22523e1dca88828e8def4ead9cfc32b0949040ba"
+    },
+    {
+      "include": true,
+      "reason": "The paper directly addresses evaluation of long-context retrieval in LLMs (extending NIAH with RULER) and analyzes performance drops and limitations across context lengths, squarely fitting the performance analysis/challenges subtopic.",
+      "question_hash": "41a17b47fa6d21aecc1028a22bca57fabec6da3f88238a5d3ad2e7e79f69d892",
+      "subtopic": "s4",
+      "verdict": {
+        "arxiv_id": "2404.06654",
+        "probability": 0.95,
+        "route": "accept",
+        "decided_by": "llm:deepseek-flash"
+      },
+      "source_version": "f669b3cdcffa3c4368617f4a22523e1dca88828e8def4ead9cfc32b0949040ba"
+    },
+    {
+      "include": true,
+      "reason": "The paper directly analyzes long-context retrieval performance via multi-document QA and key-value retrieval, documenting the 'lost in the middle' positional degradation and proposing new evaluation protocols, which squarely fits the subtopic on effectiveness, limitations, and challenges.",
+      "question_hash": "41a17b47fa6d21aecc1028a22bca57fabec6da3f88238a5d3ad2e7e79f69d892",
+      "subtopic": "s4",
+      "verdict": {
+        "arxiv_id": "2307.03172",
+        "probability": 0.97,
+        "route": "accept",
+        "decided_by": "llm:deepseek-flash"
+      },
+      "source_version": "f669b3cdcffa3c4368617f4a22523e1dca88828e8def4ead9cfc32b0949040ba"
+    }
+  ],
+  "memberships": [
+    {
+      "paper_id": "2404.06654",
+      "title": "RULER: What's the Real Context Size of Your Long-Context Language Models?",
+      "subtopic_ids": [
+        "s1",
+        "s2",
+        "s4"
+      ]
+    },
+    {
+      "paper_id": "2308.14508",
+      "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+      "subtopic_ids": [
+        "s2",
+        "s4"
+      ]
+    },
+    {
+      "paper_id": "2307.03172",
+      "title": "Lost in the Middle: How Language Models Use Long Contexts",
+      "subtopic_ids": [
+        "s2",
+        "s4"
+      ]
+    }
+  ],
+  "coverage": {
+    "Long-Context Retrieval Models and Architectures": 1,
+    "Evaluation Benchmarks for Long-Context Retrieval": 3,
+    "Performance Analysis and Challenges": 3
+  },
+  "result": "passed",
+  "budget": {
+    "llm_calls": 13,
+    "relevance_calls": 9,
+    "tool_calls": 4,
+    "rounds": 0,
+    "api_attempts": 13,
+    "input_tokens": 14669,
+    "output_tokens": 821
+  },
+  "limitations": [
+    "Controlled 3-paper/3-topic probe, not a full rerun of the historical six-paper review.",
+    "Model still assigned RULER to architectures; topic labels are model judgements, not verified ground truth.",
+    "The historical completed review was preserved and remains coverage_version=1."
+  ]
+}

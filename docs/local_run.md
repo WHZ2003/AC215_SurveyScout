@@ -1,106 +1,184 @@
-# Native Windows run with Gemini
+# Containerized local SurveyScout (DeepSeek + persistent memory)
 
-This local mode runs the existing services without Docker: SQLite replaces PostgreSQL, and
-Chroma uses a persistent directory under `data/chromadb-local`. It does not verify the Docker
-deployment. The frontend runs Next.js in development mode. All listeners bind to localhost.
+All application computation runs in Linux containers: collection, preprocessing, MiniLM/ONNX
+embedding, Chroma retrieval, MCP, API/memory/context assembly and the production Next.js app.
+There is no native Python/Node fallback. The previous native verification remains historical
+evidence; it does not establish that the new containers have been built or run.
 
-## Private configuration
+## Prerequisites and dependency policy
 
-In the git-ignored root `.env` file, set:
+Install/start Docker Desktop with Linux containers and Compose v2. The host needs no Python
+virtual environment or Node install to run the app. Every Python image uses pinned uv 0.13.0,
+`pyproject.toml`, `uv.lock`, and `uv sync --locked`, installing to `/opt/venv` outside mounts.
+Calling `python` inside these images uses that uv-created environment through PATH.
+The verification/test image targets reuse the API project's exact dependency lock. Next.js
+uses `npm ci` and package-lock.json inside its image; uv manages Python, not JavaScript packages.
+Developer-only static/unit checks may use `uv run --locked`; do not recreate the old mixed
+`.local/venv` runtime or install application dependencies with pip/conda/python -m venv.
+
+The configured MiniLM embedder is ONNX CPU inference. There is no local CUDA training or GPU
+inference path to expose. DeepSeek inference is a remote API; API client/context processing
+runs inside the API container. GPU enablement would require a future GPU-capable workload
+and image, not just adding a Compose GPU reservation.
+
+## Start the existing local corpus without rebuilding it
+
+Keep the private root `.env` (never print it). Relevant variables:
 
 ```dotenv
-GEMINI_API_KEY=your-key
-GEMINI_MODEL=gemini-3.5-flash
-LLM_PROVIDER=gemini
+DEEPSEEK_API_KEY=your-key
+DEEPSEEK_MODEL=deepseek-flash
+LLM_PROVIDER=deepseek
 RELEVANCE_PROVIDER=llm
 EMBEDDER=minilm
 CARD_PROVIDER=heuristic
 ```
 
-Gemini handles planning, relevance decisions and report generation. MiniLM embeds documents
-and queries locally; existing heuristic paper cards are reused. Gemini uses the Developer API,
-not Vertex AI. `GCP_PROJECT` may be empty and `SECRETS_DIR` can remain at its default: neither
-is needed for this local mode. Do not commit `.env` or print its contents in logs.
-
-`auto` also selects Gemini when `GEMINI_API_KEY` is set. The initially tested 2.5 Flash model
-returned a 404 explaining it was unavailable to new users; 3.5 Flash was verified with this key.
-The REST integration uses JSON Schema output and validates responses with Pydantic. Temporary
-429/5xx failures receive at most two retries. Requests are serialized and spaced at least
-12 seconds apart (`GEMINI_MIN_INTERVAL_SECONDS`), with bounded waits for rate-limit retries.
-The harness budget counts logical model calls; retries may create additional HTTP requests.
-
-## Start and stop (the prepared environment)
-
-Run these commands from the repository root in PowerShell 7:
+From the project root in PowerShell:
 
 ```powershell
 ./scripts/start-local.ps1
 ```
 
-- App: http://localhost:3000
-- API documentation: http://localhost:9000/docs
-- MCP: http://localhost:8080/mcp
-- Logs: `.local/api.*.log`, `.local/mcp.*.log`, `.local/frontend.*.log`
+The launcher first checks Docker/Compose, then stops only the recorded legacy native project
+processes and starts the containers. If Docker is missing, it fails explicitly. To stop the
+old native processes independently, use `./scripts/stop-native.ps1`.
+
+Equivalent commands after stopping any legacy native listeners:
+
+```powershell
+docker compose -f docker-compose.local.yml up --build --detach --wait
+docker compose -f docker-compose.local.yml ps
+docker compose -f docker-compose.local.yml logs --tail 100
+```
+
+App: http://localhost:3000 ; API: http://localhost:9000/docs ; MCP: http://localhost:8080/mcp.
+The paid verification services have profiles and do NOT run during normal startup.
+
+`./data` is mounted at `/data`: existing `library.sqlite` task/memory tables, paper Markdown,
+`processed/index.json`, and `chromadb-local` remain in place. Embedded Chroma needs a writable
+mount. Never run native and container MCP processes against the same embedded files, or run
+preprocessing while MCP is serving. Model downloads are cached in a Docker named volume.
+Linux hosts must make the mounted directories writable by image UID 1000.
+
+Stop safely (does not delete volumes or corpus):
 
 ```powershell
 ./scripts/start-local.ps1 -Stop
+# or:
+docker compose -f docker-compose.local.yml down
 ```
 
-The launcher records process IDs and start times, and refuses occupied ports. Restart it after
-changing `.env` or backend code. Review runs live in API process memory, so restarting clears
-the review list. The saved verification JSON and the paper library remain on disk.
+Do not use `down -v` or delete the data directory. All run/memory APIs and checkpoint recovery
+remain as described in [memory.md](memory.md). Forced shutdown may require 90 seconds for an
+abandoned lease to expire. API restarts retain state through the mounted SQLite file.
 
-## Rebuild the demonstration corpus
+## Optional corpus rebuild (all computation in containers)
 
-The arXiv search API returned HTTP 429 during setup. The demo therefore uses 15 explicitly
-listed real papers downloaded from public arXiv abstract pages, including RAG, DPR, Self-RAG,
-Lost in the Middle, LongBench and RULER. This is a smoke-test corpus, not a representative
-evaluation set or the older 500-paper dataset. HTML metadata does not supply categories to
-this collector, so use author/year filters for the demo; category filtering returns no hits.
-
-Semantic Scholar reference collection succeeded after rate-limit retries: 1,048 citation edges,
-including 44 edges between papers in the demo library. The pipeline produces 32 MiniLM chunks.
-
-Stop the services before rebuilding:
+These commands deliberately rebuild the 15-paper demonstration corpus; they are not run by
+normal startup. Stop the local stack first. No Google Cloud account is needed for MiniLM.
 
 ```powershell
-$env:PYTHONUTF8 = '1'
-.local/venv/Scripts/python.exe scripts/collect_demo.py
-.local/venv/Scripts/python.exe scripts/local_runtime.py collector references --limit 15
-.local/venv/Scripts/python.exe scripts/local_runtime.py processor all
+docker compose -f docker-compose.local.yml down
+docker compose -f docker-compose.local.yml run --rm --build --entrypoint python data-collector /checks/collect_demo.py
+docker compose -f docker-compose.local.yml run --rm --build data-collector references --limit 15
+docker compose -f docker-compose.local.yml run --rm --build data-processor all
 ./scripts/start-local.ps1
-.local/venv/Scripts/python.exe scripts/verify_local.py
 ```
 
-`collect_demo.py` caches downloaded HTML under `.local/arxiv-html` and writes normal versioned
-snapshots using the collector's existing code. No synthetic paper records or citation edges
-are inserted. Raw snapshots, database files and local environments are git-ignored.
+The demo collects real arXiv abstract metadata (categories unavailable); `verify-retrieval`
+expects that fixed 15-paper corpus. This is a smoke test, not a representative evaluation.
+For the full collection pipeline with PostgreSQL and a Chroma server, use the original
+`docker compose up --build --detach` / `make run` instead. The two stacks share host ports and
+paper paths, so run only one at a time. Their database stores differ; switching to PostgreSQL
+does not automatically migrate SQLite research history. The local stack preserves that history.
 
-## Verification artifacts
+## Verification and tests
 
-Verified on 2026-10-16: the homepage and browser search work, the HTTP RAG response includes
-real retrieved context, and all six MCP tools return valid results. The six Python suites pass
-127 tests (23 common, 24 collector, 23 processor, 18 MCP, 31 API, 8 repository checks).
+On Windows, the complete container verification sequence is:
 
-Gemini authentication and one schema-constrained relevance request succeeded. However, full
-review attempts encountered 503 and then persistent 429 responses even after pacing/retries.
-The latest saved review has status `failed`; full Gemini report generation is **not verified**.
-The API remains configured for Gemini, without silently switching to offline generation. Check
-the key's model quota/billing in Google AI Studio before running larger reviews. RAG search and
-MCP library tools do not call Gemini and remain available independently.
+```powershell
+./scripts/verify-containers.ps1
+# Skip the paid DeepSeek smoke test when only infrastructure checks are needed:
+./scripts/verify-containers.ps1 -SkipPaid
+```
 
-- `docs/evidence/local_verification.json`: HTTP health checks, actual RAG query/context, and
-  outputs from all six MCP tools (including graph and metadata lookups).
-- `docs/evidence/local_gemini_review.json`: the saved end-to-end Gemini review result.
-- `docs/images/local_rag_search.jpg`: the actual browser search with LongBench/RULER results.
-- `docs/evidence/local_tests.txt`: results of the six Python test suites in the native runtime.
+This builds all local application/check images, starts the serving stack, runs tests and
+retrieval checks, optionally runs the bounded DeepSeek check, then restarts the serving API
+and compares existing historical runs/reports. The one-shot collector/processor entrypoints
+are checked with `help`; the existing corpus is not recollected or overwritten. Evidence is
+written to `docs/evidence/container_stack_verification.json` only after all steps succeed.
 
-The prepared runtime is `.local/venv` with Python 3.12 in `.local/python`. Python dependencies
-were installed together for native execution, so this is separate from the per-service locked
-container environments. The frontend dependencies were installed with `npm ci`.
+No model usage for retrieval checks:
 
-For a fresh machine, use the main Docker instructions or create the native environment with
-Python 3.12 and `uv`, install the service dependencies into it, then run the commands above.
-The native verification does not establish PostgreSQL or container build correctness.
+```powershell
+docker compose -f docker-compose.local.yml run --rm --build verify-retrieval
+```
 
-Gemini API reference: https://ai.google.dev/gemini-api/docs/generate-content/structured-output
+Paid bounded memory test (three runs, each one round/one accepted paper, at most six API attempts):
+
+```powershell
+docker compose -f docker-compose.local.yml run --rm --build verify-memory
+```
+
+This runner starts/restarts its own private API child INSIDE the verification container,
+using the same uv environment and mounted database. MCP is another container addressed by
+service DNS. No host process, Docker socket, or key file is mounted into the verifier.
+New evidence goes to `docs/evidence/container_memory_verification.json` and
+`container_retrieval_verification.json`, preserving the earlier native evidence files.
+
+```powershell
+docker compose -f docker-compose.local.yml run --rm --build api-tests
+docker compose -f docker-compose.local.yml run --rm --build repo-checks
+docker compose -f docker-compose.local.yml run --rm --build repo-checks hadolint Dockerfile.checks src/api-service/Dockerfile
+```
+
+For Windows developer checks only, uv creates/syncs the root tool environment:
+
+```powershell
+uv run --locked --no-default-groups --group test pytest tests -q
+uv run --locked --no-default-groups --group lint ruff check src tests scripts
+```
+
+Hadolint's binary package is Linux/macOS-only; its uv dependency has a Windows exclusion.
+Use the Linux checks container for hadolint. No manually assembled runtime requirements file
+is used by any supported startup path.
+
+## Verification status of this change
+
+Verified on this Windows host on 2026-10-17 after Docker Desktop was installed: Linux Engine
+29.8.2 and Compose 5.6.0. All nine local image targets and the optional DVC image built.
+MCP, API and the production frontend are running; collector/processor and checks are one-shot
+jobs, not persistent services. The alternate PostgreSQL/server-Chroma stack was not started:
+the local stack retains the existing SQLite and embedded Chroma data without migration.
+
+Inside containers, 65 API tests and 11 repository tests passed (API coverage 90%); Ruff and
+hadolint passed. Five Python service/tool images reported uv 0.13.0, Python 3.12.15 and
+`sys.prefix=/opt/venv`. The test image explicitly loads `pytest_cov` with plugin autoload off.
+The repository-check image includes the public `.env.example`; real `.env` files stay excluded.
+
+HTTP RAG and all six MCP tools passed against the existing 15-paper corpus. Three real
+DeepSeek `deepseek-flash` reviews completed using nine actual API attempts, with reported
+usage of 12,417 input and 2,042 output tokens. Same-project memory reuse, cross-project
+isolation, `needs_split` before paid requests, resume and concurrent-resume HTTP 409 passed.
+The private verifier API and the actual serving API were both restarted. All three original
+and three new reports survived; 29 original non-database corpus files retained their hashes.
+SQLite/Chroma database files can change through normal reads/writes and were not asserted
+byte-identical. Collector/processor `help` and DVC `--version` passed; no corpus rebuild or
+DVC cloud push/pull was performed.
+
+Evidence: [stack verification](evidence/container_stack_verification.json),
+[RAG/MCP](evidence/container_retrieval_verification.json),
+[real DeepSeek memory](evidence/container_memory_verification.json),
+[uv runtime](evidence/container_uv_runtime.json),
+[API tests](evidence/container_api_tests.txt),
+[repository tests](evidence/container_repository_tests.txt).
+The older native verification and pre-install configuration audit remain historical records.
+
+References: [uv locked synchronization](https://docs.astral.sh/uv/concepts/projects/sync/),
+[Compose one-off containers](https://docs.docker.com/reference/cli/docker/compose/run/).
+
+Configuration audit: 11 repository checks and 65 API tests passed in uv-locked environments;
+all seven lockfiles, both official Compose schemas, Ruff and YAML checks passed.
+Historical pre-install evidence: [container_uv_audit.json](evidence/container_uv_audit.json).
+Use the container evidence above for the subsequent actual build/run results.

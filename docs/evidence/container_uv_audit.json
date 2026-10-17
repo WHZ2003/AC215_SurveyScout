@@ -1,0 +1,35 @@
+{
+  "checked_at": "2026-10-17T06:24:23.879776+00:00",
+  "scope": "Container-only core runtime and uv-managed Python environments",
+  "configuration_checks": {
+    "official_compose_schema": "both compose files passed",
+    "repository_tests": {
+      "passed": 11
+    },
+    "api_tests": {
+      "passed": 65,
+      "environment": "src/api-service/.venv, uv run --locked --group test; plugin autoload disabled"
+    },
+    "uv_lock_check": {
+      "passed_projects": 7
+    },
+    "ruff_check": "passed",
+    "ruff_format": {
+      "passed_files": 88
+    },
+    "yamllint": "both compose files passed",
+    "powershell_syntax": "passed",
+    "credential_scan": "no API credential values found in changed files"
+  },
+  "runtime": {
+    "docker_cli_available": false,
+    "docker_desktop_available": false,
+    "container_build": "not_run_missing_docker",
+    "container_start": "not_run_missing_docker",
+    "container_real_api_verification": "not_run_missing_docker",
+    "new_paid_llm_requests": 0,
+    "legacy_native_services": "recorded project processes stopped",
+    "database": "existing data/library.sqlite retained; no reset or migration"
+  },
+  "historical_evidence": "memory_deepseek_verification.json records native execution, not container execution"
+}

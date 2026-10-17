@@ -1,0 +1,35 @@
+ Container surveyscout-local-api-tests-run-2b349d2c7177 Creating
+ Container surveyscout-local-api-tests-run-2b349d2c7177 Created
+........................................................................ [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.15-final-0 _______________
+
+Name                          Stmts   Miss  Cover   Missing
+-----------------------------------------------------------
+api/__init__.py                   0      0   100%
+api/harness/__init__.py           0      0   100%
+api/harness/carder.py            30      3    90%   45, 65-66
+api/harness/context.py           90      5    94%   55, 84, 100, 125, 128
+api/harness/contracts.py        125      0   100%
+api/harness/llm.py              137     19    86%   52, 58, 62, 131, 149, 168, 172-173, 188, 218-219, 221-223, 232, 237-238, 257-259
+api/harness/loop.py               2      0   100%
+api/harness/planner.py           71      1    99%   165
+api/harness/relevance.py         59      2    97%   91-92
+api/harness/synthesizer.py       38      5    87%   63-67
+api/harness/workflow.py         331     31    91%   71-75, 80, 136-145, 166, 238-239, 241, 274, 351-363, 404, 545, 659, 676-677, 679-682
+api/library_client.py            22      9    59%   43, 47-48, 57, 61-65
+api/memory.py                    48      2    96%   69, 73
+api/routers/__init__.py           0      0   100%
+api/routers/dependencies.py       8      0   100%
+api/routers/health.py            10      0   100%
+api/routers/memory.py            40      9    78%   24-25, 56-58, 64-67
+api/routers/papers.py            11      0   100%
+api/routers/reviews.py           39      6    85%   68, 74-78
+api/routers/search.py            27      2    93%   48-49
+api/runs.py                     102     29    72%   20, 24, 26, 33, 35, 115-126, 137, 143-146, 152-159, 173
+api/service.py                   29      1    97%   32
+api/settings.py                  27      0   100%
+api/storage.py                  145     10    93%   100-101, 145, 166, 215, 219, 231, 247, 298, 301
+-----------------------------------------------------------
+TOTAL                          1391    134    90%
+72 passed in 23.44s
