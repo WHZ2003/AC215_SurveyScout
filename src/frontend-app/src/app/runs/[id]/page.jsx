@@ -42,6 +42,9 @@ function linkCitations(text) {
 export default function RunPage({ params }) {
   const [state, setState] = useState(null);
   const [error, setError] = useState("");
+  const [resumeError, setResumeError] = useState("");
+  const [resuming, setResuming] = useState(false);
+  const [inputBudget, setInputBudget] = useState(null);
 
   useEffect(() => {
     let timer;
@@ -76,16 +79,45 @@ export default function RunPage({ params }) {
           {" · "}{state.providers.llm} / {state.providers.relevance}
         </div>
         {state.error && <p className="error">{state.error}</p>}
+        <p className="muted">Project: {state.project_id} · Stage: {state.phase} · Saved version: {state.state_version}</p>
+        {(state.coverage_version ?? 1) < 2 && <p>This saved review used legacy first-retrieval topic assignment. Other topics showing zero do not establish a lack of relevant papers. Start a new review to recompute topic matches with the corrected workflow.</p>}
+        {state.status === "needs_split" && (
+          <div>
+            <p>Synthesis automatically splits large sections into complete-paper batches. Resume to retry with saved progress. If a single paper still exceeds the budget, you can increase the input limit below; the model limit still applies.</p>
+            <label htmlFor="input-budget">Input token budget (conservative estimate)</label>
+            <input id="input-budget" type="number" min={state.config.input_token_budget} max={100000}
+              value={inputBudget ?? state.config.input_token_budget}
+              onChange={(e) => setInputBudget(e.target.value)} />
+          </div>
+        )}
+        {["failed", "interrupted", "needs_split"].includes(state.status) && (
+          <button disabled={resuming} onClick={async () => {
+            setResumeError("");
+            const limit = Number(inputBudget ?? state.config.input_token_budget);
+            if (state.status === "needs_split" && (!Number.isInteger(limit) || limit < state.config.input_token_budget || limit > 100000)) {
+              setResumeError(`Choose an integer between ${state.config.input_token_budget} and 100000.`);
+              return;
+            }
+            setResuming(true);
+            try {
+              await api.resumeReview(params.id, state.status === "needs_split" ? { input_token_budget: limit } : {});
+              window.location.reload();
+            }
+            catch (e) { setResumeError(e.message); setResuming(false); }
+          }}>Resume saved review</button>
+        )}
+        {resumeError && <p className="error">{resumeError}</p>}
       </div>
 
       <div className="grid three">
         <div className="panel">
           <h2>Subtopics</h2>
+          <p className="muted">A paper may support several topics and is stored once. Bars compare topic-match counts; they are not completion percentages.</p>
           {state.subtopics.map((s) => (
             <div key={s.id} style={{ marginBottom: 12 }}>
-              <div className="title">{s.name}{s.sparse ? " (done)" : ""}</div>
+              <div className="title">{s.name}{s.sparse ? " (search stopped)" : ""}</div>
               <div className="bar"><span style={{ width: `${(100 * s.accepted) / maxAccepted}%` }} /></div>
-              <div className="muted">{s.accepted} accepted of {s.retrieved} new · novelty {s.novelty.length ? s.novelty[s.novelty.length - 1] : "-"}</div>
+              <div className="muted">{s.accepted} topic matches · {s.retrieved} unique candidates for this topic · last-round acceptance rate {s.novelty.length ? s.novelty[s.novelty.length - 1] : "-"}</div>
               <div className="muted">queries: {s.tried.join("; ") || "-"}</div>
             </div>
           ))}
@@ -98,8 +130,9 @@ export default function RunPage({ params }) {
               <div className="title">{c.title}</div>
               <div className="muted">
                 <a href={`https://arxiv.org/abs/${c.arxiv_id}`} target="_blank" rel="noreferrer">{c.arxiv_id}</a>
-                {" · "}{c.year ?? "n.d."}{" · relevance "}{c.relevance}{" by "}{c.decided_by}{" · found by '"}{c.found_by}{"'"}
+                {" · "}{c.year ?? "n.d."}{" · first acceptance score "}{c.relevance}{" by "}{c.decided_by}{" · found by '"}{c.found_by}{"'"}
               </div>
+              <div className="muted">Topics: {(c.subtopic_ids?.length ? c.subtopic_ids : [c.subtopic_id]).map((id) => state.subtopics.find((s) => s.id === id)?.name ?? id).join("; ")}</div>
               <div>{c.contribution}</div>
             </div>
           ))}

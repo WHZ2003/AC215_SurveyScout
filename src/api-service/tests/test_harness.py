@@ -27,13 +27,14 @@ def test_offline_run_completes_with_a_verified_report():
     cited = {i for s in state.report.sections for i in s.citations}
     assert cited <= accepted
     assert all(c.card_source == "library:heuristic" for c in state.cards)
+    assert all(c.source_kind == "derived_summary" for c in state.cards)
     assert ("read_paper", {"arxiv_id": "2401.00001"}) in library.calls
     assert state.budget.tool_calls == len(library.calls)
     assert [e.kind for e in state.events][0] == "plan"
     assert state.events[-1].kind == "done"
 
 
-def test_papers_are_never_screened_twice():
+def test_global_paper_inventory_is_unique():
     state, _ = run()
     assert len(state.seen) == len(set(state.seen))
 
@@ -84,7 +85,8 @@ def test_failures_are_reported_in_the_run():
 
     state, _ = run(library=Broken())
     assert state.status == "failed"
-    assert "library down" in state.error
+    assert "RuntimeError" in state.error
+    assert "library down" not in state.error  # third-party messages may contain secrets
 
 
 def test_offline_plan_splits_clauses():

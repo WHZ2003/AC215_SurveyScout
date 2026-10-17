@@ -1,19 +1,176 @@
-"""Gemini and OpenAI structured outputs behind one small interface.
+"""DeepSeek, Gemini and OpenAI behind one Pydantic-validated interface.
 
-Every LLM step asks for a Pydantic schema and gets a validated object back, so the harness never
-parses free text (L07: structured output). When no model key is set the harness runs its
-offline fallbacks instead, so the whole workflow can be demonstrated without a key.
+Provider failures remain explicit. Offline behavior is selected by configuration and is not
+a fallback for failed cloud requests. DeepSeek records bounded attempts and returned usage.
 """
 
 import asyncio
+import json
 import os
 import time
+from contextvars import ContextVar
 from typing import Protocol, TypeVar
 
 import httpx
 from pydantic import BaseModel
 
 T = TypeVar("T", bound=BaseModel)
+
+# Per-call observer, isolated across concurrent runs. Never stores response bodies or CoT.
+attempt_observer: ContextVar = ContextVar("attempt_observer", default=None)
+
+
+def schema_instructions(schema: type[BaseModel]) -> str:
+    """JSON mode constrains syntax; Pydantic enforces this schema locally."""
+    return (
+        "\nReturn only a JSON object matching this JSON schema: "
+        + json.dumps(schema.model_json_schema(), sort_keys=True)
+        + '\nJSON format example: {"field": "value"}; use the schema fields.'
+    )
+
+
+class ProviderError(RuntimeError):
+    """A safe provider error containing no response body or credential."""
+
+
+class DeepSeekLLM:
+    """Official Chat Completions JSON mode, bounded retries and attempt telemetry."""
+
+    provider = "deepseek"
+
+    def __init__(
+        self,
+        model: str,
+        client: httpx.AsyncClient | None = None,
+        max_attempts: int = 3,
+        backoff: float = 1.0,
+    ) -> None:
+        """Use the existing key without copying it to another variable or file."""
+        self.name = model
+        self._key = os.environ.get("DEEPSEEK_API_KEY", "")
+        if not self._key:
+            raise ValueError("DEEPSEEK_API_KEY is required")
+        self._client = client
+        self.max_attempts = min(3, max(1, max_attempts))
+        self.backoff = backoff
+        self.base_url = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
+        if self.base_url not in {"https://api.deepseek.com", "https://api.deepseek.com/v1"}:
+            raise ValueError("DeepSeek base URL must be the official HTTPS endpoint")
+        self.output_tokens = int(os.environ.get("DEEPSEEK_MAX_OUTPUT_TOKENS", "2048"))
+        self.context_window = int(os.environ.get("DEEPSEEK_CONTEXT_WINDOW", "1048576"))
+        if not 256 <= self.output_tokens <= 8192 or self.context_window < self.output_tokens + 1024:
+            raise ValueError("Invalid DeepSeek application token limits")
+
+    async def parse(self, instructions: str, prompt: str, schema: type[T]) -> T:
+        """Count all HTTP attempts, including invalid JSON and transient failures."""
+        suffix = schema_instructions(schema)
+        if not instructions.endswith(suffix):
+            instructions += suffix
+        body = {
+            "model": self.name,
+            "messages": [
+                {"role": "system", "content": instructions},
+                {"role": "user", "content": prompt},
+            ],
+            "response_format": {"type": "json_object"},
+            "max_tokens": self.output_tokens,
+            "thinking": {"type": "disabled"},
+            "stream": False,
+        }
+
+        async def generate(client: httpx.AsyncClient) -> T:
+            observer = attempt_observer.get()
+            for attempt in range(1, self.max_attempts + 1):
+                if observer:
+                    observer(
+                        {
+                            "event": "started",
+                            "attempt": attempt,
+                            "provider": "deepseek",
+                            "model": self.name,
+                        }
+                    )
+                category, status, usage, model = "invalid_output", None, {}, self.name
+                retryable = True
+                try:
+                    response = await client.post(
+                        self.base_url + "/chat/completions",
+                        headers={"Authorization": f"Bearer {self._key}"},
+                        json=body,
+                        timeout=httpx.Timeout(90, connect=15),
+                    )
+                    status = response.status_code
+                    if status >= 400:
+                        category = {
+                            401: "authentication",
+                            403: "authentication",
+                            402: "insufficient_balance",
+                            400: "invalid_parameters",
+                            422: "invalid_parameters",
+                            429: "rate_limit",
+                        }.get(status, "temporary_service" if status >= 500 else "http_error")
+                        retryable = status == 429 or status in {500, 502, 503, 504}
+                    else:
+                        data = response.json()
+                        usage = {
+                            k: v
+                            for k, v in data.get("usage", {}).items()
+                            if k
+                            in {
+                                "prompt_tokens",
+                                "completion_tokens",
+                                "total_tokens",
+                                "prompt_cache_hit_tokens",
+                                "prompt_cache_miss_tokens",
+                            }
+                            and isinstance(v, int)
+                        }
+                        model = data.get("model", self.name)
+                        choice = data["choices"][0]
+                        if choice.get("finish_reason") == "length":
+                            category = "output_limit"
+                        else:
+                            parsed = schema.model_validate_json(choice["message"]["content"])
+                            if observer:
+                                observer(
+                                    {
+                                        "event": "finished",
+                                        "attempt": attempt,
+                                        "status": "ok",
+                                        "http_status": status,
+                                        "usage": usage,
+                                        "model": model,
+                                    }
+                                )
+                            return parsed
+                except httpx.TimeoutException:
+                    category = "timeout_uncertain"
+                except httpx.RequestError:
+                    category = "transport_uncertain"
+                except (ValueError, KeyError, IndexError, TypeError):
+                    category = "invalid_output"
+                if observer:
+                    observer(
+                        {
+                            "event": "finished",
+                            "attempt": attempt,
+                            "status": category,
+                            "http_status": status,
+                            "usage": usage,
+                            "model": model,
+                        }
+                    )
+                if not retryable or attempt == self.max_attempts:
+                    raise ProviderError(
+                        f"DeepSeek {category}; HTTP {status}; attempts {attempt}"
+                    ) from None
+                await asyncio.sleep(min(8.0, self.backoff * 2 ** (attempt - 1)))
+            raise ProviderError("DeepSeek request exhausted")
+
+        if self._client is not None:
+            return await generate(self._client)
+        async with httpx.AsyncClient() as client:
+            return await generate(client)
 
 
 class GeminiLLM:

@@ -1,0 +1,178 @@
+# Standalone local stack: reuses existing SQLite, paper files and embedded Chroma without reset.
+# docker compose -f docker-compose.local.yml up --build -d --wait
+name: surveyscout-local
+
+x-library-env: &library-env
+  DATA_DIR: /data
+  DATABASE_URL: sqlite:////data/library.sqlite
+  CHROMA_HOST: ""
+  ANONYMIZED_TELEMETRY: "False"
+  EMBEDDER: ${EMBEDDER:-minilm}
+
+x-api-env: &api-env
+  MCP_URL: http://mcp-service:8080/mcp
+  MEMORY_DATABASE_URL: sqlite:////data/library.sqlite
+  LLM_PROVIDER: ${LLM_PROVIDER:-deepseek}
+  RELEVANCE_PROVIDER: ${RELEVANCE_PROVIDER:-llm}
+  DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+  DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+  DEEPSEEK_MAX_OUTPUT_TOKENS: ${DEEPSEEK_MAX_OUTPUT_TOKENS:-2048}
+  DEEPSEEK_CONTEXT_WINDOW: ${DEEPSEEK_CONTEXT_WINDOW:-1048576}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
+  GEMINI_MIN_INTERVAL_SECONDS: ${GEMINI_MIN_INTERVAL_SECONDS:-12}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.6-luna}
+  TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+  JEV_MODEL: ${JEV_MODEL:-jev-latest}
+
+services:
+  mcp-service:
+    build:
+      context: ./src
+      dockerfile: mcp-service/Dockerfile
+    environment:
+      <<: *library-env
+      MCP_PORT: "8080"
+    volumes:
+      # Embedded Chroma opens writable SQLite files; do not run two MCP instances on these files.
+      - ./data:/data
+      - model_cache:/home/app/.cache
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+
+  api-service:
+    build:
+      context: .
+      dockerfile: src/api-service/Dockerfile
+      target: runtime
+    environment:
+      <<: *api-env
+      ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:9000:9000"
+    depends_on:
+      mcp-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  frontend-app:
+    build:
+      context: ./src/frontend-app
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:9000}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api-service:
+        condition: service_healthy
+
+  data-collector:
+    profiles: ["pipeline"]
+    build:
+      context: ./src
+      dockerfile: data-collector/Dockerfile
+    environment:
+      DATA_DIR: /data
+      SURVEYSCOUT_CONTAINER: "1"
+      COLLECT_CATEGORIES: ${COLLECT_CATEGORIES:-cs.CL,cs.LG}
+      COLLECT_DATE_FROM: ${COLLECT_DATE_FROM:-2024-01-01}
+      COLLECT_DATE_TO: ${COLLECT_DATE_TO:-2024-12-31}
+      COLLECT_MAX_RESULTS: ${COLLECT_MAX_RESULTS:-500}
+      COLLECT_REFERENCES: ${COLLECT_REFERENCES:-true}
+      S2_API_KEY: ${S2_API_KEY:-}
+    volumes:
+      - ./data:/data
+      - ./scripts:/checks:ro
+    command: ["all"]
+
+  data-processor:
+    profiles: ["pipeline"]
+    build:
+      context: ./src
+      dockerfile: data-processor/Dockerfile
+    environment:
+      <<: *library-env
+      CARD_PROVIDER: ${CARD_PROVIDER:-heuristic}
+      CARD_LIMIT: ${CARD_LIMIT:-}
+      CHUNK_METHOD: ${CHUNK_METHOD:-recursive}
+      CHUNK_SIZE: ${CHUNK_SIZE:-1000}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-100}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.6-luna}
+      GCP_PROJECT: ${GCP_PROJECT:-}
+      GOOGLE_APPLICATION_CREDENTIALS: /secrets/surveyscout-service-account.json
+    volumes:
+      - ./data:/data
+      - model_cache:/home/app/.cache
+      - ${SECRETS_DIR:-../secrets}:/secrets:ro
+    command: ["all"]
+
+  verify-memory:
+    profiles: ["verify"]
+    build:
+      context: .
+      dockerfile: src/api-service/Dockerfile
+      target: verification
+    environment:
+      <<: *api-env
+      LLM_PROVIDER: deepseek
+      RELEVANCE_PROVIDER: llm
+      OUTPUT_DIR: /evidence
+    volumes:
+      - ./data:/data
+      - ./docs/evidence:/evidence
+    depends_on:
+      mcp-service:
+        condition: service_healthy
+
+  verify-retrieval:
+    profiles: ["verify"]
+    build:
+      context: .
+      dockerfile: src/api-service/Dockerfile
+      target: verification
+    command: ["python", "/checks/verify_local.py"]
+    environment:
+      API_BASE_URL: http://api-service:9000
+      MCP_URL: http://mcp-service:8080/mcp
+      FRONTEND_URL: http://frontend-app:3000
+      OUTPUT_DIR: /evidence
+    volumes:
+      - ./docs/evidence:/evidence
+    depends_on:
+      api-service:
+        condition: service_healthy
+      frontend-app:
+        condition: service_started
+
+  api-tests:
+    profiles: ["checks"]
+    build:
+      context: .
+      dockerfile: src/api-service/Dockerfile
+      target: tests
+    environment:
+      LLM_PROVIDER: offline
+      RELEVANCE_PROVIDER: offline
+
+  repo-checks:
+    profiles: ["checks"]
+    build:
+      context: .
+      dockerfile: Dockerfile.checks
+
+volumes:
+  model_cache:

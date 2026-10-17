@@ -4,12 +4,13 @@ This explicit-id demo is separate from the main API collector, useful when searc
 No synthetic records or inferred citation edges are added.
 """
 
+import os
 import time
 from datetime import datetime
 from html.parser import HTMLParser
+from pathlib import Path
 
 import httpx
-from local_runtime import ROOT, configure
 
 IDS = [
     "2005.11401",
@@ -49,11 +50,15 @@ class Metadata(HTMLParser):
 
 def main() -> None:
     """Fetch and snapshot the fixed paper list; cache source HTML locally."""
-    configure()
+    if os.environ.get("SURVEYSCOUT_CONTAINER") != "1":
+        raise SystemExit(
+            "Run this script inside the data-collector container; see docs/local_run.md"
+        )
     from collector.snapshots import write_papers
     from surveyscout_common.records import PaperRecord
 
-    cache = ROOT / ".local" / "arxiv-html"
+    data = Path(os.environ.get("DATA_DIR", "/data"))
+    cache = data / "arxiv-html"
     cache.mkdir(parents=True, exist_ok=True)
     records = []
     with httpx.Client(timeout=45, follow_redirects=True) as client:
@@ -82,7 +87,7 @@ def main() -> None:
             )
             print(f"Collected {arxiv_id}: {records[-1].title}", flush=True)
     manifest = write_papers(
-        ROOT / "data/raw/arxiv",
+        data / "raw/arxiv",
         records,
         {
             "source": "arxiv-abstract-html",

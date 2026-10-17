@@ -8,6 +8,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
+LOCAL = yaml.safe_load((ROOT / "docker-compose.local.yml").read_text())
 PYTHON_SERVICES = ["common", "data-collector", "data-processor", "mcp-service", "api-service"]
 
 
@@ -37,13 +38,17 @@ def test_every_container_service_has_a_dockerfile():
 
 
 def test_compose_build_contexts_and_dockerfiles_exist():
-    for name, service in COMPOSE["services"].items():
-        build = service.get("build")
-        if not build:
-            continue
-        context = ROOT / build["context"]
-        assert context.is_dir(), name
-        assert (context / build.get("dockerfile", "Dockerfile")).is_file(), name
+    for compose in [COMPOSE, LOCAL]:
+        for name, service in compose["services"].items():
+            build = service.get("build")
+            if not build:
+                continue
+            context = ROOT / build["context"]
+            assert context.is_dir(), name
+            dockerfile = context / build.get("dockerfile", "Dockerfile")
+            assert dockerfile.is_file(), name
+            if "target" in build:
+                assert re.search(rf"(?im)^FROM .+ AS {build['target']}$", dockerfile.read_text())
 
 
 def test_chroma_server_matches_the_locked_client():
@@ -55,13 +60,15 @@ def test_chroma_server_matches_the_locked_client():
 
 def test_dockerfiles_pin_one_uv_version():
     pins = set()
-    for dockerfile in (ROOT / "src").glob("*/Dockerfile"):
+    for dockerfile in [*(ROOT / "src").glob("*/Dockerfile"), ROOT / "Dockerfile.checks"]:
         pins |= set(re.findall(r"ghcr\.io/astral-sh/uv:([\d.]+)", dockerfile.read_text()))
     assert len(pins) == 1, pins
 
 
 def test_env_example_documents_every_compose_variable():
-    lines = (ROOT / "docker-compose.yml").read_text().splitlines()
+    lines = "\n".join(
+        (ROOT / name).read_text() for name in ["docker-compose.yml", "docker-compose.local.yml"]
+    ).splitlines()
     code = "\n".join(line.split(" #")[0] for line in lines if not line.lstrip().startswith("#"))
     variables = set(re.findall(r"\$\{([A-Z0-9_]+)", code))
     documented = set(re.findall(r"^([A-Z0-9_]+)=", (ROOT / ".env.example").read_text(), re.M))
@@ -69,9 +76,52 @@ def test_env_example_documents_every_compose_variable():
 
 
 def test_published_ports_are_bound_to_localhost():
-    for name, service in COMPOSE["services"].items():
-        for port in service.get("ports", []):
-            assert port.startswith("127.0.0.1:"), f"{name} publishes {port} on every interface"
+    for compose in [COMPOSE, LOCAL]:
+        for name, service in compose["services"].items():
+            for port in service.get("ports", []):
+                assert port.startswith("127.0.0.1:"), f"{name} publishes {port} on every interface"
+
+
+def test_local_core_and_verification_share_locked_container_environments():
+    services = LOCAL["services"]
+    for name in ["mcp-service", "data-collector", "data-processor", "api-service", "verify-memory"]:
+        build = services[name]["build"]
+        text = (ROOT / build["context"] / build.get("dockerfile", "Dockerfile")).read_text()
+        assert "uv sync --locked" in text
+        assert "UV_PROJECT_ENVIRONMENT=/opt/venv" in text
+        assert "pip install" not in text and "python -m venv" not in text
+    assert services["verify-memory"]["build"]["target"] == "verification"
+    assert services["api-service"]["build"]["target"] == "runtime"
+    assert "profiles" not in services["api-service"]
+    assert services["verify-memory"]["profiles"] == ["verify"]  # paid test never runs on up
+    assert not services["verify-memory"].get("ports")  # child API stays private
+    assert services["verify-memory"]["environment"]["MCP_URL"] == "http://mcp-service:8080/mcp"
+
+
+def test_local_container_restart_retains_existing_state_and_corpus():
+    for name in ["api-service", "mcp-service", "data-processor", "verify-memory"]:
+        service = LOCAL["services"][name]
+        assert "./data:/data" in service["volumes"]
+        key = "MEMORY_DATABASE_URL" if name in {"api-service", "verify-memory"} else "DATABASE_URL"
+        assert service["environment"][key] == "sqlite:////data/library.sqlite"
+    assert LOCAL["services"]["mcp-service"]["environment"]["CHROMA_HOST"] == ""
+    for name, service in LOCAL["services"].items():
+        assert not any("docker.sock" in v for v in service.get("volumes", [])), name
+        assert not any(".env" in v for v in service.get("volumes", [])), name
+
+
+def test_root_build_excludes_credentials_host_environments_and_runtime_data():
+    ignored = set((ROOT / ".dockerignore").read_text().splitlines())
+    assert {".env", ".env.*", ".local", ".venv", "data", ".git", "**/node_modules"} <= ignored
+    text = (ROOT / "src/api-service/Dockerfile").read_text()
+    assert "COPY --chown=app:app src/api-service/ ./" in text
+    for module in [
+        "api/storage.py",
+        "api/memory.py",
+        "api/harness/context.py",
+        "api/harness/workflow.py",
+    ]:
+        assert (ROOT / "src/api-service" / module).is_file()
 
 
 def test_secrets_are_never_in_the_repository():

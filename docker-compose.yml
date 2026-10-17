@@ -120,9 +120,16 @@ services:
 
   api-service:
     build:
-      context: ./src/api-service
+      context: .
+      dockerfile: src/api-service/Dockerfile
+      target: runtime
     environment:
       MCP_URL: http://mcp-service:8080/mcp
+      MEMORY_DATABASE_URL: postgresql+psycopg://surveyscout:${POSTGRES_PASSWORD:-surveyscout}@postgres:5432/surveyscout
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      DEEPSEEK_MAX_OUTPUT_TOKENS: ${DEEPSEEK_MAX_OUTPUT_TOKENS:-2048}
+      DEEPSEEK_CONTEXT_WINDOW: ${DEEPSEEK_CONTEXT_WINDOW:-1048576}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
       GEMINI_MIN_INTERVAL_SECONDS: ${GEMINI_MIN_INTERVAL_SECONDS:-12}
@@ -156,6 +163,19 @@ services:
         condition: service_healthy
 
   # A tool, not part of `up`: `docker compose run --rm data-versioning` (or make data-version)
+  retrieval-example:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: src/api-service/Dockerfile
+      target: verification
+    command: ["python", "/checks/retrieval_example.py"]
+    environment:
+      API_BASE_URL: http://api-service:9000
+      OUTPUT_DIR: /evidence
+    volumes:
+      - ./docs:/evidence
+
   data-versioning:
     profiles: ["tools"]
     build:

@@ -1,0 +1,17 @@
+# Repository configuration/lint checks in a Linux uv environment (including hadolint).
+FROM ghcr.io/astral-sh/uv:0.13.0 AS uv
+FROM python:3.12-slim-bookworm
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy \
+    PATH=/opt/venv/bin:$PATH
+COPY --from=uv /uv /usr/local/bin/uv
+RUN useradd -ms /bin/bash app -u 1000 \
+    && mkdir -p /app /opt/venv \
+    && chown app:app /app /opt/venv
+USER 1000:1000
+WORKDIR /app
+COPY --chown=app:app pyproject.toml uv.lock README.md ./
+RUN uv sync --locked --no-default-groups --group test --group lint
+COPY --chown=app:app . ./
+CMD ["python", "-m", "pytest", "-q", "tests"]

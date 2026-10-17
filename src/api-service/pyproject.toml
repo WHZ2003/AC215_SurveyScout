@@ -10,6 +10,8 @@ dependencies = [
     "httpx>=0.28",
     "openai>=1.100",
     "pydantic>=2.11",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
     "uvicorn[standard]>=0.35",
 ]
 

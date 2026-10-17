@@ -2,7 +2,8 @@
 
 Providers are chosen automatically from the keys that are present, and can be forced:
 
-    LLM_PROVIDER        auto | gemini | openai | offline   auto prefers a configured Gemini key
+    LLM_PROVIDER        auto | deepseek | gemini | openai | offline
+                        auto prefers DeepSeek, then Gemini, then OpenAI
     RELEVANCE_PROVIDER  auto | jev | llm | offline  auto: jev when TYPESAFE_API_KEY is set
 """
 
@@ -21,19 +22,30 @@ class Settings:
     jev_model: str
     allowed_origins: list[str]
     gemini_model: str = "gemini-3.5-flash"
+    deepseek_model: str = "deepseek-flash"
+    database_url: str = "sqlite://"
 
     @classmethod
     def from_env(cls) -> "Settings":
         """Read the settings and resolve 'auto' from the keys that are set."""
         has_openai = bool(os.environ.get("OPENAI_API_KEY"))
         has_gemini = bool(os.environ.get("GEMINI_API_KEY"))
+        has_deepseek = bool(os.environ.get("DEEPSEEK_API_KEY"))
         has_jev = bool(os.environ.get("TYPESAFE_API_KEY"))
         llm = os.environ.get("LLM_PROVIDER", "auto")
         if llm == "auto":
-            llm = "gemini" if has_gemini else ("openai" if has_openai else "offline")
+            llm = (
+                "deepseek"
+                if has_deepseek
+                else ("gemini" if has_gemini else ("openai" if has_openai else "offline"))
+            )
         relevance = os.environ.get("RELEVANCE_PROVIDER", "auto")
         if relevance == "auto":
-            relevance = "jev" if has_jev else ("llm" if llm in {"openai", "gemini"} else "offline")
+            relevance = (
+                "jev"
+                if has_jev
+                else ("llm" if llm in {"openai", "gemini", "deepseek"} else "offline")
+            )
         origins = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
         return cls(
             mcp_url=os.environ.get("MCP_URL", "http://mcp-service:8080/mcp"),
@@ -43,4 +55,9 @@ class Settings:
             jev_model=os.environ.get("JEV_MODEL", "jev-latest"),
             allowed_origins=[o.strip() for o in origins.split(",") if o.strip()],
             gemini_model=os.environ.get("GEMINI_MODEL", "gemini-3.5-flash"),
+            deepseek_model=os.environ.get("DEEPSEEK_MODEL", "deepseek-flash"),
+            database_url=os.environ.get(
+                "MEMORY_DATABASE_URL",
+                os.environ.get("DATABASE_URL", "sqlite:///surveyscout-memory.sqlite"),
+            ),
         )

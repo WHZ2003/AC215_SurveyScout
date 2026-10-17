@@ -3,6 +3,7 @@
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
 
 from api.harness.contracts import RunConfig, RunState
 
@@ -28,13 +29,50 @@ async def get_review(run_id: str, request: Request) -> RunState:
 
 @router.get("/reviews")
 async def list_reviews(request: Request) -> list[dict[str, Any]]:
-    """A one-line summary of every run in this process."""
+    """A one-line summary of persisted runs, including previous service processes."""
     return [
         {
             "run_id": s.run_id,
             "status": s.status,
             "question": s.config.question,
             "papers": len(s.cards),
+            "project_id": s.project_id,
+            "phase": s.phase,
+            "error": s.error,
         }
         for s in request.app.state.runs.all()
     ]
+
+
+class ResumeRequest(BaseModel):
+    """An optional larger input budget for an explicitly oversized step."""
+
+    input_token_budget: int | None = Field(default=None, ge=256, le=100000)
+
+
+@router.post("/reviews/{run_id}/resume", status_code=202)
+async def resume_review(
+    run_id: str, request: Request, options: ResumeRequest | None = None
+) -> dict:
+    """Continue from saved steps without creating a new run."""
+    app = request.app.state
+    options = options or ResumeRequest()
+    try:
+        state = app.runs.resume(
+            run_id, app.library_factory, app.llm, app.decider, options.input_token_budget
+        )
+    except KeyError as error:
+        raise HTTPException(404, "Run not found") from error
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+    return {"run_id": state.run_id, "status": state.status}
+
+
+@router.get("/reviews/{run_id}/contexts")
+async def contexts(run_id: str, request: Request) -> list:
+    """Inspect the exact selected messages and excluded memory IDs."""
+    store = request.app.state.runs
+    state = store.get(run_id)
+    if not state:
+        raise HTTPException(404, "Run not found")
+    return [store.storage.artifact(key) for key in state.context_ids]

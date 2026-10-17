@@ -101,7 +101,11 @@ class RelevanceJudgement(BaseModel):
 
 RELEVANCE_INSTRUCTIONS = (
     "You screen papers for a literature review. Given the research question and one paper's "
-    "title and snippet, give the probability that the paper belongs in the review."
+    "title and snippet, give the probability that the paper belongs in the review. "
+    "When a target subtopic is supplied, assess direct support for THAT subtopic as well as "
+    "the research question. General relevance to the review is insufficient. Explain the "
+    "specific topic fit using the available evidence. A paper can fit multiple subtopics; "
+    "do not assume its retrieval query or an earlier topic decision establishes its category."
 )
 
 
@@ -159,5 +163,7 @@ class Adjudication(BaseModel):
 
 ADJUDICATION_INSTRUCTIONS = (
     "A first screen was unsure whether this paper belongs in a literature review on the research "
-    "question. Decide: include it or not. Prefer precision: include only clearly relevant papers."
+    "question. Decide: include it or not. Prefer precision: include only clearly relevant papers. "
+    "When a target subtopic is provided, include only if the evidence directly supports that "
+    "subtopic, not merely another part of the review."
 )

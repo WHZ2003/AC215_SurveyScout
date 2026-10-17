@@ -20,4 +20,5 @@ export const api = {
   startReview: (body) => request("/api/v1/reviews", { method: "POST", body: JSON.stringify(body) }),
   review: (id) => request(`/api/v1/reviews/${id}`),
   reviews: () => request("/api/v1/reviews"),
+  resumeReview: (id, options = {}) => request(`/api/v1/reviews/${id}/resume`, { method: "POST", body: JSON.stringify(options) }),
 };

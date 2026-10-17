@@ -1,8 +1,7 @@
-"""The report: one section per subtopic, written from cards only, then every citation checked.
+"""Section formatting and citation-ID validation, not semantic fact verification.
 
-The verifier is deterministic code, not a model (L07: move checks to the harness when an error
-is costly). A citation that is not a card in the ledger is removed and listed; the section is
-rewritten once with the allowed ids spelled out.
+The durable workflow supplies cards and their evidence through ContextBuilder. An unknown
+citation ID triggers one rewrite; remaining unknown IDs are removed and recorded.
 """
 
 import re
@@ -23,7 +22,9 @@ class SectionDraft(BaseModel):
 
 
 SECTION_INSTRUCTIONS = (
-    "Write one section of a literature review from the cards only. Support every claim with the "
+    "Write one section using the supplied cards and corresponding source evidence. Cards are "
+    "unverified derived summaries; distinguish them from original text. Do not claim full-text "
+    "verification when only abstracts are supplied. Support every claim with the "
     "card's id in square brackets, e.g. [2401.01234]. Never cite anything that is not a card. "
     "Point out where papers disagree, if the cards show it."
 )
@@ -52,7 +53,7 @@ async def write_report(state: RunState, ask: Ask | None, partial: bool = False) 
     sections: list[Section] = []
     removed_all: list[str] = []
     for sub in state.subtopics:
-        cards = [c for c in state.cards if c.subtopic_id == sub.id]
+        cards = [c for c in state.cards if c.belongs_to(sub.id)]
         if not cards:
             continue
         allowed = {c.arxiv_id for c in cards}

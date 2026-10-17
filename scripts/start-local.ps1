@@ -1,49 +1,37 @@
 param([switch]$Stop)
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
-$runtimeDir = Join-Path $repoRoot '.local'
-$pidFile = Join-Path $runtimeDir 'services.json'
-$pythonExe = Join-Path $runtimeDir 'venv/Scripts/python.exe'
-$nodeExe = (Get-Command node.exe).Source
-
-if ($Stop) {
-    if (Test-Path -LiteralPath $pidFile) {
-        foreach ($entry in (Get-Content -LiteralPath $pidFile -Raw | ConvertFrom-Json)) {
-            $process = Get-Process -Id $entry.id -ErrorAction SilentlyContinue
-            if ($process -and $process.StartTime.ToUniversalTime().Ticks.ToString() -eq $entry.started) {
-                Stop-Process -Id $entry.id
-            }
+$composeFile = Join-Path $repoRoot 'docker-compose.local.yml'
+# The current terminal may predate installation and not yet have Docker on PATH.
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    foreach ($bin in @(
+        (Join-Path $env:LOCALAPPDATA 'Programs/DockerDesktop/resources/bin'),
+        (Join-Path $env:ProgramFiles 'Docker/Docker/resources/bin')
+    )) {
+        if (Test-Path -LiteralPath (Join-Path $bin 'docker.exe')) {
+            $env:PATH = "$bin;$env:PATH"
+            break
         }
-        Remove-Item -LiteralPath $pidFile
     }
-    Write-Output 'Stopped the recorded local SurveyScout services.'
+}
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    throw 'Docker Desktop with Linux containers and Compose v2 is required. No native fallback is allowed.'
+}
+$engineOS = & docker info --format '{{.OSType}}'
+if ($LASTEXITCODE -ne 0) { throw 'Docker Engine is unavailable. Start Docker Desktop first.' }
+if ($engineOS -ne 'linux') { throw 'Switch Docker Desktop to Linux containers.' }
+& docker compose version --short | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Docker Compose v2 is required.' }
+if ($Stop) {
+    & docker compose -f $composeFile down
+    if ($LASTEXITCODE -ne 0) { throw 'Compose stop failed.' }
     exit
 }
-
-foreach ($port in @(3000, 8080, 9000)) {
-    if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {
-        throw "Port $port is occupied. Stop the existing service before starting another copy."
-    }
+if (-not (Test-Path -LiteralPath (Join-Path $repoRoot 'data/processed/index.json'))) {
+    throw 'Build the library with the container pipeline first; see docs/local_run.md.'
 }
-if (-not (Test-Path (Join-Path $repoRoot 'data/processed/index.json'))) {
-    throw 'Build the library first: python scripts/local_runtime.py processor all'
-}
-$env:PYTHONUTF8 = '1'
-$env:NEXT_PUBLIC_API_URL = 'http://localhost:9000'
-$env:NEXT_TELEMETRY_DISABLED = '1'
-$services = @(
-    @{ name='mcp'; exe=$pythonExe; arguments=@('scripts/local_runtime.py', 'mcp'); cwd=$repoRoot },
-    @{ name='api'; exe=$pythonExe; arguments=@('scripts/local_runtime.py', 'api'); cwd=$repoRoot },
-    @{ name='frontend'; exe=$nodeExe; arguments=@('node_modules/next/dist/bin/next', 'dev', '-H', '127.0.0.1', '-p', '3000'); cwd=(Join-Path $repoRoot 'src/frontend-app') }
-)
-$entries = @()
-foreach ($service in $services) {
-    $process = Start-Process -FilePath $service.exe -ArgumentList $service.arguments `
-        -WorkingDirectory $service.cwd -WindowStyle Hidden -PassThru `
-        -RedirectStandardOutput (Join-Path $runtimeDir "$($service.name).out.log") `
-        -RedirectStandardError (Join-Path $runtimeDir "$($service.name).err.log")
-    $entries += @{ name=$service.name; id=$process.Id; started=$process.StartTime.ToUniversalTime().Ticks.ToString() }
-    $entries | ConvertTo-Json -AsArray | Set-Content -LiteralPath $pidFile
-}
-Write-Output 'Started local services. App: http://localhost:3000 ; API: http://localhost:9000/docs'
-Write-Output 'MCP: http://localhost:8080/mcp ; logs: .local/*.log'
+# Preflight succeeded; migrate the owned native listeners, preserving all data.
+& (Join-Path $PSScriptRoot 'stop-native.ps1')
+& docker compose -f $composeFile up --build --detach --wait
+if ($LASTEXITCODE -ne 0) { throw 'Container startup failed. Inspect docker compose logs.' }
+Write-Output 'Containerized SurveyScout: http://localhost:3000 ; API: http://localhost:9000/docs'

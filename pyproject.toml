@@ -13,7 +13,7 @@ dependencies = []
 test = ["pytest>=8.4", "pyyaml>=6.0"]
 # Format, lint and config checks used by `make check` and the pre-commit hook (L09)
 lint = [
-    "hadolint-bin>=2.12",
+    "hadolint-bin>=2.12; sys_platform != 'win32'",
     "pre-commit>=4.3",
     "ruff>=0.13",
     "validate-pyproject>=0.24",

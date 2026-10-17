@@ -4,30 +4,39 @@
 
 import asyncio
 import json
+import os
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
 from fastmcp import Client
-from local_runtime import ROOT
+
+ROOT = Path(__file__).resolve().parents[1]
+API = os.environ.get("API_BASE_URL", "http://api-service:9000")
+MCP = os.environ.get("MCP_URL", "http://mcp-service:8080/mcp")
 
 
 async def main() -> None:
     """Assert live retrieval/tool behavior and save non-secret evidence."""
-    evidence = {"checked_at": datetime.now(UTC).isoformat(), "mode": "native-sqlite-chroma"}
+    if os.environ.get("SURVEYSCOUT_CONTAINER") != "1":
+        raise SystemExit(
+            "Use docker compose -f docker-compose.local.yml run --rm --build verify-retrieval"
+        )
+    evidence = {"checked_at": datetime.now(UTC).isoformat(), "mode": "container-sqlite-chroma"}
     async with httpx.AsyncClient(timeout=90) as http:
         for name, url in {
-            "frontend": "http://127.0.0.1:3000",
-            "api": "http://127.0.0.1:9000/health",
-            "mcp": "http://127.0.0.1:8080/health",
+            "frontend": os.environ.get("FRONTEND_URL", "http://frontend-app:3000"),
+            "api": f"{API}/health",
+            "mcp": MCP.removesuffix("/mcp") + "/health",
         }.items():
             response = await http.get(url)
             response.raise_for_status()
             evidence[name] = response.status_code
-        status = await http.get("http://127.0.0.1:9000/api/v1/status")
+        status = await http.get(f"{API}/api/v1/status")
         status.raise_for_status()
         evidence["status"] = status.json()
         query = {"query": "retrieval augmented generation for knowledge intensive NLP", "k": 5}
-        response = await http.post("http://127.0.0.1:9000/api/v1/search", json=query)
+        response = await http.post(f"{API}/api/v1/search", json=query)
         response.raise_for_status()
         search = response.json()
         assert any(r["arxiv_id"] == "2005.11401" for r in search["results"])
@@ -35,7 +44,7 @@ async def main() -> None:
         evidence["rag_request"] = query
         evidence["rag_response"] = search
 
-    async with Client("http://127.0.0.1:8080/mcp") as mcp:
+    async with Client(MCP) as mcp:
         names = {tool.name for tool in await mcp.list_tools()}
         calls = {
             "search_papers": {"query": "long context evaluation benchmark", "k": 5},
@@ -58,7 +67,11 @@ async def main() -> None:
         assert all(p["year"] <= 2020 for p in outputs["filter_papers"])
         assert outputs["library_stats"]["papers"] == 15
         evidence["mcp_tools"] = outputs
-    output = ROOT / "docs/evidence/local_verification.json"
+    output = (
+        Path(os.environ.get("OUTPUT_DIR", ROOT / "docs/evidence"))
+        / "container_retrieval_verification.json"
+    )
+    output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(evidence, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"PASS HTTP RAG + frontend + six MCP tools. Evidence: {output}")
 

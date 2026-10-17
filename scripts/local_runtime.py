@@ -1,49 +1,34 @@
-"""Run one SurveyScout component natively with SQLite and persistent local Chroma."""
+"""Compatibility launcher: dispatch core work to Docker, never execute it on the host."""
 
-import os
-import runpy
+import shutil
+import subprocess
 import sys
 from pathlib import Path
-
-from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def configure() -> None:
-    """Load private settings without printing them, then select native storage paths."""
-    load_dotenv(ROOT / ".env")
-    for service in ("data-collector", "data-processor", "mcp-service", "api-service"):
-        sys.path.insert(0, str(ROOT / "src" / service))
-    data = ROOT / "data"
-    os.environ["DATA_DIR"] = str(data)
-    os.environ["DATABASE_URL"] = f"sqlite:///{(data / 'library.sqlite').as_posix()}"
-    os.environ["CHROMA_HOST"] = ""
-    os.environ["MCP_URL"] = "http://127.0.0.1:8080/mcp"
-    os.environ["ANONYMIZED_TELEMETRY"] = "False"
-    os.environ.setdefault("PYTHONUTF8", "1")
-
-
 def main() -> None:
-    """Run collector, processor, MCP, or API using the same source as the containers."""
-    configure()
-    component, *args = sys.argv[1:]
-    if component == "api":
-        import uvicorn
-
-        uvicorn.run("api.service:app", host="127.0.0.1", port=9000)
-        return
-    if component == "mcp":
-        from mcp_server.server import mcp
-
-        mcp.run(transport="http", host="127.0.0.1", port=8080, show_banner=False)
-        return
-    modules = {
-        "collector": "collector.cli",
-        "processor": "processor.cli",
-    }
-    sys.argv = [modules[component], *args]
-    runpy.run_module(modules[component], run_name="__main__")
+    """Preserve component aliases while enforcing container-only execution."""
+    if not shutil.which("docker"):
+        raise SystemExit("Docker Desktop/Compose v2 is required; native execution is disabled.")
+    if len(sys.argv) < 2 or sys.argv[1] not in {"collector", "processor", "api", "mcp"}:
+        raise SystemExit("Usage: local_runtime.py {collector|processor|api|mcp} [arguments]")
+    component, *arguments = sys.argv[1:]
+    service = {
+        "collector": "data-collector",
+        "processor": "data-processor",
+        "api": "api-service",
+        "mcp": "mcp-service",
+    }[component]
+    command = ["docker", "compose", "-f", str(ROOT / "docker-compose.local.yml")]
+    if component in {"collector", "processor"}:
+        command += ["run", "--rm", "--build", service, *arguments]
+    else:
+        if arguments:
+            raise SystemExit("API/MCP configuration is supplied by Compose, not CLI arguments.")
+        command += ["up", "--build", "--detach", service]
+    raise SystemExit(subprocess.run(command, cwd=ROOT, check=False).returncode)  # noqa: S603
 
 
 if __name__ == "__main__":

@@ -68,6 +68,7 @@ def test_review_runs_in_the_background_and_reports(client):
 
 
 def test_settings_resolve_providers_from_keys(monkeypatch):
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
@@ -84,3 +85,50 @@ def test_settings_resolve_providers_from_keys(monkeypatch):
     )
     monkeypatch.setenv("TYPESAFE_API_KEY", "y")
     assert Settings.from_env().relevance_provider == "jev"
+
+
+def test_memory_management_api_preserves_history_and_project_boundary(client):
+    body = {
+        "project_id": "p",
+        "memory_type": "constraint",
+        "content": "abstract only",
+        "scope": {"key": "evidence"},
+        "source_kind": "user",
+    }
+    response = client.post("/api/v1/projects/p/memories", json=body)
+    assert response.status_code == 201
+    old = response.json()
+    updated = client.patch(
+        f"/api/v1/projects/p/memories/{old['memory_id']}",
+        json={"content": "state missing evidence"},
+    )
+    assert updated.status_code == 200 and updated.json()["supersedes"] == old["memory_id"]
+    assert client.get("/api/v1/projects/other/memories").json() == []
+    assert (
+        client.patch(
+            f"/api/v1/projects/other/memories/{old['memory_id']}", json={"status": "revoked"}
+        ).status_code
+        == 404
+    )
+    assert client.post("/api/v1/projects/other/memories", json=body).status_code == 422
+    new_id = updated.json()["memory_id"]
+    assert (
+        client.patch(f"/api/v1/projects/p/memories/{new_id}", json={"status": "revoked"}).json()[
+            "status"
+        ]
+        == "revoked"
+    )
+    assert len(client.get("/api/v1/projects/p/memories").json()) == 2
+
+
+def test_resume_unknown_or_done_runs_is_not_a_new_run(client):
+    assert client.post("/api/v1/reviews/missing/resume", json={}).status_code == 404
+    run_id = client.post(
+        "/api/v1/reviews", json={"question": "How is retrieval evaluated?", "max_rounds": 1}
+    ).json()["run_id"]
+    for _ in range(100):
+        if client.get(f"/api/v1/reviews/{run_id}").json()["status"] == "done":
+            break
+        time.sleep(0.02)
+    assert client.post(f"/api/v1/reviews/{run_id}/resume", json={}).status_code == 409
+    assert len(client.get("/api/v1/reviews").json()) == 1

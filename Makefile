@@ -3,13 +3,13 @@
 
 PYTHON_SERVICES := src/common src/data-collector src/data-processor src/mcp-service src/api-service
 LOCKED_PROJECTS := . $(PYTHON_SERVICES) src/data-versioning
-DOCKERFILES := $(wildcard src/*/Dockerfile)
+DOCKERFILES := $(wildcard src/*/Dockerfile) Dockerfile.checks
 
 # uv refuses a stale lockfile instead of quietly re-locking it: a lockfile changes only on purpose
 export UV_LOCKED := 1
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock run up down logs ps pipeline retrieval-example data-version \
+.PHONY: help setup lock run up down logs ps pipeline retrieval-example data-version local local-down verify-memory \
         test fmt fmt-check lint lint-config check-fast check clean
 
 help: ## list the targets
@@ -51,7 +51,16 @@ pipeline: ## only the data pipeline: collect, then process (the databases start 
 	docker compose run --rm --build --no-deps data-processor
 
 retrieval-example: ## run one query through the running API and save it as MS2 evidence
-	python3 scripts/retrieval_example.py
+	docker compose run --rm --build --no-deps retrieval-example
+
+local: ## containerized app using the existing local SQLite/Chroma corpus
+	docker compose -f docker-compose.local.yml up --build --detach --wait
+
+local-down: ## stop local containers, preserving data and volumes
+	docker compose -f docker-compose.local.yml down
+
+verify-memory: ## bounded paid DeepSeek check, entirely inside its verification container
+	docker compose -f docker-compose.local.yml run --rm --build verify-memory
 
 data-version: ## a shell with DVC, the repo and the service account key (docs/data_versioning.md)
 	docker compose run --rm data-versioning

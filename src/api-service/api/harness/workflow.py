@@ -1,0 +1,691 @@
+"""Checkpointed state machine; every workflow LLM call uses ContextBuilder."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from api.harness import carder, planner, synthesizer
+from api.harness.context import ContextBuilder, relevance_view
+from api.harness.contracts import (
+    Card,
+    EvidenceRef,
+    Paper,
+    Report,
+    RunConfig,
+    RunState,
+    Section,
+    Subtopic,
+    Verdict,
+)
+from api.harness.llm import (
+    DeepSeekLLM,
+    ProviderError,
+    StructuredLLM,
+    T,
+    attempt_observer,
+    schema_instructions,
+)
+from api.harness.relevance import (
+    ADJUDICATION_INSTRUCTIONS,
+    RELEVANCE_INSTRUCTIONS,
+    Adjudication,
+    RelevanceDecider,
+    RelevanceJudgement,
+    route,
+)
+from api.library_client import LibraryClient
+from api.memory import Memory, canonical, digest, evidence
+from api.storage import Storage
+
+
+class BudgetExceededError(RuntimeError):
+    """Logical call or actual request budget exhausted."""
+
+
+class NeedsSplitError(RuntimeError):
+    """Mandatory material cannot fit; nothing is silently truncated."""
+
+
+class Harness:
+    """Stable operation IDs cache completed external work at safe boundaries."""
+
+    def __init__(
+        self,
+        state: RunState,
+        library: LibraryClient,
+        llm: StructuredLLM | None,
+        decider: RelevanceDecider,
+        storage: Storage | None = None,
+        owner: str | None = None,
+    ) -> None:
+        """Bind persistence, library and providers."""
+        self.state, self.library, self.llm, self.decider = state, library, llm, decider
+        self.storage, self.owner = storage or Storage(), owner
+        if not state.project_id:
+            state.project_id = state.config.project_id or f"run:{state.run_id}"
+        # Keep old decisions attached only to the topic that actually screened the paper.
+        # Reading a historical run never executes this migration or invents new matches.
+        for paper_id, decision in list(state.decisions.items()):
+            if paper_id.startswith("["):
+                continue
+            topic_id = decision["subtopic"]
+            state.decisions[canonical([topic_id, paper_id])] = state.decisions.pop(paper_id)
+            seen = state.seen_by_subtopic.setdefault(topic_id, [])
+            if paper_id not in seen:
+                seen.append(paper_id)
+        if state.pending:
+            seen = state.seen_by_subtopic.setdefault(state.pending["subtopic"], [])
+            for paper in state.pending["papers"]:
+                if paper["arxiv_id"] not in seen:
+                    seen.append(paper["arxiv_id"])
+        if self.storage.get(state.run_id) is None:
+            self.storage.create(state)
+        self.memories: list[Memory] = []
+
+    @property
+    def config(self) -> RunConfig:
+        """Frozen configuration of this run."""
+        return self.state.config
+
+    def save(self, result: tuple[str, object] | None = None) -> None:
+        """Commit checkpoint and optional operation result atomically."""
+        self.storage.save(self.state, self.owner, result)
+
+    def key(self, operation: str) -> str:
+        """Stable per-run operation address."""
+        return f"step:{self.state.run_id}:{digest(operation)}"
+
+    async def operation(self, operation: str, call: Callable[[], Awaitable[Any]]) -> Any:  # noqa: ANN401
+        """A saved result is reusable; unfinished requests remain explicitly uncertain."""
+        key = self.key(operation)
+        if key in self.state.completed_steps:
+            return self.storage.artifact(key)
+        if self.state.active_step:
+            self.state.log(
+                "uncertain_request",
+                "Unfinished operation may repeat external charges.",
+                step=self.state.active_step,
+            )
+        self.state.active_step = key
+        self.save()
+        value = await call()
+        self.state.completed_steps.append(key)
+        self.state.active_step = None
+        try:
+            self.save((key, value))
+        except Exception:
+            # The failure handler may save state again. Do not leak a rolled-back marker
+            # into that checkpoint without its result; the external request is uncertain.
+            self.state.completed_steps.remove(key)
+            self.state.active_step = key
+            raise
+        return value
+
+    async def tool(self, name: str, operation: str | None = None, **arguments: Any) -> Any:  # noqa: ANN401
+        """Persist bulky tool results separately from events."""
+
+        async def call() -> Any:  # noqa: ANN401
+            self.state.budget.tool_calls += 1
+            self.save()
+            return await self.library.call(name, arguments)
+
+        return await self.operation(operation or name + canonical(arguments), call)
+
+    def observe(self, event: dict) -> None:
+        """Persist an attempt before dispatch; count actual API usage separately."""
+        if event["event"] == "started":
+            if self.state.budget.api_attempts >= self.config.max_api_attempts:
+                raise BudgetExceededError("Actual API attempt budget exhausted")
+            self.state.budget.api_attempts += 1
+        else:
+            usage = event.get("usage", {})
+            self.state.budget.input_tokens += usage.get("prompt_tokens", 0)
+            self.state.budget.output_tokens += usage.get("completion_tokens", 0)
+        self.state.log("api_attempt", "Provider request telemetry", **event)
+        self.save()
+
+    def ask_for(
+        self,
+        role: str,
+        operation: str,
+        *,
+        paper_id: str = "",
+        refs: list | None = None,
+        subtopic_id: str = "",
+    ) -> planner.Ask | None:
+        """Route planning, relevance, carding, synthesis and rewrites through one builder."""
+        sequence = 0
+
+        async def ask(instructions: str, prompt: str, schema: type[T]) -> T:
+            nonlocal sequence
+            call_id = f"{operation}:{sequence}"
+            sequence += 1
+
+            async def generate() -> dict:
+                if self.llm is None:
+                    raise RuntimeError("No model configured")
+                if self.state.budget.llm_calls >= self.config.max_llm_calls:
+                    raise BudgetExceededError("LLM call budget exhausted")
+                ref_list = refs or []
+                budget = min(
+                    self.config.input_token_budget,
+                    getattr(self.llm, "context_window", 32768)
+                    - getattr(self.llm, "output_tokens", 4096)
+                    - 1024,
+                )
+                bundle = ContextBuilder(self.memories).build_context(
+                    role,
+                    self.state,
+                    {
+                        "goal": role + ": " + operation,
+                        "instructions": instructions,
+                        "prompt": prompt,
+                        "paper_id": paper_id,
+                        "subtopic_id": subtopic_id,
+                        "evidence_refs": ref_list,
+                        "evidence": [self.storage.source(r.evidence_id) for r in ref_list],
+                        "schema_instructions": schema_instructions(schema)
+                        if isinstance(self.llm, DeepSeekLLM)
+                        else "",
+                    },
+                    budget,
+                )
+                context_id = f"context:{self.state.run_id}:{digest(canonical(bundle.model_dump()))}"
+                self.storage.put_artifact(context_id, bundle.model_dump(mode="json"))
+                if context_id not in self.state.context_ids:
+                    self.state.context_ids.append(context_id)
+                self.save()
+                if bundle.status == "needs_split":
+                    # This operation has not reached the provider. A local split is safe.
+                    self.state.active_step = None
+                    self.save()
+                    raise NeedsSplitError(
+                        f"{role} requires {bundle.estimated_tokens} estimated tokens. "
+                        f"Budget: {budget}. Split scope or resume with a larger input budget."
+                    )
+                self.state.budget.llm_calls += 1
+                self.save()
+                token = attempt_observer.set(self.observe)
+                try:
+                    result = await self.llm.parse(
+                        bundle.messages[0]["content"],
+                        bundle.messages[1]["content"],
+                        schema,
+                    )
+                    return result.model_dump(mode="json")
+                finally:
+                    attempt_observer.reset(token)
+
+            return schema.model_validate(await self.operation(call_id, generate))
+
+        return ask if self.llm else None
+
+    async def prepare_memory(self) -> None:
+        """Validate current source versions before reusing historical findings."""
+        self.state.budget.tool_calls += 1
+        stats = await self.library.call("library_stats", {})
+        version = digest(canonical(stats))
+        if self.state.source_version == "unknown":
+            self.state.source_version = version
+        elif self.state.source_version != version:
+            raise ProviderError(
+                "Library snapshot changed; start a new run to avoid mixing versions"
+            )
+        for m in self.storage.list_memories(self.state.project_id):
+            if m.status != "active" or m.memory_type != "finding":
+                continue
+            if m.source_version != self.state.source_version:
+                self.storage.revoke(m.project_id, m.memory_id, "stale")
+                continue
+            if m.scope.get("question_hash") not in {None, digest(self.config.question)}:
+                continue
+            for ref in m.evidence_refs:
+                entry = await self.tool(
+                    "read_paper",
+                    arxiv_id=ref.paper_id,
+                    operation="freshness:" + ref.paper_id,
+                )
+                self.register_entry(ref.paper_id, entry)
+        self.memories = self.storage.list_memories(self.state.project_id)
+        self.state.memory_ids = [m.memory_id for m in self.memories if m.status == "active"]
+        self.save()
+
+    def register_entry(self, paper_id: str, entry: str) -> list[EvidenceRef]:
+        """Retain the original abstract and the mixed, derived library entry separately."""
+        ref, text = evidence(paper_id, entry)
+        self.storage.put_source(ref, text)
+        full = EvidenceRef(
+            evidence_id=digest(paper_id + "library_entry" + digest(entry)),
+            paper_id=paper_id,
+            source_type="library_entry",
+            content_hash=digest(entry),
+            locator=f"library_entry:characters:0-{len(entry)}",
+            source_kind="mixed",
+        )
+        self.storage.put_source(full, entry)
+        return list({r.evidence_id: r for r in [ref, full]}.values())
+
+    async def search(self, subtopic: Subtopic, query: str) -> list[Paper]:
+        """Return a durable candidate queue before any screening begins."""
+        args = {"query": query, "k": self.config.k_per_query}
+        if self.config.year_max is not None:
+            args["year_max"] = self.config.year_max
+        if self.config.categories:
+            args["categories"] = self.config.categories
+        results = await self.tool(
+            "search_papers",
+            operation=f"search:{self.state.round_number}:{subtopic.id}:{query}",
+            **args,
+        )
+        seen = set(self.state.seen_by_subtopic.get(subtopic.id, []))
+        existing = {c.arxiv_id for c in self.state.cards}
+        results = {
+            r["arxiv_id"]: r
+            for r in results
+            if r["arxiv_id"] not in seen
+            and (len(existing) < self.config.max_cards or r["arxiv_id"] in existing)
+        }
+        return [
+            Paper(
+                arxiv_id=r["arxiv_id"],
+                title=r.get("title") or "",
+                year=r.get("year"),
+                snippet=r.get("snippet") or "",
+                similarity=float(r.get("similarity") or 0),
+                found_by=query,
+                subtopic_id=subtopic.id,
+            )
+            for r in results.values()
+        ]
+
+    async def screen_one(self, sub: Subtopic, paper: Paper) -> None:
+        """Screening and card generation have separate safe boundaries."""
+        state, key = self.state, paper.arxiv_id
+        decision_key = canonical([sub.id, key])
+        existing = next((c for c in state.cards if c.arxiv_id == key), None)
+        if existing is None and len(state.cards) >= self.config.max_cards:
+            return  # Unique-card cap; existing cards may still acquire other topic memberships.
+        snippet = EvidenceRef(
+            evidence_id=digest(key + "snippet" + digest(paper.snippet)),
+            paper_id=key,
+            source_type="snippet",
+            content_hash=digest(paper.snippet),
+            locator=f"retrieved_snippet:characters:0-{len(paper.snippet)}",
+            source_kind="mixed",
+        )
+        self.storage.put_source(snippet, paper.snippet)
+        if decision_key not in state.decisions:
+            reason = "Retrieval similarity threshold"
+            if self.decider.name.startswith("llm:"):
+                judgement = await self.ask_for(
+                    "relevance",
+                    "relevance:" + decision_key,
+                    paper_id=key,
+                    refs=[snippet],
+                    subtopic_id=sub.id,
+                )(
+                    RELEVANCE_INSTRUCTIONS,
+                    relevance_view(self.config.question, paper)
+                    + f"\nSubtopic: {sub.name}: {sub.description}",
+                    RelevanceJudgement,
+                )
+                probability, reason = judgement.probability, judgement.reason
+            else:
+
+                async def decide() -> float:
+                    question = (
+                        f"{self.config.question}\nTarget subtopic: {sub.name}: {sub.description}"
+                    )
+                    return (await self.decider.probabilities(question, [paper]))[0]
+
+                probability = await self.operation("screen:" + decision_key, decide)
+            verdict = Verdict(
+                arxiv_id=key,
+                probability=probability,
+                route=route(probability, self.config),
+                decided_by=self.decider.name,
+            )
+            include = verdict.route == "accept"
+            if verdict.route == "adjudicate":
+                if self.llm:
+                    decision = await self.ask_for(
+                        "relevance",
+                        "adjudicate:" + decision_key,
+                        paper_id=key,
+                        refs=[snippet],
+                        subtopic_id=sub.id,
+                    )(
+                        ADJUDICATION_INSTRUCTIONS,
+                        relevance_view(self.config.question, paper)
+                        + f"\nSubtopic: {sub.name}: {sub.description}",
+                        Adjudication,
+                    )
+                    include, reason = decision.include, decision.reason
+                else:
+                    include = (
+                        probability
+                        >= (self.config.accept_threshold + self.config.reject_threshold) / 2
+                    )
+            state.decisions[decision_key] = {
+                "include": include,
+                "reason": reason,
+                "question_hash": digest(self.config.question),
+                "subtopic": sub.id,
+                "verdict": verdict.model_dump(),
+                "source_version": state.source_version,
+            }
+            state.budget.relevance_calls += 1
+            self.save()
+        decision = state.decisions[decision_key]
+        self.storage.write_memory(
+            Memory(
+                project_id=state.project_id,
+                origin_run_id=state.run_id,
+                memory_type="decision",
+                content=canonical({"paper_id": key, **decision}),
+                scope={
+                    "question_hash": digest(self.config.question),
+                    "paper_id": key,
+                    "subtopic": sub.id,
+                },
+                source_kind="event",
+                source_version=state.source_version,
+                evidence_refs=[snippet],
+            )
+        )
+        if not decision["include"]:
+            if existing is None and key not in state.rejected:
+                state.rejected.append(key)
+            return
+        if key in state.rejected:
+            state.rejected.remove(key)
+        if existing is not None:
+            if not existing.subtopic_ids:
+                existing.subtopic_ids = [existing.subtopic_id]
+            if sub.id not in existing.subtopic_ids:
+                existing.subtopic_ids.append(sub.id)
+            self.refresh_coverage()
+            self.save()
+            return
+        entry = await self.tool("read_paper", arxiv_id=key)
+        refs = self.register_entry(key, entry)
+        card = await carder.make_card(
+            self.config.question,
+            sub,
+            paper,
+            Verdict.model_validate(decision["verdict"]),
+            entry,
+            self.ask_for("carder", "card:" + key, paper_id=key, refs=refs),
+        )
+        card.evidence_refs = refs
+        card.subtopic_ids = [sub.id]
+        card.source_kind = (
+            "derived_summary"
+            if card.card_source in {"snippet", "library:heuristic", "library:unknown"}
+            else "model_summary"
+        )
+        state.cards.append(card)
+        self.refresh_coverage()
+        self.save()
+        self.record_finding(card)
+
+    def refresh_coverage(self) -> None:
+        """Count unique accepted papers per topic, not where the paper was first retrieved."""
+        for sub in self.state.subtopics:
+            sub.accepted = len({c.arxiv_id for c in self.state.cards if c.belongs_to(sub.id)})
+
+    def record_finding(self, card: Card) -> None:
+        """A derived card remains unverified even when a source is present."""
+        self.storage.write_memory(
+            Memory(
+                project_id=self.state.project_id,
+                origin_run_id=self.state.run_id,
+                memory_type="finding",
+                content=canonical(
+                    {
+                        "title": card.title,
+                        "contribution": card.contribution,
+                        "method": card.method,
+                        "result": card.key_result,
+                        "limitation": card.limitation,
+                    }
+                ),
+                scope={
+                    "paper_id": card.arxiv_id,
+                    "question_hash": digest(self.config.question),
+                },
+                evidence_refs=card.evidence_refs,
+                source_kind=card.source_kind,
+                source_version=self.state.source_version,
+            )
+        )
+
+    async def synthesis_batch(
+        self, sub: Subtopic, cards: list[Card], operation: str
+    ) -> tuple[str, list[str], list[str]]:
+        """Split only at whole-paper boundaries; checkpoint the partition before its calls.
+
+        A persisted partition is reused even if a later resume raises the input budget.
+        Each leaf retains its full evidence and constraints. Joining leaf paragraphs does
+        not add another model call or imply comparisons across separate evidence batches.
+        """
+        split_operation = "synthesis_split:" + operation
+        split_key = self.key(split_operation)
+        groups = None
+        if split_key in self.state.completed_steps:
+            groups = self.storage.artifact(split_key)
+        if groups is None:
+            view = synthesizer.synthesizer_view(self.config.question, sub, cards)
+            ask = self.ask_for(
+                "synthesizer",
+                operation,
+                refs=[r for c in cards for r in c.evidence_refs],
+            )
+            allowed = {c.arxiv_id for c in cards}
+            try:
+                if ask:
+                    text = (
+                        await ask(
+                            synthesizer.SECTION_INSTRUCTIONS,
+                            view,
+                            synthesizer.SectionDraft,
+                        )
+                    ).text
+                    if synthesizer.verify(text, allowed)[2]:
+                        text = (
+                            await ask(
+                                synthesizer.SECTION_INSTRUCTIONS,
+                                view + "\nCite only: " + ", ".join(sorted(allowed)),
+                                synthesizer.SectionDraft,
+                            )
+                        ).text
+                else:
+                    text = synthesizer.offline_section(cards)
+                return synthesizer.verify(text, allowed)
+            except NeedsSplitError:
+                if len(cards) == 1:
+                    raise  # Even one complete paper cannot fit: explicit user intervention.
+
+                async def partition() -> list[list[str]]:
+                    middle = len(cards) // 2
+                    return [[c.arxiv_id for c in part] for part in (cards[:middle], cards[middle:])]
+
+                groups = await self.operation(split_operation, partition)
+                self.state.log(
+                    "synthesis_split",
+                    "Section split into whole-paper evidence batches; input budget unchanged.",
+                    operation=operation,
+                    groups=groups,
+                )
+                self.save()
+        by_id = {c.arxiv_id: c for c in cards}
+        parts = []
+        for index, ids in enumerate(groups):
+            parts.append(
+                await self.synthesis_batch(
+                    sub,
+                    [by_id[paper_id] for paper_id in ids],
+                    f"{operation}:part:{index}",
+                )
+            )
+        return (
+            "\n\n".join(p[0] for p in parts),
+            list(dict.fromkeys(c for p in parts for c in p[1])),
+            list(dict.fromkeys(c for p in parts for c in p[2])),
+        )
+
+    async def write_sections(self) -> None:
+        """Checkpoint every completed section; only citation IDs are validated."""
+        state = self.state
+        for sub in state.subtopics:
+            if any(s.subtopic_id == sub.id for s in state.sections):
+                continue
+            cards = [c for c in state.cards if c.belongs_to(sub.id)]
+            if not cards:
+                continue
+            text, kept, removed = await self.synthesis_batch(sub, cards, "section:" + sub.id)
+            state.sections.append(
+                Section(subtopic_id=sub.id, heading=sub.name, text=text, citations=kept)
+            )
+            state.removed_citations.extend(removed)
+            state.report = self.report()
+            self.save()
+
+    def report(self) -> Report:
+        """Build a report without claiming semantic factual verification."""
+        return Report(
+            question=self.config.question,
+            sections=self.state.sections,
+            coverage={s.id: s.accepted for s in self.state.subtopics},
+            removed_citations=self.state.removed_citations,
+            written_by="model" if self.llm else "offline",
+        )
+
+    async def run(self) -> RunState:
+        """Continue from durable boundaries; provider failures never switch cloud models."""
+        state = self.state
+        state.status, state.error = "running", None
+        self.save()
+        try:
+            await self.prepare_memory()
+            # Repair a crash between card checkpoint and its idempotent memory write.
+            for card in state.cards:
+                self.record_finding(card)
+            self.refresh_coverage()
+            while state.phase not in {"synthesis", "done"}:
+                if state.phase == "plan":
+                    state.subtopics = await planner.plan(
+                        self.config.question, self.ask_for("planner", "plan")
+                    )
+                    state.log("plan", f"{len(state.subtopics)} subtopics")
+                    state.phase = "search"
+                elif state.phase == "replan":
+                    more = await planner.replan(
+                        state, self.ask_for("replanner", f"replan:{state.round_number}")
+                    )
+                    state.round_number += 1
+                    state.phase = "search" if more else "synthesis"
+                elif state.phase == "search":
+                    state.budget.rounds = state.round_number
+                    if not state.round_baseline:
+                        state.round_baseline = {
+                            s.id: [s.retrieved, s.accepted] for s in state.subtopics
+                        }
+                    if state.pending:
+                        sub = next(s for s in state.subtopics if s.id == state.pending["subtopic"])
+                        if state.pending["papers"]:
+                            paper = Paper.model_validate(state.pending["papers"][0])
+                            await self.screen_one(sub, paper)
+                            state.pending["papers"].pop(0)
+                        else:
+                            state.pending = {}
+                    else:
+                        sub = next(
+                            (
+                                s
+                                for s in sorted(state.subtopics, key=lambda s: (s.accepted, s.id))
+                                if s.queries and not s.sparse
+                            ),
+                            None,
+                        )
+                        if sub:
+                            query = sub.queries[0]
+                            fresh = await self.search(sub, query)
+                            state.pending = {
+                                "subtopic": sub.id,
+                                "query": query,
+                                "papers": [p.model_dump() for p in fresh],
+                            }
+                            sub.queries.pop(0)
+                            sub.tried.append(query)
+                            sub.retrieved += len(fresh)
+                            state.seen_by_subtopic.setdefault(sub.id, []).extend(
+                                p.arxiv_id for p in fresh
+                            )
+                            state.seen = list(
+                                dict.fromkeys([*state.seen, *(p.arxiv_id for p in fresh)])
+                            )
+                            state.log(
+                                "search",
+                                f"{sub.name}: {len(fresh)} new candidates for this subtopic",
+                                query=query,
+                            )
+                        else:
+                            new_total = accepted_total = 0
+                            for s in state.subtopics:
+                                before = state.round_baseline.get(s.id, [0, 0])
+                                new, accepted = (
+                                    s.retrieved - before[0],
+                                    s.accepted - before[1],
+                                )
+                                s.novelty.append(round(accepted / max(1, new), 3))
+                                new_total += new
+                                accepted_total += accepted
+                                if not new and s.tried:
+                                    s.sparse = True
+                            novelty = accepted_total / max(1, new_total)
+                            state.quiet_rounds = (
+                                state.quiet_rounds + 1 if novelty < self.config.novelty_stop else 0
+                            )
+                            state.round_baseline = {}
+                            state.log("round", f"round {state.round_number} complete")
+                            state.phase = (
+                                "synthesis"
+                                if state.round_number >= self.config.max_rounds
+                                or state.quiet_rounds >= 2
+                                else "replan"
+                            )
+                else:
+                    raise RuntimeError("Unknown checkpoint phase")
+                self.save()
+            if state.phase == "synthesis":
+                await self.write_sections()
+            state.report = self.report()
+            state.phase, state.status = "done", "done"
+            state.log("done", f"{len(state.cards)} papers in the review")
+        except BudgetExceededError as error:
+            state.log("stop", str(error))
+            partial = await synthesizer.write_report(state, None, partial=True)
+            existing = {s.subtopic_id: s for s in state.sections}
+            partial.sections = [existing.get(s.subtopic_id, s) for s in partial.sections]
+            partial.written_by = (
+                "partial:model+extractive" if existing else "extractive_budget_stop"
+            )
+            state.report, state.status, state.phase = partial, "done", "done"
+        except NeedsSplitError as error:
+            state.active_step = None  # the builder stopped before any external request
+            state.status, state.error = "needs_split", str(error)
+        except asyncio.CancelledError:
+            state.status = "interrupted"
+            state.error = "Worker interrupted; unfinished external request may repeat on resume."
+            self.save()
+            raise
+        except Exception as error:
+            state.status = "failed"
+            state.error = (
+                str(error)
+                if isinstance(error, ProviderError)
+                else f"{type(error).__name__}: workflow operation failed"
+            )
+        self.save()
+        return state

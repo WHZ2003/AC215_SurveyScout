@@ -10,13 +10,17 @@ class RunConfig(BaseModel):
     """What the user asks for, and the limits the harness enforces."""
 
     question: str = Field(min_length=10, max_length=1000, description="The research question")
+    project_id: str | None = Field(default=None, min_length=1, max_length=128)
+    constraints: dict[str, str] = Field(default_factory=dict)
+    input_token_budget: int = Field(default=24000, ge=256, le=100000)
+    max_api_attempts: int = Field(default=120, ge=1, le=1200)
     max_rounds: int = Field(default=4, ge=1, le=8, description="Search rounds at most")
     k_per_query: int = Field(default=12, ge=3, le=50, description="Papers retrieved per query")
     accept_threshold: float = Field(default=0.7, ge=0, le=1, description="Accept at or above")
     reject_threshold: float = Field(default=0.3, ge=0, le=1, description="Reject at or below")
     novelty_stop: float = Field(default=0.1, ge=0, le=1, description="Stop below this novelty")
     max_llm_calls: int = Field(default=80, ge=5, le=400, description="LLM calls at most")
-    max_cards: int = Field(default=60, ge=5, le=300, description="Papers in the review at most")
+    max_cards: int = Field(default=60, ge=1, le=300, description="Papers in the review at most")
     year_max: int | None = Field(default=None, description="Ignore papers after this year")
     categories: list[str] | None = Field(default=None, description="Primary arXiv categories")
 
@@ -56,6 +60,17 @@ class Verdict(BaseModel):
     decided_by: str
 
 
+class EvidenceRef(BaseModel):
+    """A content-addressed source, never a claim of factual support."""
+
+    evidence_id: str
+    paper_id: str
+    source_type: Literal["abstract", "library_entry", "snippet"]
+    content_hash: str
+    locator: str
+    source_kind: Literal["original", "mixed", "model_summary"] = "original"
+
+
 class Card(BaseModel):
     """What the review keeps about an accepted paper: short, fixed fields, never the abstract."""
 
@@ -63,6 +78,7 @@ class Card(BaseModel):
     title: str
     year: int | None = None
     subtopic_id: str
+    subtopic_ids: list[str] = Field(default_factory=list, description="Accepted topic memberships")
     relevance: float
     decided_by: str
     found_by: str
@@ -71,6 +87,13 @@ class Card(BaseModel):
     key_result: str
     limitation: str
     card_source: str = Field(description="library card, a model, or the snippet")
+    evidence_refs: list[EvidenceRef] = Field(default_factory=list)
+    source_kind: str = "model_summary"
+    verification_status: Literal["unverified", "unsupported", "verified"] = "unverified"
+
+    def belongs_to(self, subtopic_id: str) -> bool:
+        """Legacy cards retain their original topic; new cards can support several topics."""
+        return subtopic_id in (self.subtopic_ids or [self.subtopic_id])
 
 
 class Section(BaseModel):
@@ -102,6 +125,9 @@ class Budget(BaseModel):
     relevance_calls: int = 0
     tool_calls: int = 0
     rounds: int = 0
+    api_attempts: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 class Event(BaseModel):
@@ -117,13 +143,31 @@ class RunState(BaseModel):
     """Everything about one run; the API returns it as is."""
 
     run_id: str
-    status: Literal["queued", "running", "done", "failed"] = "queued"
+    status: Literal["queued", "running", "interrupted", "needs_split", "done", "failed"] = "queued"
+    project_id: str = ""
+    state_version: int = 0
+    config_version: str = "memory-v1"
+    coverage_version: int = 1  # Missing in historical records: legacy first-retrieval assignment.
+    source_version: str = "unknown"
+    phase: str = "plan"
+    round_number: int = 1
+    quiet_rounds: int = 0
+    round_baseline: dict[str, list[int]] = Field(default_factory=dict)
+    pending: dict[str, Any] = Field(default_factory=dict)
+    completed_steps: list[str] = Field(default_factory=list)
+    active_step: str | None = None
+    decisions: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    sections: list[Section] = Field(default_factory=list)
+    removed_citations: list[str] = Field(default_factory=list)
+    context_ids: list[str] = Field(default_factory=list)
+    memory_ids: list[str] = Field(default_factory=list)
     config: RunConfig
     providers: dict[str, str] = Field(default_factory=dict)
     subtopics: list[Subtopic] = Field(default_factory=list)
     cards: list[Card] = Field(default_factory=list)
     rejected: list[str] = Field(default_factory=list)
     seen: list[str] = Field(default_factory=list)
+    seen_by_subtopic: dict[str, list[str]] = Field(default_factory=dict)
     budget: Budget = Field(default_factory=Budget)
     events: list[Event] = Field(default_factory=list)
     report: Report | None = None

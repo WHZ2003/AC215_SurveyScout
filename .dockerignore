@@ -1,0 +1,23 @@
+# Root context is used by API/check images. Explicit COPY chooses code; exclude private/runtime data.
+.git
+.env
+.env.*
+.local
+.venv
+data
+secrets
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.coverage
+**/htmlcov
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+!.env.example
+**/*service-account*.json
+docs/evidence
+docs/images
