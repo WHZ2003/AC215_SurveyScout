@@ -51,7 +51,7 @@ def collection_name(method: str, embedder: str) -> str:
     return f"papers-{method}-{embedder}".replace("_", "-")
 
 
-def chunk_stage(settings: Settings) -> Manifest:
+def chunk_stage(settings: Settings, embedder: Embedder | None = None) -> Manifest:
     """Split every paper's title and abstract into chunks with their search metadata."""
     library = read_manifest(settings.library_dir)
     arxiv_version = library.inputs["arxiv"]
@@ -61,6 +61,11 @@ def chunk_stage(settings: Settings) -> Manifest:
         "size": settings.chunk_size,
         "overlap": settings.chunk_overlap,
     }
+    embed = None
+    if settings.chunk_method == "semantic":  # the cuts depend on the model, so it is a parameter
+        model = embedder or make_embedder(settings.embedder)
+        embed = model.embed_documents
+        params["embedder"] = model.name
     out = settings.processed_dir / f"chunks-{settings.chunk_method}.jsonl"
     stage_path = out.with_suffix(".json")
     previous = _read_stage(stage_path)
@@ -77,6 +82,7 @@ def chunk_stage(settings: Settings) -> Manifest:
             settings.chunk_method,
             settings.chunk_size,
             settings.chunk_overlap,
+            embed,
         )
         for index, text in enumerate(pieces):
             metadata = {

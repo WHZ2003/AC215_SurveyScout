@@ -19,8 +19,11 @@ itself when nothing changed, so running the pipeline again is cheap.
   citations within the library. Agents read it with `read_paper` and search it with
   `grep_papers`; people can open it. It is the source of truth; PostgreSQL and Chroma are
   indexes rebuilt from it.
-- **Chunking** (L05): `recursive` cuts between paragraphs, sentences, then words; `char` cuts
-  every N characters. Both keep an overlap. Abstracts give one or two chunks per paper.
+- **Chunking** (L05), the three methods of the llm-rag tutorial: `recursive` cuts between
+  paragraphs, sentences, then words; `char` cuts every N characters; `semantic` embeds each
+  sentence with its neighbours and cuts where consecutive windows are far apart (above the 95th
+  percentile of the distances), then applies the size limit. The first two keep an overlap.
+  Abstracts give one or two chunks per paper; the collection name records the method.
 - **The embedder is recorded** in the collection metadata and in `processed/index.json`. The
   mcp-service embeds queries with the same model, from `surveyscout_common.embeddings`.
 - **Cards** are written once per paper by `heuristic` (sentence selection, free) or `openai`
@@ -30,7 +33,7 @@ itself when nothing changed, so running the pipeline again is cheap.
 
 ```bash
 make pipeline                          # from the repository root: collect, then process
-cd src/data-processor && sh docker-shell.sh   # a shell on the compose network, code mounted
+src/data-processor/docker-shell.sh   # the dev image on the compose network, code mounted
 python -m processor.cli all
 python -m processor.cli cards --provider openai --limit 50
 ```
@@ -48,6 +51,6 @@ cd src/data-processor && uv run pytest
 | `DATABASE_URL` | SQLAlchemy URL of PostgreSQL | the compose `postgres` service |
 | `CHROMA_HOST`, `CHROMA_PORT` | the Chroma server; empty host means a local folder | `chromadb`, `8000` |
 | `EMBEDDER` | `minilm`, `openai`, `vertex`, `hashing` | `minilm` |
-| `CHUNK_METHOD`, `CHUNK_SIZE`, `CHUNK_OVERLAP` | chunking | `recursive`, `1000`, `100` |
+| `CHUNK_METHOD`, `CHUNK_SIZE`, `CHUNK_OVERLAP` | `recursive`, `char` or `semantic`; size and overlap in characters | `recursive`, `1000`, `100` |
 | `CARD_PROVIDER`, `CARD_LIMIT` | card writer and how many new cards | `heuristic`, all |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | for the openai embedder and cards | unset, `gpt-5.6-luna` |
