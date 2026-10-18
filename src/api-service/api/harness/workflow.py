@@ -267,7 +267,7 @@ class Harness:
 
     async def search(self, subtopic: Subtopic, query: str) -> list[Paper]:
         """Return a durable candidate queue before any screening begins."""
-        args = {"query": query, "k": self.config.k_per_query}
+        args = {"query": query, "k": self.config.k_per_query, "mode": self.config.retrieval}
         if self.config.year_max is not None:
             args["year_max"] = self.config.year_max
         if self.config.categories:

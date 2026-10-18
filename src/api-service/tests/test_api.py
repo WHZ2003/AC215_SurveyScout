@@ -41,8 +41,20 @@ def test_search_returns_results_and_rag_context(client):
     assert body["context"].startswith("[2401.00001] Long-Context Retrieval Benchmarks (2024)")
 
 
+def test_search_is_hybrid_unless_asked_otherwise(client):
+    library = FakeLibrary()
+    client.app.state.library_factory = lambda: library
+    client.post("/api/v1/search", json={"query": "long context", "k": 2})
+    client.post("/api/v1/search", json={"query": "long context", "mode": "keyword"})
+    assert [a["mode"] for tool, a in library.calls if tool == "search_papers"] == [
+        "hybrid",
+        "keyword",
+    ]
+
+
 def test_search_validates_input(client):
     assert client.post("/api/v1/search", json={"query": "x"}).status_code == 422
+    assert client.post("/api/v1/search", json={"query": "xy", "mode": "fuzzy"}).status_code == 422
 
 
 def test_paper_entry_and_missing_paper(client):

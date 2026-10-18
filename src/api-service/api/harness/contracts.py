@@ -23,6 +23,9 @@ class RunConfig(BaseModel):
     max_cards: int = Field(default=60, ge=1, le=300, description="Papers in the review at most")
     year_max: int | None = Field(default=None, description="Ignore papers after this year")
     categories: list[str] | None = Field(default=None, description="Primary arXiv categories")
+    retrieval: Literal["hybrid", "semantic", "keyword"] = Field(
+        default="hybrid", description="How search_papers ranks: fused, embeddings or BM25 only"
+    )
 
 
 class Subtopic(BaseModel):

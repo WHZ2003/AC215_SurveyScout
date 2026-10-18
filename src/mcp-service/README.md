@@ -7,12 +7,32 @@ workflows, not the data access (TF advice; see docs/baseline_codex.md).
 
 | Tool | Kind of access | Backed by |
 |---|---|---|
-| `search_papers(query, k, year_min, year_max, categories)` | semantic, for concepts | Chroma |
+| `search_papers(query, k, year_min, year_max, categories, mode, expand_citations)` | `hybrid` (default), `semantic` or `keyword` search of titles and abstracts | Chroma and BM25 |
 | `grep_papers(pattern, k, ignore_case)` | keywords, names, acronyms, ids | the paper files |
 | `read_paper(arxiv_id)` | one paper's full entry | the paper files |
 | `filter_papers(category, author, year_min, year_max, k)` | metadata pre-filtering | PostgreSQL |
 | `get_neighbors(arxiv_id, relation, k)` | citation graph and co-authors | PostgreSQL |
 | `library_stats()` | sizes and versions | all three |
+
+## Hybrid search
+
+Embeddings match meaning but blur exact terms, so `search_papers` ranks every query twice (the TF's
+advice that a vector database alone is not enough):
+
+1. **Pre-filter** by year and primary category, the same filters on both sides.
+2. **Semantic:** embed the query with the library's model; Chroma returns the nearest chunks, kept
+   as the best chunk per paper.
+3. **Keyword:** BM25 over titles and abstracts (`mcp_server/keyword.py`, built in memory from the
+   papers table on first use): rare shared words count most, long abstracts are discounted.
+4. **Fuse** the two rankings with reciprocal rank fusion, `1/(60 + rank)` summed, and de-duplicate
+   by paper. Both sides look deeper than `k`, so agreement between them wins.
+5. **Score** every hit against the query embedding, also the keyword-only ones, so the caller
+   compares all hits on one scale. Each hit reports its two ranks and `found_by`.
+6. **Expand** (optional): papers in the library that cite or are cited by the top three hits,
+   under the same filters, marked `found_by: citation`.
+
+`mode="semantic"` and `mode="keyword"` return one side alone, for ablations and comparisons.
+`grep_papers` remains the exact-pattern tool over the whole paper files, cards included.
 
 `GET /health` answers `ok` with the library's stats once the pipeline has built the library, and
 `503 starting` before that; compose waits on it.

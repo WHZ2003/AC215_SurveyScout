@@ -55,6 +55,17 @@ def test_tools_return_structured_results(served):
     assert call("library_stats").data["papers"] == 3
 
 
+def test_search_modes(served):
+    hybrid = call("search_papers", {"query": "LoRA adapters", "k": 2}).data
+    assert hybrid[0]["arxiv_id"] == "2401.00002"
+    assert "keyword" in hybrid[0]["found_by"]
+    semantic = call("search_papers", {"query": "LoRA adapters", "mode": "semantic"}).data
+    assert "ranks" not in semantic[0]
+    keyword = call("search_papers", {"query": "LoRA adapters", "mode": "keyword"}).data
+    assert [r["arxiv_id"] for r in keyword] == ["2401.00002"]
+    assert call("search_papers", {"query": "x", "mode": "fuzzy"}).is_error
+
+
 def test_errors_reach_the_agent_as_tool_errors(served):
     result = call("read_paper", {"arxiv_id": "0000.00000"})
     assert result.is_error

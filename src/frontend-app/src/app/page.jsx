@@ -15,6 +15,7 @@ export default function Home() {
   const [categories, setCategories] = useState("");
   const [starting, setStarting] = useState(false);
   const [query, setQuery] = useState("long context retrieval benchmark");
+  const [mode, setMode] = useState("hybrid");
   const [results, setResults] = useState(null);
   const [showContext, setShowContext] = useState(false);
 
@@ -44,7 +45,7 @@ export default function Home() {
     event.preventDefault();
     setError("");
     try {
-      setResults(await api.search({ query, k: 8 }));
+      setResults(await api.search({ query, k: 8, mode }));
     } catch (e) {
       setError(e.message);
     }
@@ -80,8 +81,18 @@ export default function Home() {
 
         <form className="panel" onSubmit={search}>
           <h2>Search the library</h2>
-          <p className="muted">One retrieval step on its own: the query is embedded with the library's model and the nearest papers come back.</p>
+          <p className="muted">One retrieval step on its own. Hybrid ranks the papers by meaning (the library's embedding model) and by exact words (BM25), then fuses the two rankings; semantic and keyword use one of them.</p>
           <input value={query} onChange={(e) => setQuery(e.target.value)} />
+          <div className="row">
+            <div>
+              <label htmlFor="mode">Retrieval</label>
+              <select id="mode" value={mode} onChange={(e) => setMode(e.target.value)}>
+                <option value="hybrid">hybrid</option>
+                <option value="semantic">semantic</option>
+                <option value="keyword">keyword</option>
+              </select>
+            </div>
+          </div>
           <button type="submit">Search</button>
           {results && (
             <div style={{ marginTop: 12 }}>
@@ -90,7 +101,10 @@ export default function Home() {
                   <div className="title">{r.title}</div>
                   <div className="muted">
                     <a href={`https://arxiv.org/abs/${r.arxiv_id}`} target="_blank" rel="noreferrer">{r.arxiv_id}</a>
-                    {" · "}{r.year ?? "n.d."}{" · similarity "}{r.similarity}
+                    {" · "}{r.year ?? "n.d."}
+                    {r.similarity !== undefined && <>{" · similarity "}{r.similarity}</>}
+                    {r.bm25 != null && <>{" · BM25 "}{r.bm25}</>}
+                    {r.found_by && <>{" · found by "}{r.found_by.join(" + ")}</>}
                   </div>
                 </div>
               ))}

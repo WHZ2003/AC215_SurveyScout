@@ -1,6 +1,6 @@
 """Retrieval: a query in, the retrieved papers and the context an LLM would receive out (MS2)."""
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -12,13 +12,15 @@ router = APIRouter(prefix="/api/v1", tags=["search"])
 
 
 class SearchRequest(BaseModel):
-    """A semantic search over the library."""
+    """A search over the library: hybrid (meaning and exact words, fused), semantic or keyword."""
 
     query: str = Field(min_length=2, max_length=500)
     k: int = Field(default=8, ge=1, le=50)
     year_min: int | None = None
     year_max: int | None = None
     categories: list[str] | None = None
+    mode: Literal["hybrid", "semantic", "keyword"] = "hybrid"
+    expand_citations: bool = False
 
 
 class SearchResponse(BaseModel):
@@ -31,17 +33,20 @@ class SearchResponse(BaseModel):
 
 def build_context(results: list[dict[str, Any]]) -> str:
     """Format results as the context block of a RAG prompt (L05: prompt + query + context)."""
-    blocks = [
-        f"[{r['arxiv_id']}] {r.get('title')} ({r.get('year') or 'n.d.'}), "
-        f"similarity {r.get('similarity')}\n{r.get('snippet', '')}"
-        for r in results
-    ]
+    blocks = []
+    for r in results:
+        found = f", found by {' + '.join(r['found_by'])}" if r.get("found_by") else ""
+        score = r.get("similarity", r.get("bm25"))
+        blocks.append(
+            f"[{r['arxiv_id']}] {r.get('title')} ({r.get('year') or 'n.d.'}), "
+            f"similarity {score}{found}\n{r.get('snippet', '')}"
+        )
     return "\n\n".join(blocks)
 
 
 @router.post("/search")
 async def search(request: SearchRequest, library: Library) -> SearchResponse:
-    """Embed the query in the library's space and return the nearest papers."""
+    """Retrieve papers through the library's search tool and build the RAG context from them."""
     arguments = request.model_dump(exclude_none=True)
     try:
         results = await library.call("search_papers", arguments)

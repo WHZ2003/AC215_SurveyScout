@@ -48,6 +48,14 @@ def test_year_limit_reaches_the_library():
     assert all((c.year or 0) <= 2023 for c in state.cards)
 
 
+def test_retrieval_mode_reaches_the_library():
+    _, library = run()
+    assert {a["mode"] for tool, a in library.calls if tool == "search_papers"} == {"hybrid"}
+    config = RunConfig(question="How is long-context retrieval evaluated?", retrieval="semantic")
+    _, library = run(config=config)
+    assert {a["mode"] for tool, a in library.calls if tool == "search_papers"} == {"semantic"}
+
+
 def test_model_run_uses_the_model_and_drops_invented_citations():
     llm = FakeLLM()
     state, _ = run(llm=llm, decider=LLMDecider(llm))

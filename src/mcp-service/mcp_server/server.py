@@ -6,7 +6,7 @@ the Codex baseline (docs/baseline_codex.md), or an MCP inspector.
 """
 
 import logging
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastmcp import FastMCP
 from pydantic import Field
@@ -19,10 +19,10 @@ from mcp_server.settings import Settings
 log = logging.getLogger("mcp_server")
 
 INSTRUCTIONS = """Tools over a library of arXiv papers (title, abstract, metadata, a summary card,
-and citation links). Use search_papers for concepts phrased in natural language, grep_papers for
-exact terms, names, acronyms or ids, filter_papers to restrict by category, author or year, and
-get_neighbors to follow citations. Read a paper's full entry with read_paper before relying on it.
-Cite papers by their arxiv_id."""
+and citation links). Use search_papers for a topic (hybrid by default: meaning and exact words),
+grep_papers for exact terms, names, acronyms or ids in the full entries, filter_papers to restrict
+by category, author or year, and get_neighbors to follow citations. Read a paper's full entry with
+read_paper before relying on it. Cite papers by their arxiv_id."""
 
 mcp = FastMCP("SurveyScout Library", instructions=INSTRUCTIONS)
 
@@ -70,9 +70,29 @@ def search_papers(
     categories: Annotated[
         list[str] | None, Field(description="Primary arXiv categories to keep, e.g. ['cs.CL']")
     ] = None,
+    mode: Annotated[
+        Literal["hybrid", "semantic", "keyword"],
+        Field(
+            description="hybrid fuses the meaning-based and the word-based rankings; semantic "
+            "uses embeddings only; keyword uses BM25 over titles and abstracts only"
+        ),
+    ] = "hybrid",
+    expand_citations: Annotated[
+        bool,
+        Field(
+            description="hybrid only: also return library papers that cite or are cited by "
+            "the top three hits"
+        ),
+    ] = False,
 ) -> list[dict[str, Any]]:
-    """Semantic search: the papers whose title and abstract are closest in meaning to the query."""
-    return get_library().search(query, k, year_min, year_max, categories)
+    """Search titles and abstracts. Each hit has a similarity in [0, 1] and, in hybrid mode, the
+    rank each retriever gave it, the fused score and which retrievers found it."""
+    library = get_library()
+    if mode == "semantic":
+        return library.search(query, k, year_min, year_max, categories)
+    if mode == "keyword":
+        return library.keyword_search(query, k, year_min, year_max, categories)
+    return library.hybrid_search(query, k, year_min, year_max, categories, expand_citations)
 
 
 @mcp.tool
