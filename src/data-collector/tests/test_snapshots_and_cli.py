@@ -35,7 +35,7 @@ def test_write_citations_counts_edges_to_arxiv(tmp_path):
         CitationEdge(citing_arxiv_id="1", cited_s2_id="x"),
     ]
     manifest = snapshots.write_citations(tmp_path, edges, {"papers": "v"}, "arxiv-v")
-    assert manifest.counts == {"edges": 2, "edges_to_arxiv": 1}
+    assert manifest.counts == {"edges": 2, "edges_to_arxiv": 1, "papers_failed": 0}
     assert manifest.inputs == {"arxiv": "arxiv-v"}
 
 
@@ -81,6 +81,24 @@ def test_cli_kaggle(tmp_path):
     assert cli.main(argv) == 0
     folder = resolve_version(tmp_path / "raw" / "arxiv")
     assert read_manifest(folder).params["source"] == "kaggle-snapshot"
+
+
+def test_an_incomplete_citation_snapshot_is_collected_again(tmp_path):
+    parser = cli.build_parser()
+    cli.run_arxiv(
+        parser.parse_args(["--data-dir", str(tmp_path), "arxiv", "--max-results", "2"]),
+        client=fake_arxiv(),
+    )
+
+    class RateLimited(FakeScholar):
+        failed_ids = ["2412.00002"]
+
+    args = parser.parse_args(["--data-dir", str(tmp_path), "references"])
+    first = cli.run_references(args, client=RateLimited())
+    assert first.counts["papers_failed"] == 1
+    second = cli.run_references(args, client=FakeScholar())  # not reused: it was incomplete
+    assert second.counts["papers_failed"] == 0
+    assert cli.run_references(args, client=RateLimited()) == second  # complete: reused
 
 
 def test_cli_all_survives_citation_failure(tmp_path, monkeypatch):

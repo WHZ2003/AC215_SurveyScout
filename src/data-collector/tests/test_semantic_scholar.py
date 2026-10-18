@@ -1,7 +1,6 @@
 import json
 
 import httpx
-import pytest
 
 from collector.semantic_scholar import SemanticScholarClient
 
@@ -52,8 +51,33 @@ def test_rate_limit_is_retried(monkeypatch):
     assert len(requests) == 2
 
 
-def test_persistent_failure_raises(monkeypatch):
+def test_a_batch_that_keeps_failing_is_skipped_and_listed(monkeypatch):
     monkeypatch.setattr("collector.semantic_scholar.time.sleep", lambda _: None)
-    client, _ = make_client([(503, {})] * 4)
-    with pytest.raises(httpx.HTTPStatusError):
-        list(client.references(["2412.01234"]))
+    client, requests = make_client([(503, {})] * 6 + [(200, [PAPER])], batch_size=1)
+    edges = list(client.references(["2412.00000", "2412.01234"]))
+    assert len(edges) == 3  # the second batch still counts
+    assert client.failed_ids == ["2412.00000"]
+    assert len(requests) == 7
+
+
+def test_backoff_doubles_honours_retry_after_and_is_capped(monkeypatch):
+    pauses = []
+    monkeypatch.setattr("collector.semantic_scholar.time.sleep", pauses.append)
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        if len(requests) == 2:
+            return httpx.Response(429, headers={"Retry-After": "30"})
+        return httpx.Response(429) if len(requests) < 5 else httpx.Response(200, json=[None])
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    client = SemanticScholarClient(client=http, delay_seconds=1, max_pause=20)
+    assert list(client.references(["2412.01234"])) == []
+    assert pauses == [2, 20, 8, 16]  # 2^n, Retry-After 30 capped at 20, then 2^n again
+
+
+def test_a_client_error_is_not_retried(monkeypatch):
+    client, requests = make_client([(400, {})])
+    assert list(client.references(["bad"])) == []
+    assert client.failed_ids == ["bad"] and len(requests) == 1

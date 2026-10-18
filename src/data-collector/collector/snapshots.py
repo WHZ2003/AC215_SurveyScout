@@ -96,12 +96,16 @@ def write_papers(
 
 
 def write_citations(
-    parent: Path, edges: Iterable[CitationEdge], params: dict[str, Any], arxiv_version: str
+    parent: Path,
+    edges: Iterable[CitationEdge],
+    params: dict[str, Any],
+    arxiv_version: str,
+    papers_failed: int = 0,  # papers whose references could not be fetched this time
 ) -> Manifest:  # manifest of the new raw/s2 snapshot
     """Write a new citation snapshot that names the paper snapshot it came from."""
     lines = [edge.model_dump_json() for edge in edges]
     with_arxiv = sum('"cited_arxiv_id":null' not in line for line in lines)
-    counts = {"edges": len(lines), "edges_to_arxiv": with_arxiv}
+    counts = {"edges": len(lines), "edges_to_arxiv": with_arxiv, "papers_failed": papers_failed}
     return _write_versioned(
         parent, "raw-s2", "s2", "citations.jsonl", lines, params, counts, {"arxiv": arxiv_version}
     )

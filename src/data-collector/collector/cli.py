@@ -79,12 +79,22 @@ def run_references(
     papers_folder = resolve_version(args.data_dir / "raw" / "arxiv", args.snapshot)
     parent = args.data_dir / "raw" / "s2"
     params = {"papers": papers_folder.name, "limit": args.limit}
-    if reused := snapshots.reusable(parent, params, args.force):
+    reused = snapshots.reusable(parent, params, args.force)
+    if reused and not reused.counts.get("papers_failed"):
         return reused
+    if reused:
+        log.info("%s missed some papers' references: collecting again", reused.version_id)
     ids = [record.arxiv_id for record in snapshots.read_papers(papers_folder)][: args.limit]
     client = client or SemanticScholarClient(api_key=os.environ.get("S2_API_KEY") or None)
-    edges = client.references(ids)
-    return snapshots.write_citations(parent, edges, params, papers_folder.name)
+    edges = list(client.references(ids))
+    failed = len(getattr(client, "failed_ids", []))
+    if failed:
+        log.warning(
+            "%d of %d papers have no references yet (rate limit); the next run retries them",
+            failed,
+            len(ids),
+        )
+    return snapshots.write_citations(parent, edges, params, papers_folder.name, failed)
 
 
 def run_all(args: argparse.Namespace) -> None:
