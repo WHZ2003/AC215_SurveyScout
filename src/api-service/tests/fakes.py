@@ -79,6 +79,7 @@ class FakeLLM:
     """Fills each schema with a fixed, plausible answer and records the prompts."""
 
     name = "fake-llm"
+    provider = "fake"
 
     def __init__(self, section_text="Benchmarks exist [2401.00001] and so does [9999.99999]."):
         self.prompts = []

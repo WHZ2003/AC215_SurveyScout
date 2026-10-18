@@ -16,9 +16,7 @@ async def health(request: Request) -> dict[str, Any]:
         "status": "ok",
         "service": "api-service",
         "providers": request.app.state.providers,
-        "llm_provider": getattr(
-            request.app.state.llm, "provider", type(request.app.state.llm).__name__
-        ),
+        "llm_provider": request.app.state.llm.provider if request.app.state.llm else "offline",
         "memory_schema": "memory-v1",
     }
 

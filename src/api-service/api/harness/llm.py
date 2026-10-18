@@ -176,6 +176,8 @@ class DeepSeekLLM:
 class GeminiLLM:
     """Gemini Developer API with JSON Schema output and local Pydantic validation."""
 
+    provider = "gemini"
+
     def __init__(self, model: str, client: httpx.AsyncClient | None = None) -> None:
         """Read the key from the environment; tests may inject an HTTP client."""
         self.name = model
@@ -242,6 +244,7 @@ class StructuredLLM(Protocol):
     """A model that fills a schema."""
 
     name: str
+    provider: str
 
     async def parse(self, instructions: str, prompt: str, schema: type[T]) -> T:
         """Ask the model and return the filled schema."""
@@ -250,6 +253,8 @@ class StructuredLLM(Protocol):
 
 class OpenAILLM:
     """OpenAI's Responses API with a Pydantic text format."""
+
+    provider = "openai"
 
     def __init__(self, model: str, client: object | None = None) -> None:
         """Use an injected client in tests, or one built from OPENAI_API_KEY."""

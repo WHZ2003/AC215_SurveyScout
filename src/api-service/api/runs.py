@@ -80,7 +80,7 @@ class RunStore:
             config=config,
             providers={
                 **providers,
-                "llm_provider": getattr(llm, "provider", type(llm).__name__ if llm else "offline"),
+                "llm_provider": llm.provider if llm else "offline",
             },
         )
         self.storage.create(state)
