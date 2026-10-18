@@ -41,6 +41,18 @@ from api.memory import Memory, canonical, digest, evidence
 from api.storage import Storage
 
 
+def quoted(source: dict | None, prompt: str) -> dict | None:
+    """A stored source for a context; its text only when the task material does not carry it.
+
+    The relevance prompt already shows the snippet and the carder prompt the whole library
+    entry, so repeating them as evidence only spends input budget. The reference stays, so the
+    context still records which version of which source the call saw.
+    """
+    if source and source.get("text") and source["text"] in prompt:
+        return {"ref": source["ref"], "text": "(quoted in task_material)"}
+    return source
+
+
 class BudgetExceededError(RuntimeError):
     """Logical call or actual request budget exhausted."""
 
@@ -186,7 +198,9 @@ class Harness:
                         "paper_id": paper_id,
                         "subtopic_id": subtopic_id,
                         "evidence_refs": ref_list,
-                        "evidence": [self.storage.source(r.evidence_id) for r in ref_list],
+                        "evidence": [
+                            quoted(self.storage.source(r.evidence_id), prompt) for r in ref_list
+                        ],
                         "schema_instructions": schema_instructions(schema)
                         if isinstance(self.llm, DeepSeekLLM)
                         else "",
@@ -546,10 +560,19 @@ class Harness:
             groups = self.storage.artifact(split_key)
         if groups is None:
             view = synthesizer.synthesizer_view(self.config.question, sub, cards)
+            # Each card with its original abstract; the mixed library entry repeats the abstract
+            # and the card the view already shows, so it is left out unless it is all there is
             ask = self.ask_for(
                 "synthesizer",
                 operation,
-                refs=[r for c in cards for r in c.evidence_refs],
+                refs=[
+                    r
+                    for c in cards
+                    for r in (
+                        [r for r in c.evidence_refs if r.source_type == "abstract"]
+                        or c.evidence_refs
+                    )
+                ],
             )
             allowed = {c.arxiv_id for c in cards}
             try:

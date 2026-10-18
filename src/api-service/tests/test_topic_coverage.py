@@ -273,3 +273,19 @@ def test_other_topic_or_run_decisions_do_not_enter_relevance_context():
     )
     assert bundle.memory_ids == ["current-s1"]
     assert {m["reason"] for m in bundle.omitted} == {"different_subtopic_or_run"}
+
+
+def test_contexts_do_not_repeat_what_the_task_material_already_shows():
+    state, _, _, db = topic_run()
+    bundles = [db.artifact(key) for key in state.context_ids]
+    screens = [b for b in bundles if b["role"] == "relevance"]
+    for bundle in screens:
+        material = json.loads(bundle["messages"][1]["content"])
+        snippet = material["evidence"][0]
+        assert snippet["ref"]["source_type"] == "snippet"
+        assert snippet["text"] == "(quoted in task_material)"  # the prompt shows the snippet
+    synthesis = [b for b in bundles if b["role"] == "synthesizer"]
+    assert synthesis
+    for bundle in synthesis:
+        material = json.loads(bundle["messages"][1]["content"])
+        assert {e["ref"]["source_type"] for e in material["evidence"]} == {"abstract"}
