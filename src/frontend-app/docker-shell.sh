@@ -2,6 +2,7 @@
 # Development container for the frontend: the code is mounted, run `npm install` then `npm run dev`.
 # The api-service must be reachable at http://localhost:9000 from your browser (docker compose up).
 set -e
+cd "$(dirname "$0")"
 
 export IMAGE_NAME="surveyscout-frontend-dev"
 

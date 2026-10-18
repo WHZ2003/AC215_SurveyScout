@@ -49,9 +49,7 @@ services:
 
   api-service:
     build:
-      context: .
-      dockerfile: src/api-service/Dockerfile
-      target: runtime
+      context: ./src/api-service
     environment:
       <<: *api-env
       ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
@@ -87,6 +85,7 @@ services:
     environment:
       DATA_DIR: /data
       SURVEYSCOUT_CONTAINER: "1"
+      PYTHONPATH: /app/data-collector  # so /checks/collect_demo.py can import the collector
       COLLECT_CATEGORIES: ${COLLECT_CATEGORIES:-cs.CL,cs.LG}
       COLLECT_DATE_FROM: ${COLLECT_DATE_FROM:-2024-01-01}
       COLLECT_DATE_TO: ${COLLECT_DATE_TO:-2024-12-31}
@@ -123,16 +122,17 @@ services:
   verify-memory:
     profiles: ["verify"]
     build:
-      context: .
-      dockerfile: src/api-service/Dockerfile
-      target: verification
+      context: ./src/api-service
+    command: ["python", "/checks/verify_memory.py"]
     environment:
       <<: *api-env
       LLM_PROVIDER: deepseek
       RELEVANCE_PROVIDER: llm
       OUTPUT_DIR: /evidence
+      SURVEYSCOUT_CONTAINER: "1"
     volumes:
       - ./data:/data
+      - ./scripts:/checks:ro
       - ./docs/evidence:/evidence
     depends_on:
       mcp-service:
@@ -141,16 +141,16 @@ services:
   verify-retrieval:
     profiles: ["verify"]
     build:
-      context: .
-      dockerfile: src/api-service/Dockerfile
-      target: verification
+      context: ./src/api-service
     command: ["python", "/checks/verify_local.py"]
     environment:
       API_BASE_URL: http://api-service:9000
       MCP_URL: http://mcp-service:8080/mcp
       FRONTEND_URL: http://frontend-app:3000
       OUTPUT_DIR: /evidence
+      SURVEYSCOUT_CONTAINER: "1"
     volumes:
+      - ./scripts:/checks:ro
       - ./docs/evidence:/evidence
     depends_on:
       api-service:
@@ -161,9 +161,8 @@ services:
   api-tests:
     profiles: ["checks"]
     build:
-      context: .
-      dockerfile: src/api-service/Dockerfile
-      target: tests
+      context: ./src/api-service
+      target: dev
     environment:
       LLM_PROVIDER: offline
       RELEVANCE_PROVIDER: offline

@@ -1,10 +1,11 @@
-# Not needed in the image (L04): local environment, caches, tests, secrets
+# Not needed in any image (L04): local environments, caches and secrets. The tests stay in the
+# context because the dev stage runs them; the run stage copies only api/, so they never ship.
 .venv
 **/__pycache__
 .pytest_cache
 .ruff_cache
 .coverage
 htmlcov
-tests
 .env
 .env.*
+*.sqlite
