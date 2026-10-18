@@ -28,10 +28,13 @@ from api.harness.llm import (
 from api.harness.relevance import (
     ADJUDICATION_INSTRUCTIONS,
     RELEVANCE_INSTRUCTIONS,
+    TOPIC_RELEVANCE_INSTRUCTIONS,
     Adjudication,
     RelevanceDecider,
     RelevanceJudgement,
+    TopicJudgements,
     route,
+    topic_view,
 )
 from api.library_client import LibraryClient
 from api.memory import Memory, canonical, digest, evidence
@@ -299,9 +302,14 @@ class Harness:
         ]
 
     async def screen_one(self, sub: Subtopic, paper: Paper) -> None:
-        """Screening and card generation have separate safe boundaries."""
+        """Decide every open (subtopic, paper) pair, then card the paper once if a topic wants it.
+
+        A multi-topic decider (Jev, the LLM) judges the paper against every subtopic that has
+        no decision for it yet, in one call. The paper then counts as a candidate of each of
+        those subtopics, so their own queries do not screen it again, and it joins every topic
+        it fits whichever query found it. Screening and carding keep separate safe boundaries.
+        """
         state, key = self.state, paper.arxiv_id
-        decision_key = canonical([sub.id, key])
         existing = next((c for c in state.cards if c.arxiv_id == key), None)
         if existing is None and len(state.cards) >= self.config.max_cards:
             return  # Unique-card cap; existing cards may still acquire other topic memberships.
@@ -314,8 +322,92 @@ class Harness:
             source_kind="mixed",
         )
         self.storage.put_source(snippet, paper.snippet)
-        if decision_key not in state.decisions:
-            reason = "Retrieval similarity threshold"
+        topics = [sub]
+        if self.decider.multi_topic:
+            topics += [
+                t
+                for t in state.subtopics
+                if t.id != sub.id
+                and canonical([t.id, key]) not in state.decisions
+                and key not in state.seen_by_subtopic.get(t.id, [])
+            ]
+        open_topics = [t for t in topics if canonical([t.id, key]) not in state.decisions]
+        if open_topics:
+            judged = await self.judge(open_topics, paper, snippet)
+            for topic in open_topics:
+                await self.settle(topic, paper, snippet, *judged[topic.id])
+            for topic in open_topics:  # now a candidate of each judged topic
+                seen = state.seen_by_subtopic.setdefault(topic.id, [])
+                if key not in seen:
+                    seen.append(key)
+                    topic.retrieved += 1
+            self.save()
+        accepted = []
+        for topic in topics:
+            decision = state.decisions[canonical([topic.id, key])]
+            self.storage.write_memory(
+                Memory(
+                    project_id=state.project_id,
+                    origin_run_id=state.run_id,
+                    memory_type="decision",
+                    content=canonical({"paper_id": key, **decision}),
+                    scope={
+                        "question_hash": digest(self.config.question),
+                        "paper_id": key,
+                        "subtopic": topic.id,
+                    },
+                    source_kind="event",
+                    source_version=state.source_version,
+                    evidence_refs=[snippet],
+                )
+            )
+            if decision["include"]:
+                accepted.append(topic)
+        if not accepted:
+            if existing is None and key not in state.rejected:
+                state.rejected.append(key)
+            return
+        if key in state.rejected:
+            state.rejected.remove(key)
+        card = existing
+        if card is None:
+            first = accepted[0]
+            entry = await self.tool("read_paper", arxiv_id=key)
+            refs = self.register_entry(key, entry)
+            card = await carder.make_card(
+                self.config.question,
+                first,
+                paper,
+                Verdict.model_validate(state.decisions[canonical([first.id, key])]["verdict"]),
+                entry,
+                self.ask_for("carder", "card:" + key, paper_id=key, refs=refs),
+            )
+            card.evidence_refs = refs
+            card.subtopic_ids = []
+            card.source_kind = (
+                "derived_summary"
+                if card.card_source in {"snippet", "library:heuristic", "library:unknown"}
+                else "model_summary"
+            )
+            state.cards.append(card)
+        elif not card.subtopic_ids:
+            card.subtopic_ids = [card.subtopic_id]
+        for topic in accepted:
+            if topic.id not in card.subtopic_ids:
+                card.subtopic_ids.append(topic.id)
+        self.refresh_coverage()
+        self.save()
+        if existing is None:
+            self.record_finding(card)
+
+    async def judge(
+        self, topics: list[Subtopic], paper: Paper, snippet: EvidenceRef
+    ) -> dict[str, tuple[float, str]]:  # subtopic id -> (probability, reason)
+        """The relevance probability of the paper for each topic: one call for all of them."""
+        key = paper.arxiv_id
+        if len(topics) == 1:
+            sub = topics[0]
+            decision_key = canonical([sub.id, key])
             if self.decider.name.startswith("llm:"):
                 judgement = await self.ask_for(
                     "relevance",
@@ -329,105 +421,83 @@ class Harness:
                     + f"\nSubtopic: {sub.name}: {sub.description}",
                     RelevanceJudgement,
                 )
-                probability, reason = judgement.probability, judgement.reason
+                return {sub.id: (judgement.probability, judgement.reason)}
+
+            async def decide() -> float:
+                question = f"{self.config.question}\nTarget subtopic: {sub.name}: {sub.description}"
+                return (await self.decider.probabilities(question, [paper]))[0]
+
+            probability = await self.operation("screen:" + decision_key, decide)
+            return {sub.id: (probability, "Retrieval similarity threshold")}
+        ids = [t.id for t in topics]
+        operation = canonical([key, ids])
+        if self.decider.name.startswith("llm:"):
+            result = await self.ask_for(
+                "relevance", "relevance_topics:" + operation, paper_id=key, refs=[snippet]
+            )(
+                TOPIC_RELEVANCE_INSTRUCTIONS,
+                topic_view(self.config.question, topics, paper),
+                TopicJudgements,
+            )
+            given = {j.subtopic_id: (j.probability, j.reason) for j in result.judgements}
+            missing = [i for i in ids if i not in given]
+            if missing:
+                self.state.log(
+                    "screen_gap",
+                    "The model left subtopics unjudged; they count as not supported.",
+                    paper=key,
+                    subtopics=missing,
+                )
+            return {i: given.get(i, (0.0, "No judgement returned for this subtopic")) for i in ids}
+
+        async def decide_all() -> list[float]:
+            return await self.decider.topic_probabilities(self.config.question, topics, paper)
+
+        probabilities = await self.operation("screen_topics:" + operation, decide_all)
+        return {i: (p, "Jev noul probability") for i, p in zip(ids, probabilities, strict=True)}
+
+    async def settle(
+        self, sub: Subtopic, paper: Paper, snippet: EvidenceRef, probability: float, reason: str
+    ) -> None:
+        """Route one pair's probability: accept, reject, or adjudicate the uncertain middle."""
+        state, key = self.state, paper.arxiv_id
+        decision_key = canonical([sub.id, key])
+        verdict = Verdict(
+            arxiv_id=key,
+            probability=probability,
+            route=route(probability, self.config),
+            decided_by=self.decider.name,
+        )
+        include = verdict.route == "accept"
+        if verdict.route == "adjudicate":
+            if self.llm:
+                decision = await self.ask_for(
+                    "relevance",
+                    "adjudicate:" + decision_key,
+                    paper_id=key,
+                    refs=[snippet],
+                    subtopic_id=sub.id,
+                )(
+                    ADJUDICATION_INSTRUCTIONS,
+                    relevance_view(self.config.question, paper)
+                    + f"\nSubtopic: {sub.name}: {sub.description}",
+                    Adjudication,
+                )
+                include, reason = decision.include, decision.reason
             else:
-
-                async def decide() -> float:
-                    question = (
-                        f"{self.config.question}\nTarget subtopic: {sub.name}: {sub.description}"
-                    )
-                    return (await self.decider.probabilities(question, [paper]))[0]
-
-                probability = await self.operation("screen:" + decision_key, decide)
-            verdict = Verdict(
-                arxiv_id=key,
-                probability=probability,
-                route=route(probability, self.config),
-                decided_by=self.decider.name,
-            )
-            include = verdict.route == "accept"
-            if verdict.route == "adjudicate":
-                if self.llm:
-                    decision = await self.ask_for(
-                        "relevance",
-                        "adjudicate:" + decision_key,
-                        paper_id=key,
-                        refs=[snippet],
-                        subtopic_id=sub.id,
-                    )(
-                        ADJUDICATION_INSTRUCTIONS,
-                        relevance_view(self.config.question, paper)
-                        + f"\nSubtopic: {sub.name}: {sub.description}",
-                        Adjudication,
-                    )
-                    include, reason = decision.include, decision.reason
-                else:
-                    include = (
-                        probability
-                        >= (self.config.accept_threshold + self.config.reject_threshold) / 2
-                    )
-            state.decisions[decision_key] = {
-                "include": include,
-                "reason": reason,
-                "question_hash": digest(self.config.question),
-                "subtopic": sub.id,
-                "verdict": verdict.model_dump(),
-                "source_version": state.source_version,
-            }
-            state.budget.relevance_calls += 1
-            self.save()
-        decision = state.decisions[decision_key]
-        self.storage.write_memory(
-            Memory(
-                project_id=state.project_id,
-                origin_run_id=state.run_id,
-                memory_type="decision",
-                content=canonical({"paper_id": key, **decision}),
-                scope={
-                    "question_hash": digest(self.config.question),
-                    "paper_id": key,
-                    "subtopic": sub.id,
-                },
-                source_kind="event",
-                source_version=state.source_version,
-                evidence_refs=[snippet],
-            )
-        )
-        if not decision["include"]:
-            if existing is None and key not in state.rejected:
-                state.rejected.append(key)
-            return
-        if key in state.rejected:
-            state.rejected.remove(key)
-        if existing is not None:
-            if not existing.subtopic_ids:
-                existing.subtopic_ids = [existing.subtopic_id]
-            if sub.id not in existing.subtopic_ids:
-                existing.subtopic_ids.append(sub.id)
-            self.refresh_coverage()
-            self.save()
-            return
-        entry = await self.tool("read_paper", arxiv_id=key)
-        refs = self.register_entry(key, entry)
-        card = await carder.make_card(
-            self.config.question,
-            sub,
-            paper,
-            Verdict.model_validate(decision["verdict"]),
-            entry,
-            self.ask_for("carder", "card:" + key, paper_id=key, refs=refs),
-        )
-        card.evidence_refs = refs
-        card.subtopic_ids = [sub.id]
-        card.source_kind = (
-            "derived_summary"
-            if card.card_source in {"snippet", "library:heuristic", "library:unknown"}
-            else "model_summary"
-        )
-        state.cards.append(card)
-        self.refresh_coverage()
+                include = (
+                    probability >= (self.config.accept_threshold + self.config.reject_threshold) / 2
+                )
+        state.decisions[decision_key] = {
+            "include": include,
+            "reason": reason,
+            "question_hash": digest(self.config.question),
+            "subtopic": sub.id,
+            "verdict": verdict.model_dump(),
+            "source_version": state.source_version,
+        }
+        state.budget.relevance_calls += 1
         self.save()
-        self.record_finding(card)
 
     def refresh_coverage(self) -> None:
         """Count unique accepted papers per topic, not where the paper was first retrieved."""

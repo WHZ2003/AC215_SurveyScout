@@ -56,6 +56,30 @@ def test_jev_request_follows_the_systemone_contract():
     assert decider.name == "jev:jev-latest"
 
 
+def test_jev_judges_every_subtopic_in_one_request():
+    from api.harness.contracts import Subtopic
+
+    seen = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        seen.append(body)
+        values = iter([0.1, 0.2, 0.3])
+        answers = {name: {"type": "noul", "noul": next(values)} for name in body["questions"]}
+        return httpx.Response(200, json={"answers": answers})
+
+    topics = [Subtopic(id=f"s{i}", name=f"Topic {i}", description="d") for i in (1, 2, 3)]
+    decider = JevDecider(
+        api_key="k", client=httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    )
+    assert asyncio.run(decider.topic_probabilities("Q?", topics, PAPER)) == [0.1, 0.2, 0.3]
+    (body,) = seen  # one request for three subtopics
+    assert list(body["questions"]) == ["topic_0", "topic_1", "topic_2"]
+    assert all(q["type"] == "noul" for q in body["questions"].values())
+    assert "Topic 2: d" in body["questions"]["topic_1"]["instructions"]
+    assert decider.multi_topic and not OfflineDecider().multi_topic
+
+
 def test_llm_decider_reads_the_probability():
     decider = LLMDecider(FakeLLM())
     assert asyncio.run(decider.probabilities("q", [PAPER])) == [0.8]

@@ -6,6 +6,11 @@ Three deciders give a probability that a paper is relevant to the question:
     LLMDecider      an LLM asked for a probability; the baseline Jev is compared against
     OfflineDecider  the retrieval similarity itself; no key, for demos and tests
 
+Jev and the LLM also judge one paper against every subtopic at once (topic_view): one Jev
+request carries one noul question per subtopic, and one LLM call fills one judgement per
+subtopic. Each paper is then placed in every subtopic it fits, whichever query found it, and a
+review needs one relevance call per paper instead of one per (subtopic, paper) pair.
+
 The router turns a probability into a route: accept above one threshold, reject below another,
 and send the uncertain middle band to an LLM adjudicator, so the expensive model only sees the
 hard cases (docs/architecture.md).
@@ -19,7 +24,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from api.harness.context import relevance_view
-from api.harness.contracts import Paper, RunConfig, Verdict
+from api.harness.contracts import Paper, RunConfig, Subtopic, Verdict
 from api.harness.llm import StructuredLLM
 
 JEV_URL = "https://api.typesafe.ai/v1/systemone"
@@ -33,6 +38,7 @@ class RelevanceDecider(Protocol):
     """Anything that gives each paper a probability of being relevant."""
 
     name: str
+    multi_topic: bool  # can judge one paper against every subtopic in one call
 
     async def probabilities(self, question: str, papers: list[Paper]) -> list[float]:
         """One probability per paper, in order."""
@@ -43,14 +49,32 @@ class OfflineDecider:
     """Use the retrieval similarity as the probability. Weak, but needs nothing."""
 
     name = "offline"
+    multi_topic = False  # a similarity belongs to the query that found the paper, not to a topic
 
     async def probabilities(self, question: str, papers: list[Paper]) -> list[float]:
         """Clamp each similarity into [0, 1]."""
         return [min(1.0, max(0.0, p.similarity)) for p in papers]
 
 
+def topic_question(subtopic: Subtopic) -> str:
+    """The yes-or-no question that places a paper in one subtopic."""
+    return (
+        "Does this paper directly address this part of the research question: "
+        f"{subtopic.name}: {subtopic.description}?"
+    )
+
+
+def topic_view(question: str, subtopics: list[Subtopic], paper: Paper) -> str:
+    """One paper and the subtopics it is judged against, as the multi-topic screen sees them."""
+    lines = [relevance_view(question, paper), "", "Subtopics:"]
+    lines += [f"- {s.id}: {s.name}: {s.description}" for s in subtopics]
+    return "\n".join(lines)
+
+
 class JevDecider:
     """Ask Jev one yes-or-no question per paper; requests run concurrently."""
+
+    multi_topic = True
 
     def __init__(
         self,
@@ -91,6 +115,33 @@ class JevDecider:
         async with httpx.AsyncClient(timeout=30) as client:
             return list(await asyncio.gather(*(self._one(client, question, p) for p in papers)))
 
+    async def topic_probabilities(
+        self, question: str, subtopics: list[Subtopic], paper: Paper
+    ) -> list[float]:  # one probability per subtopic, in order
+        """One request, one noul question per subtopic: Jev answers them independently."""
+        body = {
+            "model": self._model,
+            "state": relevance_view(question, paper),
+            "questions": {
+                f"topic_{i}": {"type": "noul", "instructions": topic_question(s)}
+                for i, s in enumerate(subtopics)
+            },
+        }
+
+        async def ask(client: httpx.AsyncClient) -> list[float]:
+            async with self._semaphore:
+                response = await client.post(
+                    self._url, json=body, headers={"Authorization": f"Bearer {self._api_key}"}
+                )
+            response.raise_for_status()
+            answers = response.json()["answers"]
+            return [float(answers[f"topic_{i}"]["noul"]) for i in range(len(subtopics))]
+
+        if self._client is not None:
+            return await ask(self._client)
+        async with httpx.AsyncClient(timeout=30) as client:
+            return await ask(client)
+
 
 class RelevanceJudgement(BaseModel):
     """What the LLM decider fills."""
@@ -109,8 +160,33 @@ RELEVANCE_INSTRUCTIONS = (
 )
 
 
+class TopicJudgement(BaseModel):
+    """The multi-topic screen's judgement of one paper for one subtopic."""
+
+    subtopic_id: str = Field(description="The id of the subtopic, as listed")
+    probability: float = Field(ge=0, le=1, description="Probability that the paper belongs there")
+    reason: str = Field(description="One sentence")
+
+
+class TopicJudgements(BaseModel):
+    """What the LLM fills when it judges one paper against every subtopic."""
+
+    judgements: list[TopicJudgement] = Field(description="One judgement per listed subtopic")
+
+
+TOPIC_RELEVANCE_INSTRUCTIONS = (
+    "You screen papers for a literature review. Given the research question, one paper's title "
+    "and snippet, and the review's subtopics, give for EVERY listed subtopic the probability "
+    "that the paper directly supports that subtopic. Judge each subtopic on its own: a paper can "
+    "fit several subtopics or none, and general relevance to the review is not enough for any "
+    "of them. Return one judgement per subtopic id, with a one-sentence reason."
+)
+
+
 class LLMDecider:
     """Ask an LLM for a probability: the baseline for comparing with Jev."""
+
+    multi_topic = True
 
     def __init__(self, llm: StructuredLLM) -> None:
         """Wrap a structured LLM."""

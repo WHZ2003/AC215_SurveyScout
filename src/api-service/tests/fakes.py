@@ -2,7 +2,12 @@
 
 from api.harness.carder import CardDraft
 from api.harness.planner import PlanDraft, ReplanDraft, SubtopicDraft, SubtopicUpdate
-from api.harness.relevance import Adjudication, RelevanceJudgement
+from api.harness.relevance import (
+    Adjudication,
+    RelevanceJudgement,
+    TopicJudgement,
+    TopicJudgements,
+)
 from api.harness.synthesizer import SectionDraft
 from api.library_client import LibraryError
 
@@ -114,4 +119,23 @@ class FakeLLM:
             return Adjudication(include=True, reason="close enough")
         if schema is RelevanceJudgement:
             return RelevanceJudgement(probability=0.8, reason="r")
+        if schema is TopicJudgements:
+            return TopicJudgements(
+                judgements=[
+                    TopicJudgement(subtopic_id=topic, probability=0.8, reason="r")
+                    for topic, _ in listed_topics(prompt)
+                ]
+            )
         raise AssertionError(f"unexpected schema {schema}")
+
+
+def listed_topics(prompt):
+    """The (id, name) pairs a multi-topic screen lists, from the context builder's message."""
+    import json
+    import re
+
+    try:
+        text = json.loads(prompt)["task_material"]
+    except (ValueError, KeyError):
+        text = prompt
+    return re.findall(r"^- (s\d+): ([^:]+):", text, re.MULTILINE)
