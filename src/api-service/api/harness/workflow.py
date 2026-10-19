@@ -1,6 +1,7 @@
 """Checkpointed state machine; every workflow LLM call uses ContextBuilder."""
 
 import asyncio
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -39,6 +40,24 @@ from api.harness.relevance import (
 from api.library_client import LibraryClient
 from api.memory import Memory, canonical, digest, evidence
 from api.storage import Storage
+
+_FIELD = re.compile(r"^- (year|primary_category): (.*)$", re.MULTILINE)
+
+
+def entry_fields(entry: str) -> dict[str, Any]:
+    """Title, year, category and abstract of a library entry, as a search result carries them."""
+    lines = entry.splitlines()
+    title = lines[0].removeprefix("# ").strip() if lines else ""
+    found = dict(_FIELD.findall(entry))
+    year = found.get("year", "")
+    abstract = re.search(r"^## Abstract\s*\n(.*?)(?=^## |\Z)", entry, re.MULTILINE | re.DOTALL)
+    snippet = f"{title}\n\n{abstract.group(1).strip()}" if abstract else title
+    return {
+        "title": title,
+        "year": int(year) if year.isdigit() else None,
+        "primary_category": found.get("primary_category"),
+        "snippet": snippet[:1000],
+    }
 
 
 def quoted(source: dict | None, prompt: str) -> dict | None:
@@ -284,16 +303,19 @@ class Harness:
 
     async def search(self, subtopic: Subtopic, query: str) -> list[Paper]:
         """Return a durable candidate queue before any screening begins."""
-        args = {"query": query, "k": self.config.k_per_query, "mode": self.config.retrieval}
-        if self.config.year_max is not None:
-            args["year_max"] = self.config.year_max
-        if self.config.categories:
-            args["categories"] = self.config.categories
-        results = await self.tool(
-            "search_papers",
-            operation=f"search:{self.state.round_number}:{subtopic.id}:{query}",
-            **args,
-        )
+        if planner.parse_lead(query):
+            results = await self.follow_lead(subtopic, query)
+        else:
+            args = {"query": query, "k": self.config.k_per_query, "mode": self.config.retrieval}
+            if self.config.year_max is not None:
+                args["year_max"] = self.config.year_max
+            if self.config.categories:
+                args["categories"] = self.config.categories
+            results = await self.tool(
+                "search_papers",
+                operation=f"search:{self.state.round_number}:{subtopic.id}:{query}",
+                **args,
+            )
         seen = set(self.state.seen_by_subtopic.get(subtopic.id, []))
         existing = {c.arxiv_id for c in self.state.cards}
         results = {
@@ -314,6 +336,38 @@ class Harness:
             )
             for r in results.values()
         ]
+
+    async def follow_lead(self, subtopic: Subtopic, query: str) -> list[dict[str, Any]]:
+        """Run a lead the re-planner chose: grep a term, or follow an accepted paper's citations.
+
+        The papers it reaches are read from the library and kept only inside the run's year and
+        category limits, the same limits search_papers applies, so a lead cannot leak a paper
+        published after year_max. They have no query similarity: the relevance step decides.
+        """
+        tool, argument = planner.parse_lead(query) or ("", "")
+        operation = f"lead:{self.state.round_number}:{subtopic.id}:{query}"
+        k = self.config.k_per_query
+        if tool == "grep":
+            hits = await self.tool(
+                "grep_papers", operation=operation, pattern=re.escape(argument), k=k
+            )
+        else:
+            hits = await self.tool(
+                "get_neighbors", operation=operation, arxiv_id=argument, relation=tool, k=k
+            )
+            hits = [h for h in hits if h.get("in_library", True)]
+        results = []
+        for hit in hits:
+            entry = await self.tool("read_paper", arxiv_id=hit["arxiv_id"])
+            fields = entry_fields(entry)
+            year, category = fields["year"], fields["primary_category"]
+            if self.config.year_max is not None and (year is None or year > self.config.year_max):
+                continue
+            if self.config.categories and category not in self.config.categories:
+                continue
+            results.append({"arxiv_id": hit["arxiv_id"], **fields, "similarity": 0.0})
+        self.state.log("lead", f"{subtopic.name}: {query} -> {len(results)} papers", query=query)
+        return results
 
     async def screen_one(self, sub: Subtopic, paper: Paper) -> None:
         """Decide every open (subtopic, paper) pair, then card the paper once if a topic wants it.

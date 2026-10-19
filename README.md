@@ -117,8 +117,11 @@ context a model receives, with each retriever's ranks.
 3. **Screen**: Jev or the LLM judges each new paper against every open subtopic in one call;
    accept above 0.7, reject below 0.3, and only the uncertain band goes to an LLM adjudicator.
 4. **Card**: one card per accepted paper, reused from the library when it exists.
-5. **Re-plan**: the LLM sees only the coverage table and adds queries where coverage is thin;
-   the run stops when two rounds bring little that is new, or at its round and call limits.
+5. **Re-plan**: the LLM sees only the coverage table (with the ids and titles of each
+   subtopic's best papers) and adds queries where coverage is thin. It may also choose another
+   library tool for a gap: grep an exact term, or follow the citations of an accepted paper. The
+   harness checks each such lead and runs it under the same filters. The run stops when two
+   rounds bring little that is new, or at its round and call limits.
 6. **Report**: one section per subtopic from its cards and their abstracts. Code checks that every
    cited id is an accepted paper; an unknown id triggers one rewrite, then it is removed.
 
@@ -193,6 +196,7 @@ advice and what building it taught us:
 | one pipeline | two agent systems: the library, then the review | TF advice |
 | vector retrieval | hybrid: BM25 and vectors fused, metadata filters, citation graph, grep | TF: a vector database alone is not enough |
 | a simple baseline | B0, B1 and Codex using the same MCP tools | TF advice: a strong agent with the same tools |
+| a fixed search step | the re-planner may also grep a term or follow an accepted paper's citations; code checks and runs it | the model knows what is missing, the harness keeps the action safe (L07) |
 | an in-memory ledger | persistent runs, evidence, project memory and audited contexts | resumable runs and reuse across a project |
 | 200k to 400k abstracts | 500 abstracts (cs.CL, cs.LG, 2024) while the workflow is built | the pipeline scales by settings; MS3 grows the corpus |
 

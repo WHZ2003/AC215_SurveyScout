@@ -83,7 +83,8 @@ flowchart TD
     J -- below reject --> RJ[Rejected for that subtopic]
     CA --> LG[(Ledger<br/>cards, topic memberships,<br/>coverage, novelty)]
     LG --> RP{Re-planner, LLM<br/>coverage table only}
-    RP -- under-covered --> S
+    RP -- under-covered: new queries --> S
+    RP -- a lead: grep a term,<br/>follow citations --> LD[grep_papers or get_neighbors<br/>via MCP, same filters] --> J
     RP -- novelty below threshold twice,<br/>budget, or nothing left --> SY[Synthesizer, LLM<br/>cards and their abstracts]
     SY --> V{Verifier, code<br/>every citation is a card}
     V -- fail --> SY
@@ -99,6 +100,7 @@ completed steps again, and the runs of one project share their constraints and f
 | Decision | Decided by | Why there |
 |---|---|---|
 | subtopics, queries, what to search next | LLM | open-ended, needs language |
+| which library tool fills a gap: another query, grep a term, follow a paper's citations | LLM proposes, code checks and runs | the model knows what is missing; the harness keeps the tools, ids and filters valid |
 | which subtopics a paper supports | Jev (or the LLM), one call per paper | calibrated probabilities, no text generated |
 | uncertain (paper, subtopic) pairs | LLM adjudicator | only the middle band reaches the expensive call |
 | the loop, rounds, budget, when to stop | harness code | predictable, auditable |
@@ -108,7 +110,7 @@ completed steps again, and the runs of one project share their constraints and f
 
 | Step | Sees | Never sees |
 |---|---|---|
-| planner, re-planner | the question, the coverage table (five recent queries per subtopic) | any paper text |
+| planner, re-planner | the question, the coverage table (five recent queries per subtopic), ids and titles of the best three papers per subtopic | any paper text |
 | relevance | the question, one paper's title and snippet, the subtopics | other papers, the ledger |
 | carder | one paper's library entry | other papers |
 | synthesizer | the cards of one subtopic and their original abstracts | rejected papers, other subtopics |

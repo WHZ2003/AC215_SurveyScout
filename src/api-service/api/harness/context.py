@@ -159,10 +159,14 @@ class ContextBuilder:
 
 
 def planner_view(state: RunState) -> str:
-    """The question and a table of how each subtopic is covered."""
+    """The question, a table of how each subtopic is covered, and its accepted papers' titles.
+
+    Titles and ids only, never a paper's text: enough to pick a paper whose citations to follow.
+    """
     rows = [
         "id | subtopic | queries tried | candidates for topic | topic matches | novelty | sparse"
     ]
+    accepted = []
     for s in state.subtopics:
         novelty = f"{s.novelty[-1]:.2f}" if s.novelty else "-"
         tried = "; ".join(s.tried[-5:]) or "-"
@@ -170,7 +174,16 @@ def planner_view(state: RunState) -> str:
         rows.append(
             f"{s.id} | {s.name} | {tried} | {s.retrieved} | {s.accepted} | {novelty} | {s.sparse}"
         )
-    return f"Research question: {state.config.question}\n\nCoverage table:\n" + "\n".join(rows)
+        best = sorted(
+            (c for c in state.cards if c.belongs_to(s.id)), key=lambda c: (-c.relevance, c.arxiv_id)
+        )[:3]
+        if best:
+            accepted.append(f"{s.id}: " + "; ".join(f"{c.arxiv_id} {c.title[:80]}" for c in best))
+    view = f"Research question: {state.config.question}\n\nCoverage table:\n" + "\n".join(rows)
+    if accepted:
+        view += "\n\nAccepted papers (best three per subtopic, id and title):\n"
+        view += "\n".join(accepted)
+    return view
 
 
 def relevance_view(question: str, paper: Paper) -> str:

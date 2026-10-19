@@ -1,5 +1,7 @@
 """In-memory stand-ins for the library and the model, so every test is hermetic (L09)."""
 
+import re
+
 from api.harness.carder import CardDraft
 from api.harness.planner import PlanDraft, ReplanDraft, SubtopicDraft, SubtopicUpdate
 from api.harness.relevance import (
@@ -77,7 +79,29 @@ class FakeLibrary:
             return entry(arguments["arxiv_id"], self.cards)
         if tool == "library_stats":
             return {"papers": len(PAPERS), "embedder": "hashing-256"}
+        if tool == "grep_papers":
+            pattern = re.compile(arguments["pattern"], re.IGNORECASE)
+            return [
+                {"arxiv_id": i, "title": t, "matches": 1, "lines": []}
+                for i, (t, _, _, snip) in PAPERS.items()
+                if pattern.search(f"{t} {snip}")
+            ][: arguments.get("k", 20)]
+        if tool == "get_neighbors":
+            cited = CITES.get(arguments["arxiv_id"], [])
+            if arguments.get("relation") == "cited_by":
+                cited = [i for i, refs in CITES.items() if arguments["arxiv_id"] in refs]
+            return [
+                {
+                    "arxiv_id": i,
+                    "title": PAPERS[i][0] if i in PAPERS else "Outside the library",
+                    "in_library": i in PAPERS,
+                }
+                for i in cited
+            ]
         raise LibraryError(f"Unknown tool {tool}")
+
+
+CITES = {"2401.00001": ["2401.00004", "1706.03762"]}  # who cites whom, for get_neighbors
 
 
 class FakeLLM:

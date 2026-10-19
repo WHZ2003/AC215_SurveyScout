@@ -131,7 +131,8 @@ reduces instruction confusion but is not a formal guarantee against prompt injec
 Required material is never silently truncated: question, effective constraints, step goal,
 current role material and required evidence. Planner/replanner exclude paper findings; the
 replanner gets coverage and five recent queries per subtopic, with older queries counted and
-their omissions recorded. Relevance/carder only use the current paper's applicable memory.
+their omissions recorded, plus the ids and titles (never the text) of up to three accepted
+papers per subtopic, from which it may choose a citation lead. Relevance/carder only use the current paper's applicable memory.
 Synthesis includes cards, unverified/derived labels, and each card's original abstract (the
 mixed library entry only when a paper has no abstract section). A source whose text the task
 material already quotes, such as the snippet of a relevance call or the entry of a carder call,
