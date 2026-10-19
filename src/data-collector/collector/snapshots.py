@@ -5,6 +5,7 @@
     raw/arxiv/LATEST                         the version the next step uses by default
     raw/s2/<version_id>/citations.jsonl      one CitationEdge per line
     raw/s2/<version_id>/manifest.json        names the arxiv version it was built from
+    raw/s2/<version_id>/missing.txt          papers whose references did not arrive (if any)
 
 A snapshot is never overwritten. Asking again with the same parameters reuses the latest snapshot
 unless --force is given, so `docker compose up` can run the collector every time cheaply.
@@ -95,20 +96,36 @@ def write_papers(
     )
 
 
+MISSING_FILE = "missing.txt"
+
+
 def write_citations(
     parent: Path,
     edges: Iterable[CitationEdge],
     params: dict[str, Any],
     arxiv_version: str,
-    papers_failed: int = 0,  # papers whose references could not be fetched this time
+    missing: list[str] | None = None,  # papers whose references could not be fetched this time
 ) -> Manifest:  # manifest of the new raw/s2 snapshot
     """Write a new citation snapshot that names the paper snapshot it came from."""
+    missing = missing or []
     lines = [edge.model_dump_json() for edge in edges]
     with_arxiv = sum('"cited_arxiv_id":null' not in line for line in lines)
-    counts = {"edges": len(lines), "edges_to_arxiv": with_arxiv, "papers_failed": papers_failed}
-    return _write_versioned(
+    counts = {"edges": len(lines), "edges_to_arxiv": with_arxiv, "papers_failed": len(missing)}
+    manifest = _write_versioned(
         parent, "raw-s2", "s2", "citations.jsonl", lines, params, counts, {"arxiv": arxiv_version}
     )
+    if missing:  # the next run fetches only these and keeps the edges above
+        (parent / manifest.version_id / MISSING_FILE).write_text("".join(f"{i}\n" for i in missing))
+    return manifest
+
+
+def read_citations(folder: Path) -> tuple[list[CitationEdge], list[str] | None]:
+    """The edges of a citation snapshot, and the papers it is missing (None: not recorded)."""
+    with (folder / "citations.jsonl").open() as handle:
+        edges = [CitationEdge.model_validate_json(line) for line in handle if line.strip()]
+    missing_path = folder / MISSING_FILE
+    missing = missing_path.read_text().split() if missing_path.exists() else None
+    return edges, missing
 
 
 def read_papers(folder: Path) -> list[PaperRecord]:

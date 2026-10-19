@@ -82,17 +82,23 @@ def run_references(
     reused = snapshots.reusable(parent, params, args.force)
     if reused and not reused.counts.get("papers_failed"):
         return reused
-    if reused:
-        log.info("%s missed some papers' references: collecting again", reused.version_id)
     ids = [record.arxiv_id for record in snapshots.read_papers(papers_folder)][: args.limit]
+    kept: list = []
+    if reused:  # incomplete: keep what arrived, fetch only the papers still missing
+        kept, missing = snapshots.read_citations(parent / reused.version_id)
+        if missing is None:  # an older snapshot without the list: fetch everything again
+            kept, missing = [], ids
+        log.info(
+            "%s misses %d papers' references: fetching only those", reused.version_id, len(missing)
+        )
+        ids = [arxiv_id for arxiv_id in ids if arxiv_id in set(missing)]
     client = client or SemanticScholarClient(api_key=os.environ.get("S2_API_KEY") or None)
-    edges = list(client.references(ids))
-    failed = len(getattr(client, "failed_ids", []))
+    edges = kept + list(client.references(ids))
+    failed = list(getattr(client, "failed_ids", []))
     if failed:
         log.warning(
-            "%d of %d papers have no references yet (rate limit); the next run retries them",
-            failed,
-            len(ids),
+            "%d papers have no references yet (rate limit); the next run fetches only them",
+            len(failed),
         )
     return snapshots.write_citations(parent, edges, params, papers_folder.name, failed)
 

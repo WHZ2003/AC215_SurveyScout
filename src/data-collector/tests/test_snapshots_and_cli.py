@@ -83,22 +83,42 @@ def test_cli_kaggle(tmp_path):
     assert read_manifest(folder).params["source"] == "kaggle-snapshot"
 
 
-def test_an_incomplete_citation_snapshot_is_collected_again(tmp_path):
+def test_an_incomplete_citation_snapshot_fetches_only_the_missing_papers(tmp_path):
     parser = cli.build_parser()
-    cli.run_arxiv(
+    papers = cli.run_arxiv(
         parser.parse_args(["--data-dir", str(tmp_path), "arxiv", "--max-results", "2"]),
         client=fake_arxiv(),
     )
+    ids = [r.arxiv_id for r in snapshots.read_papers(tmp_path / "raw/arxiv" / papers.version_id)]
 
     class RateLimited(FakeScholar):
-        failed_ids = ["2412.00002"]
+        """Answers for the first paper; the second one's batch keeps failing."""
+
+        def __init__(self):
+            self.asked = []
+            self.failed_ids = []
+
+        def references(self, wanted):
+            self.asked.extend(wanted)
+            self.failed_ids = [i for i in wanted if i == ids[1]]
+            return super().references([i for i in wanted if i != ids[1]])
+
+    class Recovered(FakeScholar):
+        def __init__(self):
+            self.asked = []
+
+        def references(self, wanted):
+            self.asked.extend(wanted)
+            return super().references(wanted)
 
     args = parser.parse_args(["--data-dir", str(tmp_path), "references"])
     first = cli.run_references(args, client=RateLimited())
-    assert first.counts["papers_failed"] == 1
-    second = cli.run_references(args, client=FakeScholar())  # not reused: it was incomplete
-    assert second.counts["papers_failed"] == 0
-    assert cli.run_references(args, client=RateLimited()) == second  # complete: reused
+    assert (first.counts["papers_failed"], first.counts["edges"]) == (1, 1)
+    retry = Recovered()
+    second = cli.run_references(args, client=retry)  # not reused: it was incomplete
+    assert retry.asked == [ids[1]]  # only the missing paper is fetched again
+    assert (second.counts["papers_failed"], second.counts["edges"]) == (0, 2)  # edges merged
+    assert cli.run_references(args, client=Recovered()) == second  # complete: reused
 
 
 def test_cli_all_survives_citation_failure(tmp_path, monkeypatch):
