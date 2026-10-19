@@ -12,6 +12,8 @@ verifications, kept as history (some ran on a teammate's 15-paper local corpus).
 | [sample/](sample/README.md) | one paper from its arXiv record to the context a model receives: the sample input and output |
 | [../retrieval_example.md](../retrieval_example.md) | one retrieval from query to context, with each retriever's ranks (`make retrieval-example`) |
 | [review_run_offline.json](review_run_offline.json) | the full state of an offline review: three subtopics, cards, events, report |
+| [deepseek_batch_screening.json](deepseek_batch_screening.json) | the same question twice with DeepSeek (OpenRouter) on the 500-paper library: 80 calls without finishing round one, then, with batched screening and the report reserve, two rounds and a written report in 42 calls |
+| [review_run_deepseek.json](review_run_deepseek.json) | the full state of that second DeepSeek review: subtopics, 450 pair decisions, cards, contexts, report |
 
 ## Earlier verifications (history)
 

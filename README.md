@@ -114,8 +114,9 @@ context a model receives, with each retriever's ranks.
 
 1. **Plan**: the LLM splits the question into subtopics and queries.
 2. **Search**: hybrid search through MCP, under the run's year and category limits.
-3. **Screen**: Jev or the LLM judges each new paper against every open subtopic in one call;
-   accept above 0.7, reject below 0.3, and only the uncertain band goes to an LLM adjudicator.
+3. **Screen**: Jev judges each new paper against every open subtopic in one request; the LLM
+   judges six papers at a time against every open subtopic in one call. Accept above 0.7,
+   reject below 0.3, and only the uncertain band goes to an LLM adjudicator, again in batches.
 4. **Card**: one card per accepted paper, reused from the library when it exists.
 5. **Re-plan**: the LLM sees only the coverage table (with the ids and titles of each
    subtopic's best papers) and adds queries where coverage is thin. It may also choose another
@@ -126,6 +127,10 @@ context a model receives, with each retriever's ranks.
    cited id is an accepted paper; an unknown id triggers one rewrite, then it is removed.
 
 The harness, not the model, owns the loop, the budgets, the stopping rule and the citation check.
+When the calls left are only enough to write the report, searching stops, so a run ends with a
+written report rather than an extract. With DeepSeek on the 500-paper library, a review now
+finishes its rounds and writes every section in 42 of its 80 calls; before batching, screening
+alone used all 80 in the first round ([the two runs](docs/evidence/deepseek_batch_screening.json)).
 Every model call goes through one context builder that decides what that role may see.
 
 ### Memory and context
@@ -148,7 +153,9 @@ Details, rules and recorded verifications: [docs/memory.md](docs/memory.md).
 | `LLM_PROVIDER` | `deepseek`, `gemini`, `openai`, `offline` | the first whose key is set, in that order; else offline |
 | `RELEVANCE_PROVIDER` | `jev`, `llm`, `offline` | Jev with `TYPESAFE_API_KEY`, else the LLM, else retrieval similarity |
 
-No model is fine-tuned (TF advice); keys come from `.env` at run time and never enter an image.
+DeepSeek is reached through its own API or through OpenRouter (`DEEPSEEK_BASE_URL`; see
+`.env.example`). No model is fine-tuned (TF advice); keys come from `.env` at run time and never
+enter an image.
 Every step has an offline implementation, so `make run` and the tests work with no key at all.
 
 ## Build and run one container
@@ -237,7 +244,7 @@ advice and what building it taught us:
 | MS1 plan | Now | Why |
 |---|---|---|
 | a relevance classifier we train | Jev (TypeSafe) as the decision model, the LLM as its comparison | TF advice; Jev returns calibrated probabilities without generating text |
-| one relevance call per paper and subtopic | one call judges a paper against every subtopic | membership no longer depends on which query found a paper; fewer calls |
+| one relevance call per paper and subtopic | one call judges a batch of papers against every subtopic | membership no longer depends on which query found a paper; a review fits its call budget |
 | PEFT fine-tuning | API models, no fine-tuning; DeepSeek by default | TF advice: the contribution is the workflow |
 | one pipeline | two agent systems: the library, then the review | TF advice |
 | vector retrieval | hybrid: BM25 and vectors fused, metadata filters, citation graph, grep | TF: a vector database alone is not enough |

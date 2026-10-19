@@ -21,7 +21,14 @@ entailment. The latest same-question rerun fixed the all-papers-in-one-topic dis
 but exhausted its original 80-call budget and produced a partial extractive report. Topic
 classification remains permissive. See the verification and limitations sections below.
 
-Later changes (2026-10-18): screening judges a paper against every open subtopic in one call
+Later changes (2026-10-18 and 19): with an LLM decider, screening judges up to six queued papers
+against their open subtopics in one call (`RunConfig.screen_batch`, at most 40 pairs per call)
+and adjudicates a batch's uncertain pairs in one more call; searching stops when the calls left
+are only enough for the report's sections; DeepSeek can be reached through OpenRouter
+(`DEEPSEEK_BASE_URL=https://openrouter.ai/api/v1`, model `deepseek/deepseek-v4.1-flash`). A real
+rerun of the same question on the 500-paper library went from 80 calls without finishing round
+one to two rounds and a model-written report in 42 calls (evidence/deepseek_batch_screening.json).
+Before that, screening judged a paper against every open subtopic in one call
 (see the coverage rules below), the synthesizer receives each card's original abstract instead
 of the abstract plus the mixed library entry, a source whose text the prompt already quotes is
 not repeated as evidence, and the library's search tool became hybrid (BM25 and vectors fused;
@@ -199,11 +206,17 @@ a resume button for failed/interrupted runs. Budget changes are available throug
 
 ## DeepSeek configuration and official references
 
+OpenRouter serves the same models through its OpenAI-compatible endpoint: set
+`DEEPSEEK_BASE_URL=https://openrouter.ai/api/v1`, an OpenRouter key as `DEEPSEEK_API_KEY` and a
+model id such as `deepseek/deepseek-v4.1-flash`; the client then sends OpenRouter's
+`reasoning: {"enabled": false}` instead of DeepSeek's `thinking` switch. No other endpoint
+receives the key.
+
 Root `.env` (injected by Compose, not copied into images): `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL=deepseek-flash`, `LLM_PROVIDER=deepseek`,
 `RELEVANCE_PROVIDER=llm`. No credential alias was needed. Existing Gemini/OpenAI keys remain
-unchanged. Default base URL is `https://api.deepseek.com`; only the official URL and `/v1`
-variant are accepted. The payload uses `response_format={"type":"json_object"}` and
-`thinking={"type":"disabled"}`, not OpenAI-specific structured-output parameters.
+unchanged. Default base URL is `https://api.deepseek.com`; only the official URL, its `/v1`
+variant and OpenRouter are accepted. The payload uses `response_format={"type":"json_object"}`
+and the provider's switch to disable reasoning, not OpenAI-specific structured-output parameters.
 
 Official `/models` verified the configured model and 1,048,576-token total window on 2026-10-17.
 Application output defaults to 2,048 (`DEEPSEEK_MAX_OUTPUT_TOKENS`, bounded 256–8,192);

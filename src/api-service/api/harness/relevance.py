@@ -243,3 +243,83 @@ ADJUDICATION_INSTRUCTIONS = (
     "When a target subtopic is provided, include only if the evidence directly supports that "
     "subtopic, not merely another part of the review."
 )
+
+
+# Batched screening: several papers, every open subtopic, one call. With an LLM as the decider,
+# most candidates of a large library are clearly off-topic, and judging them one call each used
+# a review's whole call budget in its first round.
+SCREEN_SNIPPET = 900  # characters of each paper's snippet in a batch
+
+
+class PaperScreen(BaseModel):
+    """The batch screen's judgement of one paper against the listed subtopics."""
+
+    paper_id: str = Field(description="The paper's id, as listed")
+    probabilities: dict[str, float] = Field(
+        description="For every listed subtopic id, the probability in [0, 1] that the paper "
+        "directly supports that subtopic"
+    )
+    reason: str = Field(description="At most 20 words: which subtopics it supports, and why")
+
+
+class BatchScreen(BaseModel):
+    """What the LLM fills when it screens several papers at once."""
+
+    papers: list[PaperScreen] = Field(description="One entry per listed paper")
+
+
+BATCH_RELEVANCE_INSTRUCTIONS = (
+    "You screen papers for a literature review. Given the research question, its subtopics, and "
+    "several papers (title and snippet), give for EVERY paper and EVERY listed subtopic id the "
+    "probability that the paper directly supports that subtopic. Judge each pair on its own: a "
+    "paper can fit several subtopics or none, and general relevance to the review is not enough. "
+    "Most retrieved papers are off-topic; say so with low probabilities. Keep each reason short."
+)
+
+
+def batch_view(question: str, subtopics: list[Subtopic], papers: list[Paper]) -> str:
+    """The subtopics, then each paper with its id, title, year and snippet."""
+    lines = [f"Research question: {question}", "", "Subtopics:"]
+    lines += [f"- {s.id}: {s.name}: {s.description}" for s in subtopics]
+    lines += ["", "Papers:"]
+    for paper in papers:
+        lines += [
+            f"[{paper.arxiv_id}] {paper.title} ({paper.year or 'unknown'})",
+            paper.snippet[:SCREEN_SNIPPET],
+            "",
+        ]
+    return "\n".join(lines).rstrip()
+
+
+class PairDecision(BaseModel):
+    """The adjudicator's decision on one uncertain (paper, subtopic) pair."""
+
+    paper_id: str
+    subtopic_id: str
+    include: bool = Field(description="Whether the paper directly supports the subtopic")
+    reason: str = Field(description="At most 20 words")
+
+
+class BatchAdjudication(BaseModel):
+    """What the adjudicator fills for several uncertain pairs at once."""
+
+    decisions: list[PairDecision] = Field(description="One entry per listed pair")
+
+
+BATCH_ADJUDICATION_INSTRUCTIONS = (
+    "A first screen was unsure whether these papers directly support these subtopics of a "
+    "literature review. Decide each listed (paper, subtopic) pair: include it or not. Prefer "
+    "precision: include only when the evidence directly supports that subtopic."
+)
+
+
+def adjudication_view(question: str, pairs: list[tuple[Subtopic, Paper]]) -> str:
+    """Each uncertain pair: the subtopic, then the paper."""
+    lines = [f"Research question: {question}", "", "Pairs to decide:"]
+    for subtopic, paper in pairs:
+        lines += [
+            f"- paper [{paper.arxiv_id}] for subtopic {subtopic.id}: {subtopic.name}: "
+            f"{subtopic.description}",
+            f"  {paper.title} ({paper.year or 'unknown'}): {paper.snippet[:SCREEN_SNIPPET]}",
+        ]
+    return "\n".join(lines)

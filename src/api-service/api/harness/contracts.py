@@ -26,6 +26,9 @@ class RunConfig(BaseModel):
     retrieval: Literal["hybrid", "semantic", "keyword"] = Field(
         default="hybrid", description="How search_papers ranks: fused, embeddings or BM25 only"
     )
+    screen_batch: int = Field(
+        default=6, ge=1, le=20, description="Papers an LLM screens per call (1: one at a time)"
+    )
 
 
 class Subtopic(BaseModel):

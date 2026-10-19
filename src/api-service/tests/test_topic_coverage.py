@@ -7,7 +7,9 @@ from api.harness.context import ContextBuilder
 from api.harness.contracts import RunConfig, RunState
 from api.harness.planner import PlanDraft, SubtopicDraft
 from api.harness.relevance import (
+    BatchScreen,
     LLMDecider,
+    PaperScreen,
     RelevanceJudgement,
     TopicJudgement,
     TopicJudgements,
@@ -16,7 +18,7 @@ from api.harness.synthesizer import SectionDraft
 from api.harness.workflow import Harness
 from api.memory import Memory, canonical, digest
 from api.storage import Storage
-from tests.fakes import FakeLibrary, FakeLLM, listed_topics
+from tests.fakes import FakeLibrary, FakeLLM, listed_papers, listed_topics
 
 
 def fits(topic, paper_id):
@@ -69,18 +71,38 @@ class TopicModel(FakeLLM):
                     )
                 )
             return TopicJudgements(judgements=judgements)
+        if schema is BatchScreen:
+            self.screen_calls += 1
+            topics = listed_topics(prompt)
+            papers = []
+            for paper_id in listed_papers(prompt):
+                self.screens.extend((name, paper_id) for _, name in topics)
+                papers.append(
+                    PaperScreen(
+                        paper_id=paper_id,
+                        probabilities={
+                            topic_id: 0.95 if fits(name, paper_id) else 0.05
+                            for topic_id, name in topics
+                        },
+                        reason="fit by topic",
+                    )
+                )
+            return BatchScreen(papers=papers)
         if schema is SectionDraft:
             ids = dict.fromkeys(e["ref"]["paper_id"] for e in material["evidence"])
             return SectionDraft(text=" ".join(f"Evidence [{pid}]." for pid in ids))
         return await super().parse(instructions, prompt, schema)
 
 
-def topic_run(reverse=False, max_cards=60, multi_topic=True):
+def topic_run(reverse=False, max_cards=60, multi_topic=True, screen_batch=6):
     state = RunState(
         run_id="topic-test",
         coverage_version=2,
         config=RunConfig(
-            question="How is long-context retrieval evaluated?", max_rounds=1, max_cards=max_cards
+            question="How is long-context retrieval evaluated?",
+            max_rounds=1,
+            max_cards=max_cards,
+            screen_batch=screen_batch,
         ),
     )
     library, model, db = FakeLibrary(), TopicModel(reverse), Storage()
@@ -98,7 +120,7 @@ def test_retrieval_order_does_not_assign_exclusive_topic_ownership():
     assert {s.name: s.accepted for s in second.subtopics} == {"Architectures": 1, "Benchmarks": 2}
     assert len(first.cards) == 2 and len({c.arxiv_id for c in first.cards}) == 2
     assert len(model.screens) == len(set(model.screens)) == 8  # every pair judged once
-    assert model.screen_calls == 4  # one call per paper judges both topics
+    assert model.screen_calls == 1  # one batch call judges four papers for both topics
     assert all(s.retrieved == 4 for s in first.subtopics)
     assert len(first.seen) == 4
     assert len([tool for tool, _ in library.calls if tool == "read_paper"]) == 2
@@ -119,16 +141,17 @@ def test_unique_card_cap_does_not_block_another_topic_matching_existing_card():
     assert all(s.accepted == 1 for s in state.subtopics)
 
 
-def test_pair_screening_and_topic_screening_reach_the_same_coverage():
-    pairs, _, pair_model, _ = topic_run(multi_topic=False)
-    topics, _, topic_model, _ = topic_run()
-    assert {s.name: s.accepted for s in pairs.subtopics} == {
-        s.name: s.accepted for s in topics.subtopics
-    }
-    assert {c.arxiv_id: len(c.subtopic_ids) for c in pairs.cards} == {
-        c.arxiv_id: len(c.subtopic_ids) for c in topics.cards
-    }
-    assert (pair_model.screen_calls, topic_model.screen_calls) == (8, 4)
+def test_pair_paper_and_batch_screening_reach_the_same_coverage():
+    runs = [
+        topic_run(multi_topic=False),  # one call per (topic, paper) pair
+        topic_run(screen_batch=1),  # one call per paper, every topic
+        topic_run(),  # one call per batch of papers, every topic
+    ]
+    coverage = [{s.name: s.accepted for s in state.subtopics} for state, _, _, _ in runs]
+    memberships = [{c.arxiv_id: len(c.subtopic_ids) for c in state.cards} for state, *_ in runs]
+    assert coverage[0] == coverage[1] == coverage[2]
+    assert memberships[0] == memberships[1] == memberships[2]
+    assert [model.screen_calls for _, _, model, _ in runs] == [8, 4, 1]
 
 
 class TopicJev:
@@ -170,6 +193,9 @@ def test_a_topic_the_model_forgets_counts_as_not_supported():
             result = await super().parse(instructions, prompt, schema)
             if schema is TopicJudgements:
                 result.judgements = result.judgements[:1]  # drops the second topic
+            if schema is BatchScreen:
+                for paper in result.papers:  # drops each paper's second topic
+                    paper.probabilities = dict(list(paper.probabilities.items())[:1])
             return result
 
     state = RunState(
@@ -194,22 +220,32 @@ def test_an_uncertain_pair_goes_to_the_adjudicator_alone():
                 for judgement in result.judgements:
                     if judgement.probability < 0.5:
                         judgement.probability = 0.5  # every misfit becomes uncertain
+            if schema is BatchScreen:
+                for paper in result.papers:
+                    paper.probabilities = {k: max(v, 0.5) for k, v in paper.probabilities.items()}
             return result
 
-    state = RunState(
-        run_id="unsure",
-        coverage_version=2,
-        config=RunConfig(question="How is long-context retrieval evaluated?", max_rounds=1),
-    )
-    model = Unsure()
-    asyncio.run(Harness(state, FakeLibrary(), model, LLMDecider(model), Storage()).run())
-    assert state.status == "done", state.error
-    adjudicated = [d for d in state.decisions.values() if d["verdict"]["route"] == "adjudicate"]
-    sure = [d for d in state.decisions.values() if d["verdict"]["route"] == "accept"]
-    assert adjudicated and sure  # only the uncertain pairs were adjudicated
-    assert all(d["reason"] == "close enough" and d["include"] for d in adjudicated)
-    calls = [name for name, _ in model.prompts]
-    assert calls.count("Adjudication") == len(adjudicated)
+    for batch, call in [(1, "Adjudication"), (6, "BatchAdjudication")]:
+        state = RunState(
+            run_id=f"unsure-{batch}",
+            coverage_version=2,
+            config=RunConfig(
+                question="How is long-context retrieval evaluated?",
+                max_rounds=1,
+                screen_batch=batch,
+            ),
+        )
+        model = Unsure()
+        asyncio.run(Harness(state, FakeLibrary(), model, LLMDecider(model), Storage()).run())
+        assert state.status == "done", state.error
+        decisions = state.decisions.values()
+        adjudicated = [d for d in decisions if d["verdict"]["route"] == "adjudicate"]
+        sure = [d for d in decisions if d["verdict"]["route"] == "accept"]
+        assert adjudicated and sure  # only the uncertain pairs were adjudicated
+        assert all(d["reason"] == "close enough" and d["include"] for d in adjudicated)
+        calls = [name for name, _ in model.prompts]
+        expected = len(adjudicated) if batch == 1 else 1  # one call per pair, or per batch
+        assert calls.count(call) == expected
 
 
 def test_a_carded_paper_joins_every_topic_it_fits_at_once():

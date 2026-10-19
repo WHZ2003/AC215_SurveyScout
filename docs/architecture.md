@@ -101,7 +101,7 @@ completed steps again, and the runs of one project share their constraints and f
 |---|---|---|
 | subtopics, queries, what to search next | LLM | open-ended, needs language |
 | which library tool fills a gap: another query, grep a term, follow a paper's citations | LLM proposes, code checks and runs | the model knows what is missing; the harness keeps the tools, ids and filters valid |
-| which subtopics a paper supports | Jev (or the LLM), one call per paper | calibrated probabilities, no text generated |
+| which subtopics a paper supports | Jev, one request per paper; or the LLM, one call per batch of six papers | calibrated probabilities, no text generated; batches keep a review within its call budget |
 | uncertain (paper, subtopic) pairs | LLM adjudicator | only the middle band reaches the expensive call |
 | the loop, rounds, budget, when to stop | harness code | predictable, auditable |
 | which citations survive | harness code | an invented citation is the costliest error |
@@ -128,7 +128,8 @@ in `api/harness/context.py`, and tests check them.
 | a query finds nothing new | zero new papers | the subtopic is marked done (sparse) |
 | the model skips a subtopic when screening | missing judgement | counted as not supported, logged as `screen_gap` |
 | a citation is not a card | verifier regex | removed and listed; the section is rewritten once |
-| the LLM budget is used | counter in the harness | stop; report from the cards so far, marked partial |
+| the LLM budget runs low | calls left versus sections to write | searching stops early so the report is still written by the model |
+| the LLM budget is used anyway | counter in the harness | stop; report from the cards so far, marked partial |
 | a context exceeds the input budget | estimate before the call | the section is split into whole-paper batches, or the run stops as `needs_split` |
 | the service stops mid-run | lease and checkpoint | the run becomes `interrupted` and can be resumed |
 | the library is unreachable or a tool errors | exception | the run ends `failed` with the error |

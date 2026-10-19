@@ -5,6 +5,7 @@ from api.harness.carder import library_card
 from api.harness.contracts import Card, RunConfig, RunState, Subtopic
 from api.harness.loop import Harness
 from api.harness.relevance import LLMDecider, OfflineDecider
+from api.storage import Storage
 from tests.fakes import FakeLibrary, FakeLLM, entry
 
 
@@ -157,3 +158,19 @@ def test_synthesizer_view_lists_only_cards():
     )
     view = context.synthesizer_view("Q", Subtopic(id="s1", name="S"), [card])
     assert "[1] T (n.d.)" in view
+
+
+def test_searching_stops_in_time_for_a_written_report():
+    state = RunState(
+        run_id="reserve",
+        coverage_version=2,
+        config=RunConfig(
+            question="How is long-context retrieval evaluated?", max_rounds=3, max_llm_calls=5
+        ),
+    )
+    llm = FakeLLM(section_text="Benchmarks exist [2401.00001].")
+    asyncio.run(Harness(state, FakeLibrary(), llm, LLMDecider(llm), Storage()).run())
+    assert state.status == "done", state.error
+    assert state.report.written_by == "model" and not state.report.partial
+    assert any(e.kind == "stop" and "reserved for the report" in e.message for e in state.events)
+    assert state.budget.llm_calls <= 5

@@ -6,6 +6,10 @@ from api.harness.carder import CardDraft
 from api.harness.planner import PlanDraft, ReplanDraft, SubtopicDraft, SubtopicUpdate
 from api.harness.relevance import (
     Adjudication,
+    BatchAdjudication,
+    BatchScreen,
+    PairDecision,
+    PaperScreen,
     RelevanceJudgement,
     TopicJudgement,
     TopicJudgements,
@@ -150,16 +154,46 @@ class FakeLLM:
                     for topic, _ in listed_topics(prompt)
                 ]
             )
+        if schema is BatchScreen:
+            topics = [topic for topic, _ in listed_topics(prompt)]
+            return BatchScreen(
+                papers=[
+                    PaperScreen(paper_id=i, probabilities=dict.fromkeys(topics, 0.8), reason="r")
+                    for i in listed_papers(prompt)
+                ]
+            )
+        if schema is BatchAdjudication:
+            return BatchAdjudication(
+                decisions=[
+                    PairDecision(paper_id=i, subtopic_id=t, include=True, reason="close enough")
+                    for i, t in listed_pairs(prompt)
+                ]
+            )
         raise AssertionError(f"unexpected schema {schema}")
+
+
+def task_material(prompt):
+    """The task text inside the context builder's message (or the prompt itself)."""
+    import json
+
+    try:
+        return json.loads(prompt)["task_material"]
+    except (ValueError, KeyError):
+        return prompt
 
 
 def listed_topics(prompt):
     """The (id, name) pairs a multi-topic screen lists, from the context builder's message."""
-    import json
-    import re
+    return re.findall(r"^- (s\d+): ([^:]+):", task_material(prompt), re.MULTILINE)
 
-    try:
-        text = json.loads(prompt)["task_material"]
-    except (ValueError, KeyError):
-        text = prompt
-    return re.findall(r"^- (s\d+): ([^:]+):", text, re.MULTILINE)
+
+def listed_papers(prompt):
+    """The paper ids a batch screen lists."""
+    return re.findall(r"^\[(\S+)\] ", task_material(prompt), re.MULTILINE)
+
+
+def listed_pairs(prompt):
+    """The (paper id, subtopic id) pairs a batch adjudication lists."""
+    return re.findall(
+        r"^- paper \[(\S+)\] for subtopic (s\d+):", task_material(prompt), re.MULTILINE
+    )
