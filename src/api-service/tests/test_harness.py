@@ -1,5 +1,7 @@
 import asyncio
 
+import pytest
+
 from api.harness import context, planner, synthesizer
 from api.harness.carder import library_card
 from api.harness.contracts import Card, RunConfig, RunState, Subtopic
@@ -77,14 +79,36 @@ def test_cards_come_from_the_model_when_the_library_has_none():
     assert state.cards[0].contribution == "model card"
 
 
-def test_budget_limit_ends_with_a_partial_report():
-    llm = FakeLLM()
+def test_a_spent_budget_leaves_a_partial_run_that_resumes_with_more_calls():
+    llm, db = FakeLLM(), Storage()
     config = RunConfig(question="How is long-context retrieval evaluated?", max_llm_calls=5)
-    state, _ = run(config=config, llm=llm, decider=LLMDecider(llm))
-    assert state.status == "done"
-    assert state.report.partial
-    assert state.budget.llm_calls <= 5
+    state = RunState(run_id="budget", coverage_version=2, config=config)
+    asyncio.run(Harness(state, FakeLibrary(), llm, LLMDecider(llm), db).run())
+    assert state.status == "partial" and state.phase != "done"  # not done: resumable
+    assert state.report.partial and "resume with a larger budget" in state.error
+    assert state.budget.llm_calls <= 5 and state.active_step is None
     assert any(e.kind == "stop" and "budget" in e.message for e in state.events)
+    state.config.max_llm_calls = 40  # what RunStore.resume does with a larger budget
+    asyncio.run(Harness(state, FakeLibrary(), llm, LLMDecider(llm), db).run())
+    assert state.status == "done" and state.phase == "done"
+    assert state.report.written_by == "model" and not state.report.partial
+
+
+def test_resume_only_grows_a_budget(tmp_path):
+    from api.runs import RunStore
+
+    store = RunStore(f"sqlite:///{tmp_path / 'runs.sqlite'}")
+    partial = RunState(
+        run_id="p",
+        status="partial",
+        config=RunConfig(question="How is long-context retrieval evaluated?", max_llm_calls=80),
+        providers={"llm": "offline", "relevance": "offline"},
+    )
+    store.storage.create(partial)
+    with pytest.raises(ValueError, match="only increase max_llm_calls"):
+        store.resume("p", FakeLibrary, None, OfflineDecider(), max_llm_calls=40)
+    with pytest.raises(ValueError, match="only increase max_api_attempts"):
+        store.resume("p", FakeLibrary, None, OfflineDecider(), max_api_attempts=2000)
 
 
 def test_failures_are_reported_in_the_run():

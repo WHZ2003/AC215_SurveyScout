@@ -40,6 +40,7 @@ from api.harness.relevance import (
     TopicJudgements,
     adjudication_view,
     batch_view,
+    quotes,
     route,
     topic_view,
 )
@@ -471,7 +472,7 @@ class Harness:
 
     async def judge(
         self, topics: list[Subtopic], paper: Paper, snippet: EvidenceRef
-    ) -> dict[str, tuple[float, str]]:  # subtopic id -> (probability, reason)
+    ) -> dict[str, tuple[float, str, str]]:  # subtopic id -> (probability, reason, evidence)
         """The relevance probability of the paper for each topic: one call for all of them."""
         key = paper.arxiv_id
         if len(topics) == 1:
@@ -490,14 +491,14 @@ class Harness:
                     + f"\nSubtopic: {sub.name}: {sub.description}",
                     RelevanceJudgement,
                 )
-                return {sub.id: (judgement.probability, judgement.reason)}
+                return {sub.id: (judgement.probability, judgement.reason, judgement.evidence)}
 
             async def decide() -> float:
                 question = f"{self.config.question}\nTarget subtopic: {sub.name}: {sub.description}"
                 return (await self.decider.probabilities(question, [paper]))[0]
 
             probability = await self.operation("screen:" + decision_key, decide)
-            return {sub.id: (probability, "Retrieval similarity threshold")}
+            return {sub.id: (probability, "Retrieval similarity threshold", "")}
         ids = [t.id for t in topics]
         operation = canonical([key, ids])
         if self.decider.name.startswith("llm:"):
@@ -508,7 +509,9 @@ class Harness:
                 topic_view(self.config.question, topics, paper),
                 TopicJudgements,
             )
-            given = {j.subtopic_id: (j.probability, j.reason) for j in result.judgements}
+            given = {
+                j.subtopic_id: (j.probability, j.reason, j.evidence) for j in result.judgements
+            }
             missing = [i for i in ids if i not in given]
             if missing:
                 self.state.log(
@@ -517,20 +520,28 @@ class Harness:
                     paper=key,
                     subtopics=missing,
                 )
-            return {i: given.get(i, (0.0, "No judgement returned for this subtopic")) for i in ids}
+            gap = (0.0, "No judgement returned for this subtopic", "")
+            return {i: given.get(i, gap) for i in ids}
 
         async def decide_all() -> list[float]:
             return await self.decider.topic_probabilities(self.config.question, topics, paper)
 
         probabilities = await self.operation("screen_topics:" + operation, decide_all)
-        return {i: (p, "Jev noul probability") for i, p in zip(ids, probabilities, strict=True)}
+        return {i: (p, "Jev noul probability", "") for i, p in zip(ids, probabilities, strict=True)}
 
     async def settle(
-        self, sub: Subtopic, paper: Paper, snippet: EvidenceRef, probability: float, reason: str
+        self,
+        sub: Subtopic,
+        paper: Paper,
+        snippet: EvidenceRef,
+        probability: float,
+        reason: str,
+        evidence: str = "",
     ) -> None:
         """Route one pair's probability: accept, reject, or adjudicate the uncertain middle."""
         key = paper.arxiv_id
         decision_key = canonical([sub.id, key])
+        probability = self.ground(probability, evidence, paper)
         verdict = Verdict(
             arxiv_id=key,
             probability=probability,
@@ -552,21 +563,42 @@ class Harness:
                     + f"\nSubtopic: {sub.name}: {sub.description}",
                     Adjudication,
                 )
-                include, reason = decision.include, decision.reason
+                evidence = decision.evidence
+                include, reason = decision.include and quotes(evidence, paper), decision.reason
             else:
                 include = (
                     probability >= (self.config.accept_threshold + self.config.reject_threshold) / 2
                 )
-        self.record(sub, paper, verdict, include, reason)
+        self.record(sub, paper, verdict, include, reason, evidence)
         self.save()
 
+    def ground(self, probability: float, evidence: str, paper: Paper) -> float:
+        """An LLM may accept a pair only with the paper's own words as evidence.
+
+        Without a quote that code finds in the title or snippet, a confident probability drops to
+        the uncertain middle, where the adjudicator, under the same rule, decides. Jev and the
+        offline decider give no quotes, so their probabilities stand.
+        """
+        if not self.decider.name.startswith("llm:"):
+            return probability
+        if probability >= self.config.accept_threshold and not quotes(evidence, paper):
+            return (self.config.accept_threshold + self.config.reject_threshold) / 2
+        return probability
+
     def record(
-        self, sub: Subtopic, paper: Paper, verdict: Verdict, include: bool, reason: str
+        self,
+        sub: Subtopic,
+        paper: Paper,
+        verdict: Verdict,
+        include: bool,
+        reason: str,
+        evidence: str = "",
     ) -> None:
         """Keep one pair's decision in the run state (saved by the caller)."""
         self.state.decisions[canonical([sub.id, paper.arxiv_id])] = {
             "include": include,
             "reason": reason,
+            "evidence": evidence if include else "",
             "question_hash": digest(self.config.question),
             "subtopic": sub.id,
             "verdict": verdict.model_dump(),
@@ -641,6 +673,7 @@ class Harness:
             screen = given.get(paper.arxiv_id)
             for topic in topics:
                 probability = screen.probabilities.get(topic.id) if screen else None
+                evidence = screen.evidence.get(topic.id, "") if screen else ""
                 if probability is None:
                     state.log(
                         "screen_gap",
@@ -651,6 +684,7 @@ class Harness:
                     probability, reason = 0.0, "No judgement returned for this subtopic"
                 else:
                     probability, reason = min(1.0, max(0.0, float(probability))), screen.reason
+                    probability = self.ground(probability, evidence, paper)
                 verdict = Verdict(
                     arxiv_id=paper.arxiv_id,
                     probability=probability,
@@ -660,7 +694,8 @@ class Harness:
                 if verdict.route == "adjudicate":
                     uncertain.append((topic, paper, verdict, reason))
                 else:
-                    self.record(topic, paper, verdict, verdict.route == "accept", reason)
+                    accept = verdict.route == "accept"
+                    self.record(topic, paper, verdict, accept, reason, evidence)
         if uncertain:
             decided = await self.ask_for(
                 "relevance",
@@ -672,13 +707,13 @@ class Harness:
                 BatchAdjudication,
             )
             by_pair = {(d.paper_id, d.subtopic_id): d for d in decided.decisions}
-            midpoint = (self.config.accept_threshold + self.config.reject_threshold) / 2
             for topic, paper, verdict, reason in uncertain:
                 decision = by_pair.get((paper.arxiv_id, topic.id))
-                if decision is None:
-                    self.record(topic, paper, verdict, verdict.probability >= midpoint, reason)
+                if decision is None:  # the adjudicator skipped it: no evidence, no inclusion
+                    self.record(topic, paper, verdict, False, reason)
                 else:
-                    self.record(topic, paper, verdict, decision.include, decision.reason)
+                    include = decision.include and quotes(decision.evidence, paper)
+                    self.record(topic, paper, verdict, include, decision.reason, decision.evidence)
         for paper, topics in items:  # now a candidate of each judged topic
             for topic in topics:
                 seen = state.seen_by_subtopic.setdefault(topic.id, [])
@@ -956,14 +991,18 @@ class Harness:
             state.phase, state.status = "done", "done"
             state.log("done", f"{len(state.cards)} papers in the review")
         except BudgetExceededError as error:
+            # Not done: the report so far is shown, the phase is kept, and a resume with a larger
+            # budget continues from here. The budget check runs before any request is sent.
             state.log("stop", str(error))
+            state.active_step = None
             partial = await synthesizer.write_report(state, None, partial=True)
             existing = {s.subtopic_id: s for s in state.sections}
             partial.sections = [existing.get(s.subtopic_id, s) for s in partial.sections]
             partial.written_by = (
                 "partial:model+extractive" if existing else "extractive_budget_stop"
             )
-            state.report, state.status, state.phase = partial, "done", "done"
+            state.report, state.status = partial, "partial"
+            state.error = f"{error}; resume with a larger budget to finish the review"
         except NeedsSplitError as error:
             state.active_step = None  # the builder stopped before any external request
             state.status, state.error = "needs_split", str(error)

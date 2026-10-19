@@ -149,7 +149,10 @@ class RunState(BaseModel):
     """Everything about one run; the API returns it as is."""
 
     run_id: str
-    status: Literal["queued", "running", "interrupted", "needs_split", "done", "failed"] = "queued"
+    # partial: a budget ran out; the report so far is kept and the run can resume with a larger one
+    status: Literal[
+        "queued", "running", "interrupted", "needs_split", "partial", "done", "failed"
+    ] = "queued"
     project_id: str = ""
     state_version: int = 0
     config_version: str = "memory-v1"

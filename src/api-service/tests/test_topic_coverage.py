@@ -18,7 +18,7 @@ from api.harness.synthesizer import SectionDraft
 from api.harness.workflow import Harness
 from api.memory import Memory, canonical, digest
 from api.storage import Storage
-from tests.fakes import FakeLibrary, FakeLLM, listed_papers, listed_topics
+from tests.fakes import FakeLibrary, FakeLLM, listed_papers, listed_topics, quote
 
 
 def fits(topic, paper_id):
@@ -55,7 +55,9 @@ class TopicModel(FakeLLM):
             self.screens.append((topic, paper_id))
             self.screen_calls += 1
             return RelevanceJudgement(
-                probability=0.95 if fits(topic, paper_id) else 0.05, reason=f"fit for {topic}"
+                probability=0.95 if fits(topic, paper_id) else 0.05,
+                reason=f"fit for {topic}",
+                evidence=quote(paper_id),
             )
         if schema is TopicJudgements:
             paper_id = material["evidence"][0]["ref"]["paper_id"]
@@ -68,6 +70,7 @@ class TopicModel(FakeLLM):
                         subtopic_id=topic_id,
                         probability=0.95 if fits(topic, paper_id) else 0.05,
                         reason=f"fit for {topic}",
+                        evidence=quote(paper_id),
                     )
                 )
             return TopicJudgements(judgements=judgements)
@@ -85,6 +88,7 @@ class TopicModel(FakeLLM):
                             for topic_id, name in topics
                         },
                         reason="fit by topic",
+                        evidence={topic_id: quote(paper_id) for topic_id, _ in topics},
                     )
                 )
             return BatchScreen(papers=papers)

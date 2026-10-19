@@ -18,6 +18,7 @@ hard cases (docs/architecture.md).
 
 import asyncio
 import os
+import re
 from typing import Literal, Protocol
 
 import httpx
@@ -54,6 +55,18 @@ class OfflineDecider:
     async def probabilities(self, question: str, papers: list[Paper]) -> list[float]:
         """Clamp each similarity into [0, 1]."""
         return [min(1.0, max(0.0, p.similarity)) for p in papers]
+
+
+MIN_QUOTE_WORDS = 4
+_WORDS = re.compile(r"[a-z0-9]+")
+
+
+def quotes(evidence: str, paper: Paper) -> bool:
+    """Whether the evidence is the paper's own words: four or more words, found in its title or
+    snippet (case, punctuation and spacing ignored). Code checks this, not the model."""
+    quote = " ".join(_WORDS.findall(evidence.lower()))
+    text = " ".join(_WORDS.findall(f"{paper.title} {paper.snippet}".lower()))
+    return len(quote.split()) >= MIN_QUOTE_WORDS and f" {quote} " in f" {text} "
 
 
 def topic_question(subtopic: Subtopic) -> str:
@@ -148,6 +161,11 @@ class RelevanceJudgement(BaseModel):
 
     probability: float = Field(ge=0, le=1, description="Probability that the paper belongs")
     reason: str = Field(description="One sentence")
+    evidence: str = Field(
+        default="",
+        description="5 to 25 consecutive words copied exactly from the title or snippet that "
+        "show the paper addresses this; empty when it does not",
+    )
 
 
 RELEVANCE_INSTRUCTIONS = (
@@ -157,6 +175,9 @@ RELEVANCE_INSTRUCTIONS = (
     "the research question. General relevance to the review is insufficient. Explain the "
     "specific topic fit using the available evidence. A paper can fit multiple subtopics; "
     "do not assume its retrieval query or an earlier topic decision establishes its category."
+    "Ground every probability of 0.5 or more in the paper's own words: copy 5 to 25 "
+    "consecutive words from its title or snippet as evidence. Without such words, give at "
+    "most 0.3."
 )
 
 
@@ -166,6 +187,11 @@ class TopicJudgement(BaseModel):
     subtopic_id: str = Field(description="The id of the subtopic, as listed")
     probability: float = Field(ge=0, le=1, description="Probability that the paper belongs there")
     reason: str = Field(description="One sentence")
+    evidence: str = Field(
+        default="",
+        description="5 to 25 consecutive words copied exactly from the title or snippet that "
+        "show the paper addresses this; empty when it does not",
+    )
 
 
 class TopicJudgements(BaseModel):
@@ -180,6 +206,9 @@ TOPIC_RELEVANCE_INSTRUCTIONS = (
     "that the paper directly supports that subtopic. Judge each subtopic on its own: a paper can "
     "fit several subtopics or none, and general relevance to the review is not enough for any "
     "of them. Return one judgement per subtopic id, with a one-sentence reason."
+    "Ground every probability of 0.5 or more in the paper's own words: copy 5 to 25 "
+    "consecutive words from its title or snippet as evidence. Without such words, give at "
+    "most 0.3."
 )
 
 
@@ -235,6 +264,11 @@ class Adjudication(BaseModel):
 
     include: bool = Field(description="Whether the paper belongs in the review")
     reason: str = Field(description="One sentence")
+    evidence: str = Field(
+        default="",
+        description="5 to 25 consecutive words copied exactly from the title or snippet that "
+        "show the paper addresses this; empty when it does not",
+    )
 
 
 ADJUDICATION_INSTRUCTIONS = (
@@ -242,6 +276,8 @@ ADJUDICATION_INSTRUCTIONS = (
     "question. Decide: include it or not. Prefer precision: include only clearly relevant papers. "
     "When a target subtopic is provided, include only if the evidence directly supports that "
     "subtopic, not merely another part of the review."
+    "Include only with evidence: 5 to 25 consecutive words copied exactly from the title or "
+    "snippet that show the paper addresses the subtopic itself."
 )
 
 
@@ -260,6 +296,11 @@ class PaperScreen(BaseModel):
         "directly supports that subtopic"
     )
     reason: str = Field(description="At most 20 words: which subtopics it supports, and why")
+    evidence: dict[str, str] = Field(
+        default_factory=dict,
+        description="For every subtopic id given 0.5 or more: 5 to 25 consecutive words copied "
+        "exactly from the paper's title or snippet that show it addresses that subtopic",
+    )
 
 
 class BatchScreen(BaseModel):
@@ -274,6 +315,9 @@ BATCH_RELEVANCE_INSTRUCTIONS = (
     "probability that the paper directly supports that subtopic. Judge each pair on its own: a "
     "paper can fit several subtopics or none, and general relevance to the review is not enough. "
     "Most retrieved papers are off-topic; say so with low probabilities. Keep each reason short."
+    "Ground every probability of 0.5 or more in the paper's own words: copy 5 to 25 "
+    "consecutive words from its title or snippet as evidence. Without such words, give at "
+    "most 0.3."
 )
 
 
@@ -298,6 +342,11 @@ class PairDecision(BaseModel):
     subtopic_id: str
     include: bool = Field(description="Whether the paper directly supports the subtopic")
     reason: str = Field(description="At most 20 words")
+    evidence: str = Field(
+        default="",
+        description="5 to 25 consecutive words copied exactly from the title or snippet that "
+        "show the paper addresses this; empty when it does not",
+    )
 
 
 class BatchAdjudication(BaseModel):
@@ -310,6 +359,8 @@ BATCH_ADJUDICATION_INSTRUCTIONS = (
     "A first screen was unsure whether these papers directly support these subtopics of a "
     "literature review. Decide each listed (paper, subtopic) pair: include it or not. Prefer "
     "precision: include only when the evidence directly supports that subtopic."
+    "Include only with evidence: 5 to 25 consecutive words copied exactly from the title or "
+    "snippet that show the paper addresses the subtopic itself."
 )
 
 

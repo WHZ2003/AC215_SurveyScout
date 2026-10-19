@@ -117,6 +117,8 @@ context a model receives, with each retriever's ranks.
 3. **Screen**: Jev judges each new paper against every open subtopic in one request; the LLM
    judges six papers at a time against every open subtopic in one call. Accept above 0.7,
    reject below 0.3, and only the uncertain band goes to an LLM adjudicator, again in batches.
+   The LLM accepts a pair only with a quote from the paper's title or abstract, which code
+   checks; the quote is kept as the reason the paper is in the review.
 4. **Card**: one card per accepted paper, reused from the library when it exists.
 5. **Re-plan**: the LLM sees only the coverage table (with the ids and titles of each
    subtopic's best papers) and adds queries where coverage is thin. It may also choose another
@@ -128,7 +130,8 @@ context a model receives, with each retriever's ranks.
 
 The harness, not the model, owns the loop, the budgets, the stopping rule and the citation check.
 When the calls left are only enough to write the report, searching stops, so a run ends with a
-written report rather than an extract. With DeepSeek on the 500-paper library, a review now
+written report rather than an extract; if a budget runs out anyway, the run is `partial` and
+continues with more calls from where it stopped. With DeepSeek on the 500-paper library, a review now
 finishes its rounds and writes every section in 42 of its 80 calls; before batching, screening
 alone used all 80 in the first round ([the two runs](docs/evidence/deepseek_batch_screening.json)).
 Every model call goes through one context builder that decides what that role may see.

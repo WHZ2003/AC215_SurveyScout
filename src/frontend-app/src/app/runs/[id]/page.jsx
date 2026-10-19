@@ -45,6 +45,7 @@ export default function RunPage({ params }) {
   const [resumeError, setResumeError] = useState("");
   const [resuming, setResuming] = useState(false);
   const [inputBudget, setInputBudget] = useState(null);
+  const [callBudget, setCallBudget] = useState(null);
 
   useEffect(() => {
     let timer;
@@ -90,7 +91,16 @@ export default function RunPage({ params }) {
               onChange={(e) => setInputBudget(e.target.value)} />
           </div>
         )}
-        {["failed", "interrupted", "needs_split"].includes(state.status) && (
+        {state.status === "partial" && (
+          <div>
+            <p>The review stopped when a budget ran out. The report below is partial: sections without a model-written summary list their cards. Resume with more LLM calls to continue from the saved step.</p>
+            <label htmlFor="call-budget">LLM calls (more than {state.config.max_llm_calls}, at most 400)</label>
+            <input id="call-budget" type="number" min={state.config.max_llm_calls} max={400}
+              value={callBudget ?? Math.min(400, state.config.max_llm_calls + 40)}
+              onChange={(e) => setCallBudget(e.target.value)} />
+          </div>
+        )}
+        {["failed", "interrupted", "needs_split", "partial"].includes(state.status) && (
           <button disabled={resuming} onClick={async () => {
             setResumeError("");
             const limit = Number(inputBudget ?? state.config.input_token_budget);
@@ -98,13 +108,21 @@ export default function RunPage({ params }) {
               setResumeError(`Choose an integer between ${state.config.input_token_budget} and 100000.`);
               return;
             }
+            const calls = Number(callBudget ?? Math.min(400, state.config.max_llm_calls + 40));
+            if (state.status === "partial" && (!Number.isInteger(calls) || calls < state.config.max_llm_calls || calls > 400)) {
+              setResumeError(`Choose an integer between ${state.config.max_llm_calls} and 400.`);
+              return;
+            }
+            const options = state.status === "needs_split" ? { input_token_budget: limit }
+              : state.status === "partial" ? { max_llm_calls: calls, max_api_attempts: Math.min(1200, Math.max(state.config.max_api_attempts, calls + 40)) }
+              : {};
             setResuming(true);
             try {
-              await api.resumeReview(params.id, state.status === "needs_split" ? { input_token_budget: limit } : {});
+              await api.resumeReview(params.id, options);
               window.location.reload();
             }
             catch (e) { setResumeError(e.message); setResuming(false); }
-          }}>Resume saved review</button>
+          }}>{state.status === "partial" ? "Continue with more calls" : "Resume saved review"}</button>
         )}
         {resumeError && <p className="error">{resumeError}</p>}
       </div>

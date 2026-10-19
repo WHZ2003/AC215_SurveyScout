@@ -144,13 +144,15 @@ class FakeLLM:
         if schema is SectionDraft:
             return SectionDraft(text=self.section_text)
         if schema is Adjudication:
-            return Adjudication(include=True, reason="close enough")
+            return Adjudication(include=True, reason="close enough", evidence=quote_in(prompt))
         if schema is RelevanceJudgement:
-            return RelevanceJudgement(probability=0.8, reason="r")
+            return RelevanceJudgement(probability=0.8, reason="r", evidence=quote_in(prompt))
         if schema is TopicJudgements:
             return TopicJudgements(
                 judgements=[
-                    TopicJudgement(subtopic_id=topic, probability=0.8, reason="r")
+                    TopicJudgement(
+                        subtopic_id=topic, probability=0.8, reason="r", evidence=quote_in(prompt)
+                    )
                     for topic, _ in listed_topics(prompt)
                 ]
             )
@@ -158,18 +160,39 @@ class FakeLLM:
             topics = [topic for topic, _ in listed_topics(prompt)]
             return BatchScreen(
                 papers=[
-                    PaperScreen(paper_id=i, probabilities=dict.fromkeys(topics, 0.8), reason="r")
+                    PaperScreen(
+                        paper_id=i,
+                        probabilities=dict.fromkeys(topics, 0.8),
+                        reason="r",
+                        evidence=dict.fromkeys(topics, quote(i)),
+                    )
                     for i in listed_papers(prompt)
                 ]
             )
         if schema is BatchAdjudication:
             return BatchAdjudication(
                 decisions=[
-                    PairDecision(paper_id=i, subtopic_id=t, include=True, reason="close enough")
+                    PairDecision(
+                        paper_id=i,
+                        subtopic_id=t,
+                        include=True,
+                        reason="close enough",
+                        evidence=quote(i),
+                    )
                     for i, t in listed_pairs(prompt)
                 ]
             )
         raise AssertionError(f"unexpected schema {schema}")
+
+
+def quote(arxiv_id):
+    """Words a careful model would quote as evidence: the paper's snippet itself."""
+    return PAPERS[arxiv_id][3]
+
+
+def quote_in(prompt):
+    """The snippet of the one paper a single-paper prompt shows."""
+    return next((snip for title, _, _, snip in PAPERS.values() if title in prompt), "")
 
 
 def task_material(prompt):

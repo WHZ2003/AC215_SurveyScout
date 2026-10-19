@@ -316,8 +316,9 @@ LLM calls with DeepSeek. Search rounds, logical model calls, actual API attempts
 and input tokens have separate limits.
 
 The run page displays saved progress, topic coverage, cards, events, errors, and reports.
-Inspect `report.partial` and `report.written_by`: a `done` status can include an extractive
-budget-stop report and does not guarantee completed model synthesis.
+A run whose budget runs out ends as `partial`, not `done`: its report so far is shown with
+`report.partial=true`, its phase is kept, and **Continue with more calls** (or a resume with a
+larger `max_llm_calls`) finishes it from the saved step. A `done` run has a complete report.
 
 ## API examples
 
@@ -354,7 +355,8 @@ PATCH /api/v1/projects/{project_id}/memories/{id}     body: {"status":"revoked"}
 PATCH /api/v1/projects/{project_id}/memories/{id}     body: {"content":"Revised constraint"}
 ```
 
-Resume retains saved state for eligible failed/interrupted/needs-split tasks. Creating a new
+Resume retains saved state for eligible failed/interrupted/needs-split/partial tasks; a partial
+run resumes with `{"max_llm_calls": 120}` (budgets may only grow). Creating a new
 run is a separate operation. Memory schemas, lifecycle, provider retries, and further examples
 are above.
 
@@ -433,6 +435,20 @@ checks validate bookkeeping, not semantic relevance or factual entailment.
 7. **Evaluation:** the latest local corpus has 15 papers. Earlier larger-corpus evidence is
    historical. Gold-set evaluation, CI, semantic claim verification, and cloud deployment
    remain future work.
+
+Update (2026-10-19), items 1 and 2:
+
+- **Precision**: an LLM decider may accept a (paper, subtopic) pair only with evidence, 5 to 25
+  consecutive words of the paper's title or snippet, which code finds in them (case and
+  punctuation ignored). A confident pair without such words drops to the uncertain band; the
+  adjudicator includes it only under the same rule. Included pairs keep their quote (the
+  "why included" of the MS1 report). In the real rerun, the off-topic memberships of the
+  previous run (a planning dataset under RAG, a video model under needle-in-a-haystack tasks)
+  were gone, and every one of the 7 included pairs carries a quote from its paper
+  (`evidence/deepseek_batch_screening.json`). Jev gives no quotes; its probabilities stand.
+- **Calls and partial runs**: screening runs in batches and keeps calls for the report, so a
+  review of the 500-paper library finishes in about 40 of 80 calls. When a budget does run out
+  the run is `partial` and resumable, not `done`.
 
 Update (2026-10-18): item 2's per-topic cost is reduced by judging every open subtopic of a
 paper in one call (the topic tests need 4 screening calls instead of 8 for the same coverage),
