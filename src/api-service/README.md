@@ -11,7 +11,7 @@ memory inside. It reaches the library only through the mcp-service, like any oth
 | `GET /api/v1/papers/{arxiv_id}` | one paper's library entry |
 | `POST /api/v1/reviews` | start a review in the background; returns a run id |
 | `GET /api/v1/reviews`, `GET /api/v1/reviews/{run_id}` | the runs, and one run: subtopics, cards, budget, events, report |
-| `POST /api/v1/reviews/{run_id}/resume` | continue a failed, interrupted or oversized run from its checkpoint |
+| `POST /api/v1/reviews/{run_id}/resume` | continue a failed, interrupted, oversized or partial run from its checkpoint; a partial run may get a larger `max_llm_calls` or `max_api_attempts` |
 | `GET /api/v1/reviews/{run_id}/contexts` | the exact messages of each model call, and what was left out |
 | `GET`, `POST /api/v1/projects/{project_id}/memories`, `PATCH .../memories/{id}` | a project's memories: constraints, findings, decisions; revise or revoke one |
 | `GET /api/v1/evidence/{evidence_id}` | the stored source a card or a context points to |
@@ -21,7 +21,7 @@ memory inside. It reaches the library only through the mcp-service, like any oth
 | Module | Role | Decided by |
 |---|---|---|
 | `planner.py` | subtopics and queries; re-planning from the coverage table only | LLM |
-| `relevance.py` | probability that a paper supports each subtopic, one call per paper; accept, reject, adjudicate | Jev (or LLM) |
+| `relevance.py` | probability that a paper supports each subtopic (Jev: one request per paper; LLM: one call per batch of papers); an LLM's accept needs a quote that code finds in the paper; accept, reject, adjudicate | Jev or LLM, then code |
 | `carder.py` | the card kept for an accepted paper; reuses the library card | library, else LLM |
 | `synthesizer.py` | one section per subtopic from its cards and their abstracts; citation verifier | LLM, then code |
 | `context.py` | the role views, and the context builder every model call goes through | code |
