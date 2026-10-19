@@ -29,6 +29,12 @@ def schema_instructions(schema: type[BaseModel]) -> str:
     )
 
 
+OPENROUTER = "https://openrouter.ai/api/v1"
+# DeepSeek's own API, or OpenRouter's OpenAI-compatible endpoint serving the same DeepSeek models
+# (model ids such as deepseek/deepseek-v4.1-flash); nothing else receives the key.
+DEEPSEEK_ENDPOINTS = {"https://api.deepseek.com", "https://api.deepseek.com/v1", OPENROUTER}
+
+
 class ProviderError(RuntimeError):
     """A safe provider error containing no response body or credential."""
 
@@ -54,8 +60,8 @@ class DeepSeekLLM:
         self.max_attempts = min(3, max(1, max_attempts))
         self.backoff = backoff
         self.base_url = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
-        if self.base_url not in {"https://api.deepseek.com", "https://api.deepseek.com/v1"}:
-            raise ValueError("DeepSeek base URL must be the official HTTPS endpoint")
+        if self.base_url not in DEEPSEEK_ENDPOINTS:
+            raise ValueError("DeepSeek base URL must be the official endpoint or OpenRouter")
         self.output_tokens = int(os.environ.get("DEEPSEEK_MAX_OUTPUT_TOKENS", "2048"))
         self.context_window = int(os.environ.get("DEEPSEEK_CONTEXT_WINDOW", "1048576"))
         if not 256 <= self.output_tokens <= 8192 or self.context_window < self.output_tokens + 1024:
@@ -74,9 +80,12 @@ class DeepSeekLLM:
             ],
             "response_format": {"type": "json_object"},
             "max_tokens": self.output_tokens,
-            "thinking": {"type": "disabled"},
             "stream": False,
         }
+        if self.base_url == OPENROUTER:  # OpenRouter's unified switch for reasoning models
+            body["reasoning"] = {"enabled": False}
+        else:
+            body["thinking"] = {"type": "disabled"}
 
         async def generate(client: httpx.AsyncClient) -> T:
             observer = attempt_observer.get()
