@@ -2,8 +2,8 @@
 
 ## On a laptop
 
-You need Docker Desktop, `uv` and `make` (Tutorial 0). Nothing else: every service brings its
-own Python from its image.
+You need Docker Desktop and `make` (Tutorial 0) to run everything; `uv` only to work on the code
+outside containers. Every service brings its own Python or Node from its image.
 
 ```bash
 git clone https://github.com/WHZ2003/AC215_SurveyScout.git
@@ -57,9 +57,15 @@ The same `make run` works on a Compute Engine VM (L01, L02 tutorials):
 4. The services publish on 127.0.0.1 only. To see the app from a laptop, tunnel instead of
    opening the firewall: `gcloud compute ssh <vm> -- -L 3000:localhost:3000 -L 9000:localhost:9000`.
 
-## Screenshots for MS2
+## Running instances for MS2
 
-Put the screenshots of the running instances here (Docker Desktop, the VM, `make ps`):
+- [`make ps` output](evidence/compose_ps.txt) of the running stack: the pipeline containers
+  exited with code 0 after their work, and every serving container is healthy
+- [the pipeline's log](evidence/pipeline_run.log) of a run from a fresh clone
+- the app, from a local run: [home](images/frontend_home.png), [a finished review](images/frontend_run.png)
+- the MS1 [wireframe](images/wireframe_ms1.png) the app follows
+- TODO before submission: a screenshot of the containers in Docker Desktop
+  (`docs/images/docker_desktop.png`), and of the VM if one is used (`docs/images/vm_instance.png`)
 
-- `docs/images/frontend_home.png`, `docs/images/frontend_run.png`: the app, from a local run
-- TODO: `docs/images/vm_instance.png`, `docs/images/docker_ps.png`
+For development, each service has `docker-shell.sh`: it builds the service's `dev` image and
+opens it with the code mounted, so edits are live while the environment stays in `/opt/venv`.

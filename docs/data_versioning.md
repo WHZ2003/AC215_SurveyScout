@@ -16,10 +16,17 @@ Two layers, as MS2 asks ("snapshot IDs, file versions, or a tool like DVC"):
 |---|---|---|
 | `data/raw/arxiv/<id>/` | `arxiv-20261011-471b9b36` | none: the query parameters |
 | `data/raw/s2/<id>/` | `s2-20261011-6850c5f7` | the arxiv snapshot |
-| `data/library/` | `library-20261011-6dccef67` | the arxiv and s2 snapshots, the cards |
+| `data/library/` | `library-20261018-61546dde` | the arxiv and s2 snapshots, the cards |
 | `data/processed/chunks-*.json` | `chunks-20261011-42222593` | the arxiv snapshot and the library |
 | `data/processed/embeddings-*.json` | `embeddings-20261011-2a9eec12` | the chunks |
 | `data/processed/index.json` | `index-20261011-0b0f1be4` | the library, chunks, embeddings, collection |
+
+The date is when that content was first produced. A stage whose inputs and output are unchanged
+keeps its existing version, date included, so running the pipeline again on another day does not
+mint new versions (and the review memory, which records the library version it read, stays
+valid). A citation snapshot that missed some papers because Semantic Scholar rate-limited the
+collector records `papers_failed` in its manifest, and the next run collects it again instead of
+reusing it.
 
 ## Which data version each container uses
 
@@ -48,7 +55,7 @@ Inside that shell:
 ```bash
 dvc add data/raw data/library data/processed
 git add data/raw.dvc data/library.dvc data/processed.dvc data/.gitignore
-git commit -m "Dataset v1: 500 cs.CL/cs.LG papers from 2024, library-20261011-6dccef67"
+git commit -m "Dataset v1: 500 cs.CL/cs.LG papers from 2024, library-20261018-61546dde"
 git tag -a dataset_v1 -m "arxiv-20261011-471b9b36"
 dvc push
 ```

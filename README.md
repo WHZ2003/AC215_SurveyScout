@@ -1,342 +1,237 @@
 # SurveyScout
 
-**A containerized literature-review application with scoped project memory and auditable context assembly.**
+**A coverage-tracked literature-review harness over a versioned arXiv library.**
 
-SurveyScout plans a question into subtopics, retrieves arXiv papers through MCP, screens each
-paper against its target topic, creates reusable paper cards, and writes a cited report.
-Research state survives API restarts. DeepSeek is the default local LLM provider; Gemini,
-OpenAI, Jev relevance, and offline implementations remain available.
+Ask a research question. SurveyScout splits it into subtopics, searches the library through MCP
+tools (meaning and exact words, fused), judges every paper against every subtopic, keeps one card
+per accepted paper, searches again where coverage is thin, and writes a report in which every
+citation is checked against the papers it accepted. Research state, evidence and project memory
+persist, so a run survives a restart and the next run of the same project can build on it.
 
 AC215 Fall 2026 · Yuhui Liu, Ziheng Qi, Wenhao Zhang
 
-![The run view](docs/images/frontend_run.png)
+![The run view: subtopics with coverage, accepted papers with their cards, the event log](docs/images/frontend_run.png)
 
-## Update summary — October 17, 2026
+## Quick start
 
-- Four logical memory layers: versioned evidence, durable task checkpoints, scoped project
-  memory, and a unified context builder used by the workflow's actual LLM calls.
-- DeepSeek JSON responses validated with Pydantic, bounded retries, request/usage accounting,
-  explicit provider/model reporting, and no silent cloud-provider fallback.
-- Docker-only application runtime with uv-locked Python environments. The local Compose stack
-  reuses SQLite research history, paper files, and the embedded Chroma index.
-- Oversized synthesis contexts split into checkpointed whole-paper batches without cutting
-  evidence or silently increasing the input budget.
-- Topic-scoped screening and coverage: one paper can support several topics while retaining
-  one card. Historical reports remain preserved and are labeled as legacy coverage.
-
-**Current limits:** sources are abstract-level; citation checks validate IDs, not factual
-entailment. The latest same-question rerun fixed the all-papers-in-one-topic distribution,
-but exhausted its original 80-call budget and produced a partial extractive report. Topic
-classification remains permissive. See the verification and limitations sections below.
-
-## Quick start: preserve existing local data
-
-Prerequisites: Docker Desktop running Linux containers with the Compose plugin. The host does
-not need Python, Node, or a virtual environment. Google Cloud is not required for the local
-MiniLM/DeepSeek configuration. Keep any existing `.env`; never overwrite configured credentials.
-
-Create `.env` from `.env.example` only if absent, and configure these variables locally:
-
-```dotenv
-DEEPSEEK_API_KEY=your-key
-DEEPSEEK_MODEL=deepseek-flash
-LLM_PROVIDER=deepseek
-RELEVANCE_PROVIDER=llm
-EMBEDDER=minilm
-CARD_PROVIDER=heuristic
-```
-
-`deepseek-flash` is the model used in the recorded October 17 real API verification. Provider
-settings and the supported request shape are documented in [memory.md](docs/memory.md).
-Never commit `.env` or include keys in commands, screenshots, logs, or issues.
-
-From the project root on Windows:
-
-```powershell
-./scripts/start-local.ps1
-```
-
-Equivalent cross-platform command:
+Prerequisites: Docker Desktop with Compose v2, and `make`. Nothing else: every service brings its
+own Python or Node inside its image.
 
 ```bash
-docker compose -f docker-compose.local.yml up --build --detach --wait
-docker compose -f docker-compose.local.yml ps
+git clone https://github.com/WHZ2003/AC215_SurveyScout.git
+cd AC215_SurveyScout
+cp .env.example .env    # optional: model keys. With none, every step runs offline
+make run                # one command: collect, process, then serve the app
 ```
 
-| Address | Purpose |
+The first run builds the images, collects 500 papers from the arXiv API and their references
+from Semantic Scholar, downloads an 80 MB embedding model, and indexes everything; later runs
+reuse every stage whose inputs did not change.
+
+| Address | What |
 |---|---|
-| http://localhost:3000 | Frontend: reviews, library search, and historical runs |
-| http://localhost:9000/docs | API schemas and interactive requests |
-| http://localhost:9000/health | API health and selected providers |
-| http://localhost:8080/mcp | Streamable HTTP MCP endpoint |
+| http://localhost:3000 | the app: start a review, search the library, open past runs |
+| http://localhost:9000/docs | the API, interactive (FastAPI) |
+| http://localhost:8080/mcp | the library's MCP endpoint, for the Codex baseline or an MCP inspector |
 
-Normal startup launches MCP, API, and frontend containers. Collection, preprocessing,
-verification, and tests are separate one-shot services. Startup does not recollect the corpus
-or reset the database. A fresh clone needs corpus preparation; see the explicit demonstration
-corpus commands in [local_run.md](docs/local_run.md#optional-corpus-rebuild-all-computation-in-containers).
+`make` lists every task: `make ps`, `make logs`, `make retrieval-example`, `make test`,
+`make test-images`, `make check`, `make down`. `make down` keeps the data and the named volumes.
 
-Stop while retaining data and volumes:
+## Milestone 2 deliverables
 
-```bash
-docker compose -f docker-compose.local.yml down
-```
+| Requirement | Where it is |
+|---|---|
+| Environment setup, running instances | [docs/environment.md](docs/environment.md): laptop and GCP VM setup, secrets, screenshots |
+| Every component in its own container | `src/<service>/Dockerfile`: build, dev and run stages ([below](#containers-and-the-course-conventions)) |
+| A `pyproject.toml` managed with uv for each container | `src/<service>/pyproject.toml` with its `uv.lock`; images install with `uv sync --locked` |
+| One command runs the pipeline end to end | `make run`, which is `docker compose up --build`; the order is in [docker-compose.yml](docker-compose.yml) |
+| Data versions, and which version each container uses | content-addressed manifests and DVC: [docs/data_versioning.md](docs/data_versioning.md) |
+| Evidence: logs, sample input and output | [docs/evidence/](docs/evidence/): pipeline log, review runs, test logs, verification records |
+| RAG: collection, chunking, vectors, database | [src/data-collector](src/data-collector), [src/data-processor](src/data-processor), [src/mcp-service](src/mcp-service) |
+| One retrieval flow from query to context | [docs/retrieval_example.md](docs/retrieval_example.md), regenerated with `make retrieval-example` |
+| App mock-up and a working skeleton | the [MS1 wireframe](docs/images/wireframe_ms1.png); the running app ([home](docs/images/frontend_home.png), [run](docs/images/frontend_run.png)) |
+| Design refined since MS1 | [What changed since MS1](#what-changed-since-ms1) |
 
-Do not use `down -v` or delete `data/` when preserving work. Do not run another MCP process or
-preprocessing job against the same embedded Chroma files while the local stack is serving.
-
-## New review versus Search the library
-
-**Search the library** performs one retrieval operation: embed the query with the library's
-model and return nearby papers. It does not execute planning, screening, or report generation.
-
-**New review** starts a persisted research task: plan topics and queries, retrieve candidates,
-screen topic-paper pairs, create cards, revisit gaps, and produce a report. This uses paid
-LLM calls with DeepSeek. Search rounds, logical model calls, actual API attempts, unique cards,
-and input tokens have separate limits.
-
-The run page displays saved progress, topic coverage, cards, events, errors, and reports.
-Inspect `report.partial` and `report.written_by`: a `done` status can include an extractive
-budget-stop report and does not guarantee completed model synthesis.
-
-## Architecture and containers
+## How it works
 
 ```mermaid
 flowchart LR
-    C[Collector container] --> R[Raw snapshots]
-    R --> P[Processor container]
-    P --> L[(Paper files, SQL metadata, Chroma)]
-    M[MCP container] --> L
-    A[API container: review workflow] -->|library tools| M
-    A --> B[ContextBuilder]
-    B --> D[DeepSeek API]
-    A --> S[(Evidence, runs, memories, contexts)]
-    F[Frontend container] --> A
-    X[Codex baseline client] -->|MCP| M
+    subgraph system1 [Agent system 1: the library, rebuilt by the pipeline]
+        C[data-collector<br/>arXiv API, Semantic Scholar] --> R[(data/raw<br/>versioned snapshots)]
+        R --> P[data-processor<br/>files, cards, graph tables, vectors]
+        P --> L[(data/library<br/>one Markdown file per paper)]
+        P --> PG[(PostgreSQL<br/>papers, authors, citations)]
+        P --> CH[(Chroma<br/>chunk vectors)]
+        M[mcp-service<br/>library tools over MCP] --> L & PG & CH
+    end
+    subgraph system2 [Agent system 2: the review]
+        A[api-service<br/>review workflow, memory] -->|MCP| M
+        A -->|relevance| J[Jev or the LLM]
+        A -->|plan, cards, report| D[DeepSeek, OpenAI or Gemini]
+        A --> S[(PostgreSQL<br/>runs, evidence, memory)]
+        F[frontend-app<br/>Next.js] -->|HTTP| A
+    end
+    X[Codex baseline] -->|MCP| M
 ```
 
-| Component | Responsibility |
+Following the TF's advice, there are two agent systems. The first keeps a library that is easy
+for agents to search: every paper once, as a file, a card, rows in graph tables and vectors. The
+second runs the review over it. Both reach the library only through the MCP tools, as does the
+Codex baseline, so an evaluation compares workflows and not data access.
+
+### The data pipeline
+
+| Stage | Container | Writes | Version |
+|---|---|---|---|
+| collect papers | data-collector | `data/raw/arxiv/<version>/papers.jsonl` | `arxiv-20261011-471b9b36` |
+| collect citations | data-collector | `data/raw/s2/<version>/citations.jsonl` | `s2-20261011-6850c5f7` |
+| build the library | data-processor | `data/library/papers/<id>.md`, cards | `library-20261018-61546dde` |
+| graph tables | data-processor | PostgreSQL: papers, authors, categories, citations, cards | the library's |
+| chunk, embed, load | data-processor | `data/processed/`, a Chroma collection | `index-20261011-0b0f1be4` |
+
+Each version id is a date and a hash of the stage's inputs and output. A stage whose inputs did
+not change reuses its output and keeps its version, so `make run` is cheap the second time and
+every result traces back to the raw snapshot it came from. DVC versions the same folders in a
+GCS bucket ([docs/data_versioning.md](docs/data_versioning.md)).
+
+### Retrieval (RAG, L05)
+
+- **Chunking**: the three methods of the llm-rag tutorial, `recursive` (default), `char` and
+  `semantic`, which cuts where the embedding model sees the topic move.
+- **Embeddings**: all-MiniLM-L6-v2 locally (default), OpenAI or Vertex AI. The collection records
+  its model, and the MCP server refuses to query it with another one.
+- **Hybrid search** (`search_papers`): metadata filters first, then a semantic ranking from
+  Chroma and a BM25 keyword ranking over titles and abstracts, fused with reciprocal rank fusion,
+  de-duplicated by paper; optionally the papers that cite or are cited by the top hits. Each hit
+  says which retrievers found it. `mode=semantic` and `mode=keyword` give either side alone.
+- **More ways in**: `grep_papers` (exact patterns in the paper files), `filter_papers` (category,
+  author, year), `get_neighbors` (citations, co-authors), `read_paper`, `library_stats`.
+
+[docs/retrieval_example.md](docs/retrieval_example.md) shows one query from request to the
+context a model receives, with each retriever's ranks.
+
+### The review workflow (L06, L07)
+
+1. **Plan**: the LLM splits the question into subtopics and queries.
+2. **Search**: hybrid search through MCP, under the run's year and category limits.
+3. **Screen**: Jev or the LLM judges each new paper against every open subtopic in one call;
+   accept above 0.7, reject below 0.3, and only the uncertain band goes to an LLM adjudicator.
+4. **Card**: one card per accepted paper, reused from the library when it exists.
+5. **Re-plan**: the LLM sees only the coverage table and adds queries where coverage is thin;
+   the run stops when two rounds bring little that is new, or at its round and call limits.
+6. **Report**: one section per subtopic from its cards and their abstracts. Code checks that every
+   cited id is an accepted paper; an unknown id triggers one rewrite, then it is removed.
+
+The harness, not the model, owns the loop, the budgets, the stopping rule and the citation check.
+Every model call goes through one context builder that decides what that role may see.
+
+### Memory and context
+
+The review keeps four layers of memory in PostgreSQL (SQLite in the local stack):
+
+| Layer | What it holds |
 |---|---|
-| `data-collector` | Collect arXiv metadata and Semantic Scholar citation edges into snapshots |
-| `data-processor` | Build Markdown entries, cards, SQL metadata/graph tables, and chunk vectors |
-| `mcp-service` | Expose semantic search, file/keyword, metadata, and citation-graph tools |
-| `api-service` | Plan, retrieve, screen, checkpoint, assemble contexts, synthesize, validate citation IDs |
-| `frontend-app` | Start/inspect reviews, search papers, and resume eligible stopped runs |
-| `data-versioning` | Optional DVC/GCS tooling |
+| Evidence | every abstract and snippet a run read, by content hash, so a card traces to its source |
+| Task state | the run's checkpoint after every step, so a failed or interrupted run resumes without paying twice |
+| Project memory | user constraints, decisions and card findings, shared by the runs of one `project_id` |
+| Working context | the exact messages of each model call, and what was left out and why |
 
-The workflow retains its existing retrieval path. This update does not add hybrid ranking,
-a complete GraphRAG implementation, PDF parsing, or a new multi-agent framework.
+Details, rules and recorded verifications: [docs/memory.md](docs/memory.md).
 
-All core local computation runs in Linux containers. Python images use their `pyproject.toml`,
-`uv.lock`, pinned uv, and `uv sync --locked`; environments live at `/opt/venv`. Next.js uses
-`npm ci` and its lockfile inside Docker. MiniLM/ONNX runs on CPU; there is no local GPU training
-or inference workload. DeepSeek inference runs at the provider.
+### Providers
 
-| Configuration | Backend | Intended use |
+| Setting | Values | `auto` picks |
 |---|---|---|
-| `docker-compose.local.yml` | Existing SQLite, paper files, embedded Chroma | Preserve local research history |
-| `docker-compose.yml` / `make run` | PostgreSQL, Chroma server, collection/processing pipeline | Original end-to-end pipeline |
+| `LLM_PROVIDER` | `deepseek`, `gemini`, `openai`, `offline` | the first whose key is set, in that order; else offline |
+| `RELEVANCE_PROVIDER` | `jev`, `llm`, `offline` | Jev with `TYPESAFE_API_KEY`, else the LLM, else retrieval similarity |
 
-Run only one stack at a time: they share ports and paper paths. Switching does not migrate
-SQLite research history to PostgreSQL. Latest runtime verification covers the local SQLite
-stack, not a fresh deployment of the alternate PostgreSQL stack.
+No model is fine-tuned (TF advice); keys come from `.env` at run time and never enter an image.
+Every step has an offline implementation, so `make run` and the tests work with no key at all.
 
-## Four-layer memory
+## Containers and the course conventions
 
-The layers separate responsibilities and reuse SQLAlchemy and the existing database.
-
-| Layer | Representation | Write/read lifecycle |
+| Convention | Where | Lecture |
 |---|---|---|
-| L1: evidence | `review_sources`: paper ID, source type, saved text, hash, source-relative ranges | Capture paper/snippet reads; trace cards and contexts to the observed version |
-| L2: task state | `review_runs`, `review_artifacts`: state and completed operation results | Checkpoint safe boundaries; inspect history and resume without replaying completed steps |
-| L3: project memory | `project_memories`: constraints, findings, decisions, supported procedures | Validate writes; select applicable memories in later runs of the same project |
-| L4: working context | Recorded `ContextBundle` artifacts and IDs in run state | Assemble and audit input before each actual model call |
+| One service per container, found by name on the compose network | [docker-compose.yml](docker-compose.yml) | L03, L04 |
+| Dependencies before code, so a code edit reuses the dependency layer | every Dockerfile | L04 |
+| Multi-stage builds: uv only in `build`; `dev` adds the tests; `run` ships `/opt/venv` and the code | `src/*/Dockerfile` | L04, L09 |
+| Slim base images; the frontend's run stage is the standalone Next.js server | `python:3.12-slim-bookworm`, `node:20-alpine` | L04 |
+| A non-root user in every image | `USER 1000:1000` | L02, L04 |
+| `.dockerignore` keeps caches, environments, data and secrets out of builds | `src/.dockerignore`, `src/*/.dockerignore` | L04 |
+| Start order by readiness, not just start | `depends_on` with `service_healthy` and `service_completed_successfully` | L04 |
+| Named volumes for databases; bind mounts for data; secrets read-only | `postgres_data`, `chroma_data`, `../secrets:/secrets:ro` | L02, L03 |
+| Ports published on localhost only | `127.0.0.1:<port>:<port>` | L04 |
+| uv with one lockfile per project, `uv sync --locked`, dependency groups | every `pyproject.toml` | L01, L09 |
+| A dev shell per service with the code mounted | `src/<service>/docker-shell.sh` | L02 to L04 |
+| Keys only at run time; a service account kept outside the repository | `.env`, `../secrets/` | L10 |
 
-Locally these SQL tables live in mounted `data/library.sqlite`. Corpus Markdown and
-`data/chromadb-local` remain separate resources. `MEMORY_DATABASE_URL` overrides `DATABASE_URL`;
-tables are initialized additively.
+Measured with `docker images`: data-collector 170 MB, data-processor 702 MB, mcp-service 735 MB,
+api-service 337 MB, frontend 154 MB. The processor and MCP images carry onnxruntime and Chroma.
 
-Set the same `project_id` through the API to reuse applicable memory. Omitting it creates an
-isolated `run:<run_id>` project; ordinary UI reviews do not share a global pool. Non-constraint
-memories additionally require scoped question/source matching. Rejection in one question or
-topic does not automatically exclude the paper elsewhere.
+## Testing and quality (L09)
 
-Constraint updates supersede older versions and retain history. Changed evidence invalidates
-dependent memories. Conflicting findings remain as unresolved alternatives. `active` does not
-mean `verified`: model-derived findings remain unverified. Procedure memory requires recorded
-supporting events; the workflow does not invent lessons after every run.
-
-## Context, recovery, and coverage rules
-
-`ContextBuilder` deterministically selects role-specific state, memories, and evidence.
-Application instructions remain separate from reference data. Audits retain selected IDs,
-omitted materials/reasons, state version, and estimates. Planner, relevance, carder, replanner,
-synthesizer, and citation-rewrite model calls use the same assembly entry point.
-
-The default application input budget is 24,000 estimated tokens. Conservative UTF-8 byte
-accounting plus framing is used, not an exact DeepSeek tokenizer. The provider window, output
-allocation, and safety allowance also bound input. Duplicate material is removed and optional
-memories may be omitted. Current constraints and required evidence are not silently truncated.
-No extra LLM compression call is introduced.
-
-Oversized synthesis sections split into whole-paper batches. Partitions/results persist for
-recovery; batch paragraphs are joined without further cross-batch synthesis. If one paper's
-required material cannot fit, the run becomes `needs_split`. Resume can accept a larger input
-budget; it does not change model-call limits or repair a budget-exhausted `done` run.
-
-Completed checkpoints are reused. Database leases prevent concurrent workers; another resume
-returns HTTP 409. After a hard kill, lease expiry can take about 90 seconds. An external request
-may finish before its local checkpoint and be charged again on retry; uncertainty is recorded,
-not described as exactly-once API execution.
-
-New runs use `coverage_version=2`. Each `(subtopic_id, paper_id)` has its own decision and
-candidates deduplicate within each topic. One card holds multiple `subtopic_ids`. Coverage is
-the count of distinct accepted papers per topic; its sum may exceed unique paper count.
-It is not a research-completeness percentage. Version-1 reports are retained, not rewritten.
-
-## API examples
-
-Create a bounded review through the API docs or HTTP:
-
-```http
-POST /api/v1/reviews
-Content-Type: application/json
-
-{
-  "question": "How is long-context retrieval in large language models evaluated?",
-  "project_id": "long-context-study",
-  "constraints": {"evidence_policy": "Use abstract-level evidence only."},
-  "max_rounds": 1,
-  "k_per_query": 3,
-  "max_cards": 3,
-  "max_llm_calls": 20,
-  "max_api_attempts": 24,
-  "input_token_budget": 24000
-}
+```bash
+make check          # format, lint, YAML, pyproject, lockfiles, Dockerfiles, then every test suite
+make test-images    # the same test suites inside each service's dev image: only Docker needed
 ```
 
-These limits cap work; they do not guarantee a full report. Poll the returned `run_id`.
+Around 200 hermetic tests (no network, no keys, no running services), with an 85% coverage floor
+in every suite; ruff with the rule families of L09; yamllint, validate-pyproject, `uv lock
+--check` and hadolint; a pre-commit hook (`make setup`) that runs the fast checks and refuses
+`.env` files, service-account keys and large files.
+
+## What changed since MS1
+
+The design is the one of the [MS1 workflow](docs/images/workflow_ms1.png), refined with the TF's
+advice and what building it taught us:
+
+| MS1 plan | Now | Why |
+|---|---|---|
+| a relevance classifier we train | Jev (TypeSafe) as the decision model, the LLM as its comparison | TF advice; Jev returns calibrated probabilities without generating text |
+| one relevance call per paper and subtopic | one call judges a paper against every subtopic | membership no longer depends on which query found a paper; fewer calls |
+| PEFT fine-tuning | API models, no fine-tuning; DeepSeek by default | TF advice: the contribution is the workflow |
+| one pipeline | two agent systems: the library, then the review | TF advice |
+| vector retrieval | hybrid: BM25 and vectors fused, metadata filters, citation graph, grep | TF: a vector database alone is not enough |
+| a simple baseline | B0, B1 and Codex using the same MCP tools | TF advice: a strong agent with the same tools |
+| an in-memory ledger | persistent runs, evidence, project memory and audited contexts | resumable runs and reuse across a project |
+| 200k to 400k abstracts | 500 abstracts (cs.CL, cs.LG, 2024) while the workflow is built | the pipeline scales by settings; MS3 grows the corpus |
+
+## Status and next steps
+
+Working now: the containerized pipeline, the versioned library, hybrid retrieval through MCP,
+the persistent review workflow with DeepSeek, the app. Next (MS3): gold sets from survey papers
+and the evaluation runner (recall against B0, B1 and Codex, with ablations); real Jev runs; a
+larger corpus; the GCS bucket for DVC and Vertex AI; the contradiction check between cards.
+Known limits: evidence is abstract-level, and the citation check validates ids, not whether a
+paper supports the sentence citing it ([docs/memory.md](docs/memory.md#verified-behavior-and-remaining-limits)).
+
+## Repository layout
 
 ```text
-GET   /api/v1/reviews
-GET   /api/v1/reviews/{run_id}
-GET   /api/v1/reviews/{run_id}/contexts
-POST  /api/v1/reviews/{run_id}/resume                 body: {}
-POST  /api/v1/reviews/{run_id}/resume                 body: {"input_token_budget":48000}
-GET   /api/v1/projects/{project_id}/memories
-GET   /api/v1/evidence/{evidence_id}
-PATCH /api/v1/projects/{project_id}/memories/{id}     body: {"status":"revoked"}
-PATCH /api/v1/projects/{project_id}/memories/{id}     body: {"content":"Revised constraint"}
+src/
+  common/            shared contracts: records, manifests, library tables, embedding models
+  data-collector/    arXiv API and Semantic Scholar -> versioned raw snapshots
+  data-processor/    library files, cards, graph tables, chunks, embeddings, Chroma
+  mcp-service/       the library's tools over MCP: hybrid search, grep, filters, citation graph
+  api-service/       FastAPI: the review workflow, its memory, contexts and providers
+  frontend-app/      Next.js app
+  data-versioning/   DVC with a GCS remote
+docker-compose.yml        the full pipeline and app (make run)
+docker-compose.local.yml  the app over an existing local SQLite corpus (docs/local_run.md)
+Dockerfile.checks         repository checks in a container
+scripts/                  retrieval example and verification helpers
+tests/                    checks that compose, Dockerfiles and lockfiles agree
+docs/                     design, setup, data versions, memory, evidence
+data/                     pipeline output: in DVC, not in git
 ```
 
-Resume retains saved state for eligible failed/interrupted/needs-split tasks. Creating a new
-run is a separate operation. Memory schemas, lifecycle, provider retries, and further examples
-are in [docs/memory.md](docs/memory.md).
+## Further reading
 
-## Verification and observed results
-
-Automated tests run in uv-based containers without paid model calls:
-
-```bash
-docker compose -f docker-compose.local.yml run --rm --build api-tests
-docker compose -f docker-compose.local.yml run --rm --build repo-checks
-docker compose -f docker-compose.local.yml run --rm --build repo-checks ruff check src tests scripts
-```
-
-Retrieval/MCP checks against the serving stack:
-
-```bash
-docker compose -f docker-compose.local.yml run --rm --build verify-retrieval
-```
-
-Explicitly paid, bounded DeepSeek memory smoke test:
-
-```bash
-docker compose -f docker-compose.local.yml run --rm --build verify-memory
-```
-
-On Windows, `./scripts/verify-containers.ps1 -SkipPaid` checks infrastructure, tests, retrieval,
-and restart retention. Omit `-SkipPaid` to include the bounded paid test. These preserve the
-corpus; the paid verifier creates new research history.
-
-| Verification | Recorded result | Evidence |
-|---|---|---|
-| API suite after coverage fixes | 72 passed; 90% coverage | [Test log](docs/evidence/topic_coverage_tests.txt) |
-| Repository checks at container verification | 11 passed | [Test log](docs/evidence/container_repository_tests.txt) |
-| Local Docker/uv | Serving stack, one-shot images, uv environments checked | [Stack](docs/evidence/container_stack_verification.json), [uv](docs/evidence/container_uv_runtime.json) |
-| Real RAG/MCP smoke test | HTTP retrieval and six MCP tools passed on 15-paper corpus | [Results](docs/evidence/container_retrieval_verification.json) |
-| Real DeepSeek memory test | Three reviews, nine API attempts; reuse, isolation, resume, restart retention | [Results](docs/evidence/container_memory_verification.json) |
-| Synthesis overflow recovery | Two bounded synthesis calls; original six papers retained | [Results](docs/evidence/synthesis_budget_recovery.json) |
-| Same-question rerun | 28 consistency checks passed; partial report after 80 calls | [Comparison](docs/evidence/review_coverage_comparison.json) |
-
-Observed memory example: constraint memory `fd8ff153837d49e2b1f3419760b7d428` originated in run
-`3305c6f198d5`, entered selected contexts for same-project run `c3f7d9c13056`, and was absent
-from different-project run `a03e0d3e5ccd`. These are local verification IDs, not records seeded
-into a fresh clone.
-
-The latest same-question comparison used the same configuration, source version, provider,
-and six-paper set:
-
-| Measure | Old run `97c3d158b9bd` | New run `a2344245207b` |
-|---|---|---|
-| Topics with papers | 1 of 5 | 5 of 5 |
-| Accepted counts in topic order | 6, 0, 0, 0, 0 | 3, 2, 6, 4, 2 |
-| Actual API attempts | 26 | 80 |
-| Report | One model-written section | Five extractive sections; `partial=true` |
-
-The planner generated different scopes, so identical topic IDs are not a fixed-plan A/B
-comparison. The new run completed 69 of 70 candidate-pair decisions and retained 17 memberships
-across six cards. Counts, memberships, and section citation sets agreed; the old task was
-unchanged. RULER's inclusion in the RAG topic illustrates remaining permissiveness. These
-checks validate bookkeeping, not semantic relevance or factual entailment.
-
-## Known limitations and next work
-
-1. **Classification precision:** tighten direct-topic support and evaluate against labeled
-   topic-paper pairs; balanced counts alone are not a quality metric.
-2. **Call allocation:** per-topic screening increases model use. Reserve synthesis budget and
-   clarify partial completion; the current budget-stop `done` fallback cannot be resumed as
-   a completed model-written review.
-3. **Evidence:** abstracts/snippets do not establish full-text verification. Citation-ID
-   validation is distinct from semantic/factual verification, which is not implemented.
-4. **Memory:** exact scope/snapshot matching limits recall; conflict detection is conservative;
-   there is no semantic conflict resolution or automatic retention/compaction policy.
-5. **Context:** estimates are conservative; split synthesis lacks cross-batch comparison.
-   Separating instructions and data is not a formal prompt-injection defense.
-6. **Recovery:** uncertain external calls can be billed twice; hard-kill recovery waits for
-   lease expiry. Alternate PostgreSQL runtime and cloud deployment need separate validation.
-7. **Evaluation:** the latest local corpus has 15 papers. Earlier larger-corpus evidence is
-   historical. Gold-set evaluation, CI, semantic claim verification, and cloud deployment
-   remain future work.
-
-## Repository and further reading
-
-```text
-docker-compose.local.yml       Existing corpus and local research history
-docker-compose.yml             Original full pipeline and database services
-Dockerfile.checks              uv-based repository checks
-src/common/                    Shared records, embeddings, manifests, schema
-src/data-collector/             Data acquisition
-src/data-processor/             Library/index construction
-src/mcp-service/                Library MCP tools
-src/api-service/api/harness/    Workflow, providers, contracts, ContextBuilder
-src/api-service/api/storage.py  Persistent state, artifacts, leases
-src/api-service/api/memory.py   Scoped memory and evidence lifecycle
-src/frontend-app/              Next.js interface
-src/data-versioning/            DVC tooling
-scripts/                       Container launch and verification helpers
-tests/                         Repository configuration checks
-docs/evidence/                 Dated tests and real-run evidence
-```
-
-- [Local operation, data preservation, and troubleshooting](docs/local_run.md)
-- [Memory, context, recovery, and DeepSeek](docs/memory.md)
-- [Original architecture](docs/architecture.md)
-- [Environment and Milestone 2 screenshots](docs/environment.md)
+- [Architecture: services, both agent systems, decisions, failure handling, evaluation plan](docs/architecture.md)
+- [Environment setup on a laptop or a GCP VM, secrets, screenshots](docs/environment.md)
 - [Data versions and DVC](docs/data_versioning.md)
+- [Memory, context assembly, recovery, DeepSeek](docs/memory.md)
+- [The local stack over an existing SQLite corpus, and its verification](docs/local_run.md)
 - [Retrieval example](docs/retrieval_example.md)
-- [Codex/MCP baseline](docs/baseline_codex.md)
-
-Milestone 2 deliverables include service Dockerfiles/uv locks, Compose pipeline commands,
-data-version manifests, RAG/MCP evidence, and the frontend/backend app skeleton. The local
-stack assumes a prepared corpus; use the documented full pipeline or explicit demo preparation
-when demonstrating collection through retrieval from scratch.
+- [The Codex baseline over the same MCP tools](docs/baseline_codex.md)
+- Each service's README in `src/<service>/README.md`

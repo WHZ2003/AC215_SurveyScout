@@ -11,7 +11,10 @@ Install/start Docker Desktop with Linux containers and Compose v2. The host need
 virtual environment or Node install to run the app. Every Python image uses pinned uv 0.13.0,
 `pyproject.toml`, `uv.lock`, and `uv sync --locked`, installing to `/opt/venv` outside mounts.
 Calling `python` inside these images uses that uv-created environment through PATH.
-The verification/test image targets reuse the API project's exact dependency lock. Next.js
+Each Python Dockerfile has three stages from that one lock (L04, L09): `build` (uv installs
+`/opt/venv`), `dev` (adds the tests; the `api-tests` service and `docker-shell.sh` use it) and
+`run` (only `/opt/venv` and the code, no uv; what Compose runs). The verification services run
+the API's `run` image with `scripts/` mounted read-only at `/checks`. Next.js
 uses `npm ci` and package-lock.json inside its image; uv manages Python, not JavaScript packages.
 Developer-only static/unit checks may use `uv run --locked`; do not recreate the old mixed
 `.local/venv` runtime or install application dependencies with pip/conda/python -m venv.

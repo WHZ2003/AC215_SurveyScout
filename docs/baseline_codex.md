@@ -2,7 +2,8 @@
 
 The TF suggested Codex connected to a dataset MCP server as the baseline. The mcp-service is that
 server. Codex and SurveyScout then see the same library through the same six tools, so the
-comparison measures the workflow, not the data access.
+comparison measures the workflow, not the data access. `search_papers` is hybrid by default for
+both (BM25 and embeddings fused); an ablation can set `mode="semantic"` on both sides.
 
 ## Connect Codex
 
