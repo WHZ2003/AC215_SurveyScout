@@ -22,11 +22,10 @@ With the whole pipeline, from the repository root:
 make pipeline
 ```
 
-Alone, in its container (the course's docker-shell pattern):
+Alone, in its dev image with the code mounted (the course's docker-shell pattern):
 
 ```bash
-cd src/data-collector
-sh docker-shell.sh
+src/data-collector/docker-shell.sh
 python -m collector.cli arxiv --categories cs.CL cs.LG --date-from 2024-01-01 --date-to 2024-12-31 --max-results 500
 python -m collector.cli references
 ```
@@ -52,3 +51,10 @@ uv run pytest
 | `S2_API_KEY` | optional Semantic Scholar key, raises the rate limit | unset |
 
 arXiv asks for about three seconds between API requests; the client waits between pages.
+
+Without `S2_API_KEY`, every caller shares Semantic Scholar's anonymous rate limit, and HTTP 429
+answers are routine. The client retries a batch six times with exponential backoff (honouring
+`Retry-After`, at most a minute apart), then skips it. The snapshot then records the papers it
+misses (`papers_failed` in the manifest, the ids in `missing.txt`), and the next run fetches only
+those and keeps everything that already arrived, so a few runs converge on a complete snapshot.
+A free API key avoids most of this.
