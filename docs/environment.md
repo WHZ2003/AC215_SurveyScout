@@ -59,8 +59,9 @@ The same `make run` works on a Compute Engine VM (L01, L02 tutorials):
 
 ## Running instances for MS2
 
-- [`make ps` output](evidence/compose_ps.txt) of the running stack: the pipeline containers
-  exited with code 0 after their work, and every serving container is healthy
+- [a screenshot of the running containers](images/running_instances.png) (`make ps`, rendered
+  from the terminal), and the same [output as text](evidence/compose_ps.txt): the pipeline
+  containers exited with code 0 after their work, and every serving container is healthy
 - [the pipeline's log](evidence/pipeline_run.log) of a run from a fresh clone
 - the app, from a local run: [home](images/frontend_home.png), [a finished review](images/frontend_run.png)
 - the MS1 [wireframe](images/wireframe_ms1.png) the app follows
