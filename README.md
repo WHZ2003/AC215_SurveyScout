@@ -41,12 +41,12 @@ reuse every stage whose inputs did not change.
 
 | Requirement | Where it is |
 |---|---|
-| Environment setup, running instances | [docs/environment.md](docs/environment.md): laptop and GCP VM setup, secrets, screenshots |
-| Every component in its own container | `src/<service>/Dockerfile`: build, dev and run stages ([below](#containers-and-the-course-conventions)) |
+| Environment setup, running instances | [docs/environment.md](docs/environment.md): laptop and GCP VM setup, secrets; [the running containers](docs/images/running_instances.png) |
+| Every component in its own container, with build instructions | `src/<service>/Dockerfile`: build, dev and run stages ([below](#build-and-run-one-container)) |
 | A `pyproject.toml` managed with uv for each container | `src/<service>/pyproject.toml` with its `uv.lock`; images install with `uv sync --locked` |
 | One command runs the pipeline end to end | `make run`, which is `docker compose up --build`; the order is in [docker-compose.yml](docker-compose.yml) |
 | Data versions, and which version each container uses | content-addressed manifests and DVC: [docs/data_versioning.md](docs/data_versioning.md) |
-| Evidence: logs, sample input and output | [docs/evidence/](docs/evidence/): pipeline log, review runs, test logs, verification records |
+| Evidence: logs, sample input and output | [docs/evidence/](docs/evidence/README.md): the pipeline log of a fresh clone, [one paper from arXiv record to model context](docs/evidence/sample/README.md), a review run |
 | RAG: collection, chunking, vectors, database | [src/data-collector](src/data-collector), [src/data-processor](src/data-processor), [src/mcp-service](src/mcp-service) |
 | One retrieval flow from query to context | [docs/retrieval_example.md](docs/retrieval_example.md), regenerated with `make retrieval-example` |
 | App mock-up and a working skeleton | the [MS1 wireframe](docs/images/wireframe_ms1.png); the running app ([home](docs/images/frontend_home.png), [run](docs/images/frontend_run.png)) |
@@ -151,6 +151,34 @@ Details, rules and recorded verifications: [docs/memory.md](docs/memory.md).
 No model is fine-tuned (TF advice); keys come from `.env` at run time and never enter an image.
 Every step has an offline implementation, so `make run` and the tests work with no key at all.
 
+## Build and run one container
+
+`make run` builds every image. To build or run one service on its own:
+
+| Service | Build | Run |
+|---|---|---|
+| any service in compose | `docker compose build <service>` | `docker compose up <service>` (starts what it depends on) |
+| data-collector | `docker build -f src/data-collector/Dockerfile -t surveyscout-data-collector src` | `docker compose run --rm data-collector all` |
+| data-processor | `docker build -f src/data-processor/Dockerfile -t surveyscout-data-processor src` | `docker compose run --rm data-processor all` |
+| mcp-service | `docker build -f src/mcp-service/Dockerfile -t surveyscout-mcp-service src` | `docker compose up mcp-service` |
+| api-service | `docker build -t surveyscout-api-service src/api-service` | `docker compose up api-service` |
+| frontend-app | `docker build -t surveyscout-frontend-app src/frontend-app` | `docker compose up frontend-app` |
+| data-versioning | `docker build -t surveyscout-data-versioning src/data-versioning` | `make data-version` |
+
+The collector, processor and MCP images build from `src/` so that they can include the shared
+package in `src/common`; the others build from their own folder. `--target dev` builds the image
+with the tests, which `src/<service>/docker-shell.sh` opens with the code mounted.
+
+## Credentials
+
+No key or credential is in the repository or in an image. Model keys (`DEEPSEEK_API_KEY`,
+`TYPESAFE_API_KEY`, ...) live in `.env`, which git and the pre-commit hook refuse; Compose reads it
+only to fill the `${VAR}` values of `docker-compose.yml`, and each container receives just the
+variables listed under its `environment:`. The GCP service account key stays outside the
+repository in `../secrets/`, mounted read-only at `/secrets`, and `GOOGLE_APPLICATION_CREDENTIALS`
+points the Google libraries at it (L10). Logs and the API report which providers are in use,
+never a key. Setup and the service account's roles: [docs/environment.md](docs/environment.md#secrets).
+
 ## Containers and the course conventions
 
 | Convention | Where | Lecture |
@@ -170,6 +198,24 @@ Every step has an offline implementation, so `make run` and the tests work with 
 
 Measured with `docker images`: data-collector 170 MB, data-processor 702 MB, mcp-service 735 MB,
 api-service 337 MB, frontend 154 MB. The processor and MCP images carry onnxruntime and Chroma.
+
+### The course template
+
+The layout follows the course template ([dlops-io/project-setup-template](https://github.com/dlops-io/project-setup-template/tree/milestone2)):
+one folder per service under `src/`, each with its `Dockerfile`, `pyproject.toml` (uv),
+`README.md`, code and `tests/`; PostgreSQL and Chroma in Compose; `.env.example` for settings.
+`model-training`, `ml-workflow`, `model-deploy` and `deployment` are the template's placeholders,
+each with a README saying what it will hold. Deliberate differences:
+
+| Template | Here | Why |
+|---|---|---|
+| `uv.lock` in `.gitignore` | every lockfile committed | L09: one locked environment on every machine, `uv sync --locked` |
+| `env_file: .env` passes every variable to every container | `.env` only fills `${VAR}`; each service lists what it gets | least privilege: a container sees only its own keys (L04, L10) |
+| ports published on all interfaces | `127.0.0.1:<port>` only | L04: nothing reachable from the network by accident |
+| api-service on port 8000 | 9000 | 8000 is Chroma's port inside the network; one number per service avoids mix-ups |
+| code bind-mounted into the running services | the run images hold the code; `docker-shell.sh` mounts it for development | what `make run` starts is what would be deployed |
+| no shared code | `src/common`, a small package the Python services depend on by path | one definition of records, tables and embedding models (L09) |
+| | `src/data-versioning` | DVC in a container, as in the data-versioning tutorial |
 
 ## Testing and quality (L09)
 
@@ -220,6 +266,10 @@ src/
   api-service/       FastAPI: the review workflow, its memory, contexts and providers
   frontend-app/      Next.js app
   data-versioning/   DVC with a GCS remote
+  model-training/    template placeholders, each README says what it will hold (MS3 to MS5):
+  ml-workflow/         relevance model and evaluation, Vertex AI pipeline,
+  model-deploy/        model serving, infrastructure as code
+  deployment/
 docker-compose.yml        the full pipeline and app (make run)
 docker-compose.local.yml  the app over an existing local SQLite corpus (docs/local_run.md)
 Dockerfile.checks         repository checks in a container
