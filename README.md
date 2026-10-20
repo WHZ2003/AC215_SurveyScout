@@ -22,6 +22,7 @@ about three minutes ([log](docs/evidence/pipeline_run.log)), and the 246 tests p
 | MS2 deliverable | Where it is |
 |---|---|
 | **1. Virtual environment setup** | |
+| Setup documentation | [setup.md](setup.md) (step by step in PowerShell, with checks); [docs/environment.md](docs/environment.md) (laptop or GCP VM, secrets) |
 | Screenshot of running instances | [docs/images/running_instances.png](docs/images/running_instances.png) |
 | **2. End-to-end containerized pipeline** | |
 | Dockerfiles + build instructions | [data-collector](src/data-collector/Dockerfile), [data-processor](src/data-processor/Dockerfile), [mcp-service](src/mcp-service/Dockerfile), [api-service](src/api-service/Dockerfile), [frontend-app](src/frontend-app/Dockerfile), [data-versioning](src/data-versioning/Dockerfile); build instructions in [Development](#development) |
