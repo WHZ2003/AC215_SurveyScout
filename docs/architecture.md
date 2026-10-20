@@ -3,7 +3,8 @@
 SurveyScout answers a research question with a literature map built from an arXiv library. The
 main contribution is the workflow around the models, following the course note on agent-harness
 projects and the TF's advice from the first meeting: two agent systems, hybrid retrieval, Jev as
-the relevance classifier, OpenAI models without fine-tuning, and Codex over MCP as the baseline.
+the relevance classifier, OpenAI models without fine-tuning (or DeepSeek, the same way), and
+Codex over MCP as the baseline.
 
 ## Services
 
@@ -22,7 +23,7 @@ flowchart LR
         M --> CH
         A[api-service<br/>FastAPI + agent system 2:<br/>the review harness] -->|MCP| M
         A -->|noul questions| J[Jev, TypeSafe]
-        A -->|structured outputs| O[OpenAI]
+        A -->|structured outputs| O[OpenAI or DeepSeek]
         F[frontend-app<br/>Next.js] -->|HTTP| A
         X[Codex baseline] -->|MCP| M
     end

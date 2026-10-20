@@ -80,6 +80,7 @@ def test_review_runs_in_the_background_and_reports(client):
 def test_settings_resolve_providers_from_keys(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     monkeypatch.delenv("LLM_PROVIDER", raising=False)
     monkeypatch.delenv("RELEVANCE_PROVIDER", raising=False)
     assert (Settings.from_env().llm_provider, Settings.from_env().relevance_provider) == (

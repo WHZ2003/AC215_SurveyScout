@@ -14,7 +14,8 @@ AC215 Fall 2026 · Yuhui Liu, Ziheng Qi, Wenhao Zhang
 You need Docker Desktop, `uv` and `make`.
 
 ```bash
-cp .env.example .env    # optional: OPENAI_API_KEY, TYPESAFE_API_KEY; without keys it runs offline
+cp .env.example .env    # optional: OPENAI_API_KEY or DEEPSEEK_API_KEY, TYPESAFE_API_KEY; without
+                        # keys it runs offline
 make run                # one command: the data pipeline, then the app
 ```
 
@@ -34,7 +35,7 @@ flowchart LR
     C[data-collector] --> D[(data/raw)] --> P[data-processor] --> L[(library files,<br/>PostgreSQL, Chroma)]
     M[mcp-service] --> L
     A[api-service<br/>review harness] -->|MCP| M
-    A --> J[Jev] & O[OpenAI]
+    A --> J[Jev] & O[OpenAI or DeepSeek]
     F[frontend-app] --> A
     X[Codex baseline] -->|MCP| M
 ```
@@ -108,15 +109,16 @@ Every Python service has its own `pyproject.toml`, `uv.lock`, `Dockerfile`, `REA
 
 Working end to end, offline or with keys: 500 papers, 15,824 citation edges, 1,138 chunks, and
 a graph index over the same chunks; the review loop retrieves through it and reports with
-verified citations. Tests: 154 across six suites, with coverage from 90% to 98%. Not done yet:
+verified citations. Tests: 161 across six suites, with coverage from 90% to 98%. Not done yet:
 the evaluation runner and gold sets, LLM cards for the whole corpus, the NLI contradiction check,
 CI, cloud deployment (MS3 to MS5).
 
 ## Changes since the first MS2 commit
 
-The first MS2 commit (`7575dd1`) retrieved by vector search alone. This update adds a **graph
-index** next to the vector index and makes it the default retrieval path. Run `git diff 7575dd1`
-for every line.
+The first MS2 commit (`7575dd1`) retrieved by vector search alone and ran its LLM steps on
+OpenAI only. This update adds a **graph index** next to the vector index and makes it the default
+retrieval path, and lets **DeepSeek** run the review's LLM steps. Run `git diff 7575dd1` for
+every line.
 
 | Area | What changed | Where |
 |---|---|---|
@@ -126,8 +128,9 @@ for every line.
 | Review harness | Retrieves with `graph_search` by default; `retrieval: "vector"` keeps vector search alone as an ablation. Each card records which signals found it | `src/api-service/api/harness/` |
 | API and app | `POST /api/v1/search` takes `mode` (`graph` or `vector`). The app shows which signals found each paper, its concepts, and the size of the graph | `src/api-service/api/routers/search.py`, `src/frontend-app/src/app/` |
 | Retrieval evidence | Regenerated against the stack `make run` starts. It now explains the flow and why each paper was found, compares the same query on vectors alone, and calls the context block "retrieved context", since the search does not call an LLM | `docs/retrieval_example.md`, `scripts/retrieval_example.py` |
-| Settings | `GRAPH_EXTRACTOR`, `GRAPH_MAX_DF_RATIO`, `GRAPH_NEIGHBORS`, all optional | `docker-compose.yml`, `.env.example` |
-| Tests and docs | Tests go from 122 to 154; the architecture and every affected README describe the graph index | `docs/architecture.md`, `src/*/README.md`, `data/README.md` |
+| DeepSeek | The review's LLM steps can run on DeepSeek: `LLM_PROVIDER=deepseek`, or just `DEEPSEEK_API_KEY` without an OpenAI key. It calls the OpenAI-compatible Chat Completions API in JSON mode; since that mode does not enforce a schema, the prompt carries the schema and an example, the answer is validated with Pydantic, and an invalid or empty answer is asked for once more | `src/api-service/api/harness/llm.py`, `src/api-service/api/settings.py` |
+| Settings | `GRAPH_EXTRACTOR`, `GRAPH_MAX_DF_RATIO`, `GRAPH_NEIGHBORS`, `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL`, all optional | `docker-compose.yml`, `.env.example` |
+| Tests and docs | Tests go from 122 to 161; the architecture and every affected README describe the graph index | `docs/architecture.md`, `src/*/README.md`, `data/README.md` |
 
 What did not change: data collection, chunking, the Chroma vector index (still loaded, and still
 the first signal of `graph_search`), the containers (no new service; the graph lives in the
@@ -212,4 +215,61 @@ misses (see [docs/retrieval_example.md](docs/retrieval_example.md)).
 | Louvain rather than label propagation | Label propagation put all 500 papers into one community |
 | Single words only when written as names | Plain single words ("designed", "sample") were most of the noise on real abstracts |
 | The graph in the existing PostgreSQL | No new container; the graph is rebuilt from files, like Chroma |
+
+### Running the review on DeepSeek
+
+The review's LLM steps can run on DeepSeek instead of OpenAI: the planner, the re-planner, the
+adjudicator, the cards of papers without a library card, the report sections, and the LLM
+relevance baseline. Jev still judges relevance when its key is set.
+
+**Turn it on** in `.env`, then run `make run` (or `docker compose up -d --build api-service`):
+
+```bash
+DEEPSEEK_API_KEY=sk-...     # your DeepSeek key
+TYPESAFE_API_KEY=...        # optional: Jev judges relevance; without it, DeepSeek does
+# LLM_PROVIDER=deepseek     # needed only when OPENAI_API_KEY is set too
+# DEEPSEEK_MODEL=deepseek-chat              # the default
+# DEEPSEEK_BASE_URL=https://api.deepseek.com  # the default
+```
+
+`curl http://localhost:9000/health` shows which providers the service picked:
+
+| Keys in `.env` | LLM steps | Relevance |
+|---|---|---|
+| none | `offline`: the fallbacks | `offline`: the retrieval similarity |
+| `DEEPSEEK_API_KEY` | `deepseek-chat` | `llm:deepseek-chat` |
+| `DEEPSEEK_API_KEY`, `TYPESAFE_API_KEY` | `deepseek-chat` | `jev:jev-latest` |
+| `OPENAI_API_KEY`, with or without the others | OpenAI, unless `LLM_PROVIDER=deepseek` | Jev when its key is set, else the LLM |
+
+**How it works** (`DeepSeekLLM` in `src/api-service/api/harness/llm.py`). DeepSeek speaks the
+OpenAI Chat Completions API, so the `openai` SDK reaches it through `base_url` and no new package
+is needed. It has no Responses API, though, and its JSON mode only promises valid JSON, not a
+given schema. Every harness step asks for a Pydantic schema, so the adapter:
+
+1. turns on `response_format: json_object` and puts the step's JSON schema, with an example built
+   from it, in the system message (DeepSeek's JSON mode asks for both);
+2. validates the answer with Pydantic, accepting JSON wrapped in a Markdown code fence;
+3. after an empty or invalid answer, sends back the validation error and asks once more. A second
+   failure fails the step, and the run records the error.
+
+The citation verifier, the budget and the stop rule do not change: they are code, whichever model
+writes.
+
+**Limits:**
+
+- A retry is a paid call that the run's budget (`max_llm_calls`) does not count; it is logged as a
+  warning.
+- It is written for `deepseek-chat`. `DEEPSEEK_MODEL` can name another model, but whether
+  `deepseek-reasoner` supports JSON mode is unverified.
+- It covers the review only. Paper cards and graph concepts in the data-processor still use the
+  heuristic or OpenAI.
+- It is tested with a fake DeepSeek client, and a whole review runs through it
+  (`src/api-service/tests/test_deepseek.py`). It has not yet run against the live API.
+
+**Proving the pipeline works with Jev and DeepSeek.** With both keys set, start a review in the app
+or with `POST /api/v1/reviews`. When it is done, save `GET /api/v1/reviews/<run_id>` as
+`docs/evidence/review_run_jev_deepseek.json`, next to `review_run_offline.json`. A working run
+shows `"llm": "deepseek-chat"` and `"relevance": "jev:jev-latest"` under `providers`, with
+`llm_calls` and `relevance_calls` above zero, `"written_by": "model"` on the report, and
+`"status": "done"`.
 
