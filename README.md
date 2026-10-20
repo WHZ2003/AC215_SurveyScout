@@ -24,8 +24,8 @@ about three minutes ([log](docs/evidence/pipeline_run.log)), and the 246 tests p
 | **1. Virtual environment setup** | |
 | Screenshot of running instances | [docs/images/running_instances.png](docs/images/running_instances.png) |
 | **2. End-to-end containerized pipeline** | |
-| Dockerfiles + build instructions | `src/<service>/Dockerfile`; [Development](#development) |
-| `pyproject.toml` (using uv) for each container | `src/<service>/pyproject.toml` and `uv.lock` (the Next.js frontend: `package.json`) |
+| Dockerfiles + build instructions | [data-collector](src/data-collector/Dockerfile), [data-processor](src/data-processor/Dockerfile), [mcp-service](src/mcp-service/Dockerfile), [api-service](src/api-service/Dockerfile), [frontend-app](src/frontend-app/Dockerfile), [data-versioning](src/data-versioning/Dockerfile); build instructions in [Development](#development) |
+| `pyproject.toml` (using uv) for each container | [data-collector](src/data-collector/pyproject.toml), [data-processor](src/data-processor/pyproject.toml), [mcp-service](src/mcp-service/pyproject.toml), [api-service](src/api-service/pyproject.toml), [data-versioning](src/data-versioning/pyproject.toml), each with its `uv.lock`; the Next.js frontend uses [package.json](src/frontend-app/package.json) |
 | Scripts or `docker-compose.yml` | [docker-compose.yml](docker-compose.yml), [Makefile](Makefile) |
 | Documentation explaining the pipeline and exact run instructions | [Quick start](#quick-start), [Data pipeline](#data-pipeline), [data versions](docs/data_versioning.md) |
 | Evidence it works end-to-end (logs + a small sample input → output artifact) | [pipeline log](docs/evidence/pipeline_run.log); [one paper from arXiv record to model context](docs/evidence/sample/README.md) |
