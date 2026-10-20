@@ -231,9 +231,8 @@ parameters and insufficient balance stop immediately. There is no cloud-provider
 
 ## Verified behavior and remaining limits
 
-The original native run of `scripts/verify_memory.py` used real DeepSeek and local MCP with explicit cost limits.
-The script now runs only in the uv-based verification container; see `docs/local_run.md`.
-The existing native evidence below does not certify the new container runtime.
+The original native run of the memory verifier (`scripts/verify_memory.py`, since removed with
+the local stack) used real DeepSeek and local MCP with explicit cost limits.
 It records a budget stop with zero API attempts, successful resume, concurrent-resume 409,
 three generated reports, nine actual requests, process restart retention, same-project reuse,
 and different-project isolation. Evidence: `docs/evidence/memory_deepseek_verification.json`.
@@ -247,50 +246,12 @@ project tools without a new authentication layer. SQLite/native behavior is exer
 PostgreSQL schema/SQL compatibility is implemented but container/PostgreSQL runtime is not
 validated by the native verification. Hard-kill recovery waits for lease expiry.
 
-## Changed-file inventory
-
-The root `.env` provider selectors were updated locally; credentials were retained and this file remains ignored. Credentials and local databases are excluded from the source update.
-
-- `.env.example`
-- `docker-compose.yml`
-- `docs/evidence/memory_deepseek_verification.json`
-- `docs/evidence/memory_tests.txt`
-- `docs/local_run.md`
-- `docs/memory.md`
-- `scripts/local_runtime.py`
-- `scripts/start-local.ps1`
-- `scripts/verify_memory.py`
-- `src/api-service/api/harness/context.py`
-- `src/api-service/api/harness/contracts.py`
-- `src/api-service/api/harness/llm.py`
-- `src/api-service/api/harness/loop.py`
-- `src/api-service/api/harness/synthesizer.py`
-- `src/api-service/api/harness/workflow.py`
-- `src/api-service/api/memory.py`
-- `src/api-service/api/routers/health.py`
-- `src/api-service/api/routers/memory.py`
-- `src/api-service/api/routers/reviews.py`
-- `src/api-service/api/runs.py`
-- `src/api-service/api/service.py`
-- `src/api-service/api/settings.py`
-- `src/api-service/api/storage.py`
-- `src/api-service/pyproject.toml`
-- `src/api-service/tests/test_api.py`
-- `src/api-service/tests/test_deepseek.py`
-- `src/api-service/tests/test_harness.py`
-- `src/api-service/tests/test_memory_workflow.py`
-- `src/api-service/uv.lock`
-- `src/frontend-app/src/app/runs/[id]/page.jsx`
-- `src/frontend-app/src/lib/api.js`
-
 ## Container-only runtime update
 
-Use `scripts/start-local.ps1` / `docker-compose.local.yml` for the existing SQLite corpus;
-all CPU computation runs in containers. The original Compose stack uses PostgreSQL.
-API memory/ContextBuilder/DeepSeek ship in the API runtime image, with uv-locked dependencies.
-Verification runs in that same image with the scripts mounted read-only at `/checks`, and the
-tests in its `dev` stage, all from the one lock; no host runtime fallback remains.
-See [local_run.md](local_run.md) for migration, uv policy, checks and the Docker prerequisite.
+All computation runs in containers from `docker-compose.yml`, with PostgreSQL for the memory.
+API memory, ContextBuilder and DeepSeek ship in the API runtime image with uv-locked
+dependencies, and the tests run in its `dev` stage from the same lock. The verifications below
+were recorded with a local SQLite stack that has since been removed.
 
 The subsequent 2026-10-17 container verification passed with three real DeepSeek reviews
 (nine API attempts), including checkpoint resume, restart persistence and scoped memory reuse.
@@ -362,29 +323,8 @@ are above.
 
 ## Verification and observed results
 
-Automated tests run in uv-based containers without paid model calls:
-
-```bash
-docker compose -f docker-compose.local.yml run --rm --build api-tests
-docker compose -f docker-compose.local.yml run --rm --build repo-checks
-docker compose -f docker-compose.local.yml run --rm --build repo-checks ruff check src tests scripts
-```
-
-Retrieval/MCP checks against the serving stack:
-
-```bash
-docker compose -f docker-compose.local.yml run --rm --build verify-retrieval
-```
-
-Explicitly paid, bounded DeepSeek memory smoke test:
-
-```bash
-docker compose -f docker-compose.local.yml run --rm --build verify-memory
-```
-
-On Windows, `./scripts/verify-containers.ps1 -SkipPaid` checks infrastructure, tests, retrieval,
-and restart retention. Omit `-SkipPaid` to include the bounded paid test. These preserve the
-corpus; the paid verifier creates new research history.
+Automated tests run without paid model calls: `make check`, or `make test-images` inside each
+service's dev image. The table records earlier verifications.
 
 | Verification | Recorded result | Evidence |
 |---|---|---|

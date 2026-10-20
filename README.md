@@ -11,7 +11,7 @@ AC215 Fall 2026 · Yuhui Liu, Ziheng Qi, Wenhao Zhang
 ## Milestone 2 deliverables
 
 Verified on 2026-10-20 from a fresh clone with no API keys: `make run` reached a healthy stack in
-about three minutes ([log](docs/evidence/pipeline_run.log)), and the 248 tests pass.
+about three minutes ([log](docs/evidence/pipeline_run.log)), and the 246 tests pass.
 
 | Deliverable | Where it is |
 |---|---|
@@ -41,8 +41,8 @@ make run                # collect, process, then serve the app
 ```
 
 The first run builds the images, collects 500 papers from arXiv and their references from
-Semantic Scholar, downloads an 80 MB embedding model and indexes everything. Later runs reuse
-every stage whose inputs did not change. Keep `LLM_PROVIDER=auto` unless you add a key.
+Semantic Scholar, downloads an 80 MB embedding model and indexes everything. The data stays in
+`data/`, so later runs collect nothing: every stage whose inputs did not change is reused. Keep `LLM_PROVIDER=auto` unless you add a key.
 
 | Address | What |
 |---|---|
@@ -51,8 +51,7 @@ every stage whose inputs did not change. Keep `LLM_PROVIDER=auto` unless you add
 | http://localhost:8080/mcp | the library's MCP endpoint |
 
 Other tasks: `make ps`, `make logs`, `make retrieval-example`, `make check`, `make down` (keeps the
-data). An existing local SQLite corpus can be served with `docker-compose.local.yml`
-([docs/local_run.md](docs/local_run.md)).
+data).
 
 ## How it works
 
@@ -140,7 +139,7 @@ make check          # format, lint, config files, Dockerfiles, then every test s
 make test-images    # the same suites inside each service's dev image
 ```
 
-248 tests run without network, keys or running services, with an 85% coverage floor per suite.
+246 tests run without network, keys or running services, with an 85% coverage floor per suite.
 
 ## Changes since MS1
 
@@ -168,8 +167,8 @@ src/
   frontend-app/      Next.js app
   data-versioning/   DVC with a GCS remote
   model-training/ ml-workflow/ model-deploy/ deployment/   placeholders for MS3 to MS5
-docker-compose.yml        the full pipeline and app (make run)
-docker-compose.local.yml  the app over an existing local SQLite corpus
-docs/                     design, setup, data versions, memory, evidence
-data/                     pipeline output, not in git
+docker-compose.yml   the full pipeline and app (make run)
+setup.md             setup step by step in PowerShell
+docs/                design, setup, data versions, memory, evidence
+data/                pipeline output, not in git
 ```

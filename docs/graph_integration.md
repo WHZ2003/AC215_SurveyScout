@@ -54,9 +54,8 @@ The eight MCP tools are `search_papers`, `graph_search`, `grep_papers`, `read_pa
 
 ## Data and memory boundaries
 
-The local stack uses the existing `data/library.sqlite`, paper Markdown files and
-embedded Chroma. The full pipeline also supports PostgreSQL and Chroma server.
-No additional graph database or memory service is required.
+The graph lives in the same PostgreSQL database as the library and the review memory, next
+to the Chroma vectors. No additional graph database or memory service is required.
 
 | Responsibility | Storage and lifecycle |
 |---|---|
@@ -80,34 +79,16 @@ The integration fixes source invalidation so switching chunks or retrieval modes
 mark another project's snippet-based memory stale. Canonical abstract/library-entry
 changes still invalidate matching older evidence; snapshot and scope checks still apply.
 
-The local bootstrap uses deterministic heuristic concept extraction, with no additional
-LLM calls. The optional imported OpenAI extractor remains available to the full processor,
-but is not used by the local bootstrap or required by DeepSeek reviews.
+The pipeline extracts concepts with a deterministic heuristic, with no LLM calls. The optional
+OpenAI extractor (`GRAPH_EXTRACTOR=openai`) is not required by DeepSeek reviews.
 
-## Run with existing local data
+## Build and use the graph
 
-Keep the current `.env` and `data/` directory. From the repository root:
-
-```bash
-docker compose -f docker-compose.local.yml up --build -d --wait
-```
-
-The one-shot `graph-index` service runs `graph --extractor heuristic` against the existing
-chunks; unchanged graph inputs are cached. MCP starts after that succeeds, then API and UI.
-No collection, library replacement or embedding rebuild is part of this local command.
-
-- UI: <http://localhost:3000>
-- API docs: <http://localhost:9000/docs>
-- MCP: <http://localhost:8080/mcp>
-
-All Python environments are built with `uv sync --locked` into `/opt/venv` inside Docker.
-Production images copy that environment and omit uv and test tools; `dev` targets include
-them. The frontend uses its existing locked Node build.
-
-For a one-off graph refresh:
+`make run` builds the graph as the last step of the data-processor; unchanged inputs are
+reused. To rebuild only the graph on existing data:
 
 ```bash
-docker compose -f docker-compose.local.yml run --rm --no-deps graph-index
+docker compose run --rm --no-deps data-processor graph
 ```
 
 Start a graph review using `POST /api/v1/reviews`, for example:
@@ -134,33 +115,16 @@ starting a new review creates a distinct task.
 
 ## Reproducible verification
 
-Automated tests use temporary data and provider fakes. Runtime checks use the existing
-corpus and, separately, real bounded DeepSeek requests. These are different evidence.
+Automated tests use temporary data and provider fakes; `make check` runs every suite, and
+`make test-images` runs them inside each service's dev image. With the stack running,
+`make retrieval-example` records one retrieval, and a request to `POST /api/v1/search` with
+`"mode": "graph"` checks the graph path.
 
-```bash
-docker compose -f docker-compose.local.yml run --rm --build api-tests
-docker compose -f docker-compose.local.yml run --rm --build repo-checks
-docker build --target dev -t surveyscout-integration-mcp-tests -f src/mcp-service/Dockerfile src
-docker run --rm surveyscout-integration-mcp-tests
-docker build --target dev -t surveyscout-integration-processor-tests -f src/data-processor/Dockerfile src
-docker run --rm surveyscout-integration-processor-tests
-docker compose -f docker-compose.local.yml run --rm --build -e VERIFY_OUTPUT_FILE=graph_retrieval_verification.json verify-retrieval
-```
+## Validation results, 2026-10-20
 
-The following check makes paid calls: three reviews, each limited to 12 logical calls,
-16 actual attempts, one search round and one accepted paper. It tests a budget refusal,
-resume, a conflicting resume request, restart persistence, same-project reuse and
-different-project isolation:
-
-```bash
-docker compose -f docker-compose.local.yml run --rm --build -e VERIFY_RETRIEVAL_MODE=graph -e VERIFY_MAX_CALLS=12 -e VERIFY_MAX_ATTEMPTS=16 -e VERIFY_OUTPUT_FILE=graph_memory_verification.json verify-memory
-```
-
-`scripts/verify_data_preservation.py` compares a backup and current SQLite database
-read-only, requiring every original row to remain present while permitting new rows/tables.
-Use read-only Docker mounts for `--before` and `--after`, and a writable `--output` path.
-
-## Local validation results, 2026-10-20
+These results were recorded on Wenhao's 15-paper corpus with a local SQLite stack that has since
+been removed; the submitted pipeline is verified from a fresh clone in
+[evidence/pipeline_run.log](evidence/pipeline_run.log).
 
 All automated suites ran in Docker environments installed with the existing uv locks:
 

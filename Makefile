@@ -9,7 +9,7 @@ DOCKERFILES := $(wildcard src/*/Dockerfile) Dockerfile.checks
 export UV_LOCKED := 1
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock run up down logs ps pipeline retrieval-example data-version local local-down verify-memory \
+.PHONY: help setup lock run up down logs ps pipeline retrieval-example data-version \
         test test-images fmt fmt-check lint lint-config check-fast check clean
 
 help: ## list the targets
@@ -52,15 +52,6 @@ pipeline: ## only the data pipeline: collect, then process (the databases start 
 
 retrieval-example: ## run one query through the API and save it as MS2 evidence (starts the stack if needed)
 	docker compose run --rm --build retrieval-example
-
-local: ## containerized app using the existing local SQLite/Chroma corpus
-	docker compose -f docker-compose.local.yml up --build --detach --wait
-
-local-down: ## stop local containers, preserving data and volumes
-	docker compose -f docker-compose.local.yml down
-
-verify-memory: ## bounded paid DeepSeek check, entirely inside its verification container
-	docker compose -f docker-compose.local.yml run --rm --build verify-memory
 
 data-version: ## a shell with DVC, the repo and the service account key (docs/data_versioning.md)
 	docker compose run --rm data-versioning
