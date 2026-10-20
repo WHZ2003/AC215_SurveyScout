@@ -20,6 +20,9 @@ class Settings:
     card_provider: str
     card_limit: int | None
     openai_model: str
+    graph_extractor: str
+    graph_max_df_ratio: float
+    graph_neighbors: int
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -40,6 +43,9 @@ class Settings:
             card_provider=os.environ.get("CARD_PROVIDER", "heuristic"),
             card_limit=int(limit) if limit else None,
             openai_model=os.environ.get("OPENAI_MODEL", "gpt-5.6-luna"),
+            graph_extractor=os.environ.get("GRAPH_EXTRACTOR", "heuristic"),
+            graph_max_df_ratio=float(os.environ.get("GRAPH_MAX_DF_RATIO", "0.1")),
+            graph_neighbors=int(os.environ.get("GRAPH_NEIGHBORS", "10")),
         )
 
     @property

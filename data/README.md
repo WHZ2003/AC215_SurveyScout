@@ -16,9 +16,12 @@ data/
 └── processed/
     ├── chunks-<method>.jsonl             chunks with their search metadata
     ├── embeddings-<method>-<model>.jsonl one vector per chunk
-    └── index.json                        the Chroma collection and embedder the MCP service uses
+    ├── index.json                        the Chroma collection and embedder the MCP service uses
+    ├── concepts-<method>-<extractor>.jsonl the concepts of every chunk, for the graph index
+    └── graph.json                        the graph index loaded into PostgreSQL: version, counts
 ```
 
 Every folder carries a manifest with its version id, its inputs' version ids, its parameters and
 the sha256 of its files, so any answer can be traced back to the raw snapshot it came from.
-PostgreSQL and Chroma are indexes rebuilt from these files; they live in Docker named volumes.
+PostgreSQL (the library tables and the graph index) and Chroma are indexes rebuilt from these
+files; they live in Docker named volumes.

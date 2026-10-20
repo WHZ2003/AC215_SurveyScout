@@ -6,6 +6,7 @@
     chunk           library -> processed/chunks-<method>.jsonl
     embed           chunks -> processed/embeddings-<method>-<embedder>.jsonl
     load            embeddings -> a Chroma collection, recorded in processed/index.json
+    graph           chunks -> concepts -> the graph index in PostgreSQL, recorded in graph.json
     all             every step in order; what `docker compose up` runs
 
 Settings come from the environment; see processor/settings.py and docker-compose.yml.
@@ -15,7 +16,7 @@ import argparse
 import logging
 import sys
 
-from processor import cards, database, indexing, library
+from processor import cards, database, graph, indexing, library
 from processor.settings import Settings
 from surveyscout_common.manifest import read_manifest
 
@@ -78,6 +79,17 @@ def run_load(settings: Settings, args: argparse.Namespace) -> None:
     indexing.load_stage(settings, indexing.make_chroma_client(settings))
 
 
+def run_graph(settings: Settings, args: argparse.Namespace) -> None:
+    """Build the graph index from the chunks and load it into the database."""
+    extractor = graph.make_extractor(
+        args.extractor or settings.graph_extractor, settings.openai_model
+    )
+    if extractor is None:
+        log.info("Concept extractor is 'none': skipping the graph index")
+        return
+    graph.graph_stage(settings, database.make_engine(settings.database_url), extractor)
+
+
 def run_all(settings: Settings, args: argparse.Namespace) -> None:
     """Every step in order."""
     run_build_library(settings, args)
@@ -86,6 +98,7 @@ def run_all(settings: Settings, args: argparse.Namespace) -> None:
     run_chunk(settings, args)
     run_embed(settings, args)
     run_load(settings, args)
+    run_graph(settings, args)
     index = read_manifest(settings.library_dir)
     log.info("Pipeline done: library %s, %s", index.version_id, index.counts)
 
@@ -97,6 +110,7 @@ HANDLERS = {
     "chunk": run_chunk,
     "embed": run_embed,
     "load": run_load,
+    "graph": run_graph,
     "all": run_all,
 }
 
@@ -112,6 +126,9 @@ def build_parser() -> argparse.ArgumentParser:
             "--provider", default=None, help="card provider: heuristic|openai|none"
         )
         command.add_argument("--limit", type=int, default=None, help="at most N new cards")
+        command.add_argument(
+            "--extractor", default=None, help="concept extractor: heuristic|openai|none"
+        )
     commands.add_parser("help")
     return parser
 

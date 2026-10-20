@@ -42,9 +42,26 @@ def test_year_limit_reaches_the_library():
     state, library = run(
         config=RunConfig(question="How is long-context retrieval evaluated?", year_max=2023)
     )
-    searches = [a for tool, a in library.calls if tool == "search_papers"]
+    searches = [a for tool, a in library.calls if tool == "graph_search"]
+    assert searches
     assert all(a["year_max"] == 2023 for a in searches)
     assert all((c.year or 0) <= 2023 for c in state.cards)
+
+
+def test_retrieval_uses_the_graph_index_unless_told_to_use_vectors_only():
+    state, library = run()
+    tools = {tool for tool, _ in library.calls}
+    assert "graph_search" in tools
+    assert "search_papers" not in tools
+    by_id = {c.arxiv_id: c for c in state.cards}
+    assert by_id["2401.00001"].signals == ["vector", "concept"]
+    assert by_id["2401.00002"].signals == ["vector", "graph"]
+    question = "How is long-context retrieval evaluated?"
+    state, library = run(config=RunConfig(question=question, retrieval="vector"))
+    tools = {tool for tool, _ in library.calls}
+    assert "search_papers" in tools
+    assert "graph_search" not in tools
+    assert all(c.signals == ["vector"] for c in state.cards)
 
 
 def test_model_run_uses_the_model_and_drops_invented_citations():

@@ -1,7 +1,7 @@
 # Baseline: Codex over the same MCP tools
 
 The TF suggested Codex connected to a dataset MCP server as the baseline. The mcp-service is that
-server. Codex and SurveyScout then see the same library through the same six tools, so the
+server. Codex and SurveyScout then see the same library through the same eight tools, so the
 comparison measures the workflow, not the data access.
 
 ## Connect Codex

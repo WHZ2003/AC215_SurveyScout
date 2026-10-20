@@ -82,6 +82,9 @@ services:
       CHUNK_OVERLAP: ${CHUNK_OVERLAP:-100}
       CARD_PROVIDER: ${CARD_PROVIDER:-heuristic}
       CARD_LIMIT: ${CARD_LIMIT:-}
+      GRAPH_EXTRACTOR: ${GRAPH_EXTRACTOR:-heuristic}
+      GRAPH_MAX_DF_RATIO: ${GRAPH_MAX_DF_RATIO:-0.1}
+      GRAPH_NEIGHBORS: ${GRAPH_NEIGHBORS:-10}
     volumes:
       - ./data:/data
       - model_cache:/home/app/.cache  # the local embedding model, downloaded once

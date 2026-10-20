@@ -13,7 +13,7 @@ flowchart LR
         C[data-collector<br/>arXiv API, Semantic Scholar] --> R[(data/raw<br/>versioned snapshots)]
         R --> P[data-processor<br/>agent system 1: library upkeep]
         P --> L[(data/library<br/>one file per paper, cards)]
-        P --> PG[(PostgreSQL<br/>papers, authors, categories,<br/>citations, cards)]
+        P --> PG[(PostgreSQL<br/>papers, authors, categories,<br/>citations, cards,<br/>graph index: concepts, links,<br/>communities)]
         P --> CH[(Chroma<br/>chunk vectors)]
     end
     subgraph serving [Serving]
@@ -31,7 +31,7 @@ flowchart LR
 | Service | Port | Course topic |
 |---|---|---|
 | data-collector | | containers, data collection (L02 to L04, L10) |
-| data-processor | | RAG: chunking, embedding, vector DB (L05); agent system 1 |
+| data-processor | | RAG: chunking, embedding, vector DB, graph index (L05); agent system 1 |
 | postgres, chromadb | 8001 for Chroma | course stack (L01): PostgreSQL and Chroma |
 | mcp-service | 8080 | tools and MCP (L06) |
 | api-service | 9000 | agents, context engineering, harness, evaluation (L06, L07) |
@@ -57,17 +57,47 @@ pre-filtering before vector search. The data-processor implements the first vers
    Scholar. They answer `filter_papers` and `get_neighbors`: finding papers through the graph.
 4. **A vector index** in Chroma for `search_papers`: the semantic side, where we trust the
    embedding.
+5. **A graph index** in PostgreSQL, built from the same chunks (`processor/graph.py`):
+   - **Concepts:** extracted from every chunk. The heuristic keeps phrases between stopwords and
+     names such as RAG or LoRA; with `GRAPH_EXTRACTOR=openai`, an OpenAI model extracts them.
+   - **Links:** papers are linked when they share specific concepts, weighted by idf (one
+     shared word is not enough), and when they cite each other.
+   - **Communities:** groups of linked papers found by Louvain modularity, each named by its
+     most typical concepts.
 
-Next steps for this system: LLM cards for the whole corpus, full-text pages when the TF's "every
-page" advice is adopted, topic and method tags as more graph edges, and contradiction checks
-between cards (an NLI model, MS3).
+   `graph_search` serves this index together with the vectors (below), so a paper the
+   embedding ranks low can still be found through the concepts it shares with the best hits.
+
+### Graph search
+
+```mermaid
+flowchart LR
+    Q[Query, filters] --> V[vector: nearest chunks<br/>in Chroma]
+    Q --> C[concept: papers holding<br/>the query's concepts]
+    V --> F1[fuse: reciprocal<br/>rank fusion]
+    C --> F1
+    F1 -- best 5 as seeds --> G[graph: one step along<br/>shared concepts and citations]
+    V --> F2[fuse all three]
+    C --> F2
+    G --> F2
+    F2 --> R[papers, with signals,<br/>concepts and links]
+```
+
+Every signal applies the same year and category filters. Reciprocal rank fusion uses ranks only,
+so a cosine similarity and a sum of idf never need one scale, and a paper that several signals
+find rises above one that a single signal ranks high. Each result keeps its best chunk and its
+similarity, so the relevance step sees the same fields whichever signal found it.
+
+Next steps for this system: LLM cards and LLM concepts for the whole corpus, full-text pages when
+the TF's "every page" advice is adopted, a denser citation graph (citations within the library
+are still few), and contradiction checks between cards (an NLI model, MS3).
 
 ## Agent system 2: the review harness
 
 ```mermaid
 flowchart TD
     Q[Question] --> PL[Planner, LLM<br/>subtopics and queries]
-    PL --> S[search_papers via MCP<br/>new papers only]
+    PL --> S[graph_search via MCP<br/>vectors + concept graph,<br/>new papers only]
     S --> J{Relevance<br/>Jev noul probability}
     J -- above accept --> CA[Card<br/>library card, else LLM]
     J -- middle band --> AD[Adjudicator, LLM] --> CA
@@ -111,6 +141,7 @@ These views are functions in `api/harness/context.py`, and tests check them.
 | the LLM budget is used | counter in `Harness.ask` | stop; report from the cards so far, marked partial |
 | the library is unreachable or a tool errors | exception | the run ends `failed` with the error |
 | the index is rebuilt while serving | `index.json` version changes | the MCP server reopens the collection |
+| the graph index is empty | no concept or graph hits | `graph_search` returns the vector ranking |
 
 ## Evaluation plan (from MS1)
 
@@ -125,7 +156,7 @@ calls). Configurations:
 | B1 | an LLM writes five queries once; union of results |
 | Codex + MCP | the TF's baseline: Codex with the same library tools (docs/baseline_codex.md) |
 | SurveyScout | the full harness |
-| ablations | relevance by LLM instead of Jev; no re-planning; raw snippets instead of cards; no verifier |
+| ablations | vector retrieval instead of the graph index (`retrieval: vector`); relevance by LLM instead of Jev; no re-planning; raw snippets instead of cards; no verifier |
 
 Every run records its events and budget in its state, so outcome, trajectory and cost (L07) can
 be compared run by run.
@@ -134,7 +165,7 @@ be compared run by run.
 
 | Milestone | What this repository adds |
 |---|---|
-| MS2 (10/20) | this skeleton: containers, compose, DVC, RAG pipeline, MCP tools, harness, app |
+| MS2 (10/20) | this skeleton: containers, compose, DVC, RAG pipeline with a graph index, MCP tools, harness, app |
 | MS3 (11/12) | gold sets and the evaluation runner; relevance baselines; W&B tracking; Vertex AI pipeline; Cloud Run |
 | MS4 (12/1) | React views for the report and the comparison; CI with GitHub Actions; coverage at least 50% |
 | MS5 (12/11) | Kubernetes; CI/CD; scheduled re-collection and re-indexing with a quality gate |

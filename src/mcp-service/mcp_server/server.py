@@ -19,10 +19,12 @@ from mcp_server.settings import Settings
 log = logging.getLogger("mcp_server")
 
 INSTRUCTIONS = """Tools over a library of arXiv papers (title, abstract, metadata, a summary card,
-and citation links). Use search_papers for concepts phrased in natural language, grep_papers for
-exact terms, names, acronyms or ids, filter_papers to restrict by category, author or year, and
-get_neighbors to follow citations. Read a paper's full entry with read_paper before relying on it.
-Cite papers by their arxiv_id."""
+citation links, and a graph of the concepts papers share). Use graph_search first for a question
+in natural language: it fuses semantic search with the concept graph. Use search_papers for
+semantic search alone, grep_papers for exact terms, names, acronyms or ids, filter_papers to
+restrict by category, author, year or graph community, list_communities for the topics of the
+library, and get_neighbors to follow citations or shared concepts. Read a paper's full entry with
+read_paper before relying on it. Cite papers by their arxiv_id."""
 
 mcp = FastMCP("SurveyScout Library", instructions=INSTRUCTIONS)
 
@@ -76,6 +78,25 @@ def search_papers(
 
 
 @mcp.tool
+def graph_search(
+    query: Annotated[str, Field(description="What to look for, in natural language")],
+    k: Count = 10,
+    year_min: Year = None,
+    year_max: Year = None,
+    categories: Annotated[
+        list[str] | None, Field(description="Primary arXiv categories to keep, e.g. ['cs.CL']")
+    ] = None,
+    expand: Annotated[
+        bool, Field(description="Also follow shared concepts and citations from the best hits")
+    ] = True,
+) -> list[dict[str, Any]]:
+    """Hybrid search over the graph index: semantic hits and concept hits, fused, then one step
+    along shared concepts and citations. `signals` says which of vector, concept and graph found
+    each paper; `concepts` lists the query concepts it mentions, `related_to` its linked hits."""
+    return get_library().graph_search(query, k, year_min, year_max, categories, expand)
+
+
+@mcp.tool
 def grep_papers(
     pattern: Annotated[
         str, Field(description="A keyword or regular expression, e.g. 'LoRA|QLoRA'")
@@ -102,26 +123,42 @@ def filter_papers(
     year_min: Year = None,
     year_max: Year = None,
     k: Annotated[int, Field(ge=1, le=500)] = 50,
+    community: Annotated[
+        int | None, Field(description="A community_id from list_communities")
+    ] = None,
 ) -> list[dict[str, Any]]:
     """Select papers by metadata, newest first. Useful before or instead of a search."""
-    return get_library().filter_papers(category, author, year_min, year_max, k)
+    return get_library().filter_papers(
+        category, author, year_min, year_max, k=k, community=community
+    )
 
 
 @mcp.tool
 def get_neighbors(
     arxiv_id: Annotated[str, Field(description="The paper to start from")],
     relation: Annotated[
-        str, Field(description="cites (its references), cited_by, or coauthors")
+        str,
+        Field(
+            description="cites (its references), cited_by, coauthors, or related (shared concepts)"
+        ),
     ] = "cites",
     k: Annotated[int, Field(ge=1, le=500)] = 50,
 ) -> list[dict[str, Any]]:
-    """Follow the citation graph one step; in_library says whether a neighbour can be read."""
+    """Follow the graph one step; in_library says whether a neighbour can be read."""
     return get_library().neighbors(arxiv_id, relation, k)
 
 
 @mcp.tool
+def list_communities(
+    k: Annotated[int, Field(ge=1, le=200, description="How many communities")] = 20,
+) -> list[dict[str, Any]]:
+    """The library's topics: communities of papers linked by shared concepts, largest first."""
+    return get_library().list_communities(k)
+
+
+@mcp.tool
 def library_stats() -> dict[str, Any]:
-    """How large the library is, which version it is, and which embedding model it uses."""
+    """How large the library and its graph index are, their versions, and the embedding model."""
     return get_library().stats()
 
 

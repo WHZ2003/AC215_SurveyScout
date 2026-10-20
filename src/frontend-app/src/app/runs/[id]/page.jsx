@@ -98,7 +98,7 @@ export default function RunPage({ params }) {
               <div className="title">{c.title}</div>
               <div className="muted">
                 <a href={`https://arxiv.org/abs/${c.arxiv_id}`} target="_blank" rel="noreferrer">{c.arxiv_id}</a>
-                {" · "}{c.year ?? "n.d."}{" · relevance "}{c.relevance}{" by "}{c.decided_by}{" · found by '"}{c.found_by}{"'"}
+                {" · "}{c.year ?? "n.d."}{" · relevance "}{c.relevance}{" by "}{c.decided_by}{" · found by '"}{c.found_by}{"'"}{c.signals?.length > 0 && <>{" via "}{c.signals.join(" + ")}</>}
               </div>
               <div>{c.contribution}</div>
             </div>

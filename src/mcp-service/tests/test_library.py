@@ -1,6 +1,7 @@
 import pytest
 
-from mcp_server.library import Library, LibraryNotReadyError, _where, read_index
+from mcp_server.library import Library, LibraryNotReadyError, _where, fuse, read_index
+from surveyscout_common.library_schema import GRAPH_TABLES
 
 
 def test_search_finds_the_closest_paper_and_reports_similarity(library):
@@ -13,6 +14,60 @@ def test_search_finds_the_closest_paper_and_reports_similarity(library):
 def test_search_applies_metadata_filters(library):
     results = library.search("retrieval", k=5, year_min=2023, categories=["cs.AI"])
     assert [r["arxiv_id"] for r in results] == ["2401.00002"]
+
+
+def test_graph_search_fuses_vector_and_concept_hits_and_follows_the_graph(library):
+    results = library.graph_search("long context benchmarks", k=3)
+    first = results[0]
+    assert first["arxiv_id"] == "2401.00001"
+    assert {"vector", "concept"} <= set(first["signals"])
+    assert first["concepts"] == ["long context"]
+    linked = next(r for r in results if r["arxiv_id"] == "2401.00002")
+    assert "graph" in linked["signals"]
+    assert linked["related_to"][0] == "2401.00001"
+    assert all(-1 <= r["similarity"] <= 1 and r["snippet"] and r["chunk_id"] for r in results)
+    scores = [r["score"] for r in results]
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_graph_search_applies_the_filters_to_every_signal(library):
+    results = library.graph_search("long context retrieval", k=5, year_min=2024)
+    assert [r["arxiv_id"] for r in results] == ["2401.00001"]  # 2401.00002 is linked but 2023
+
+
+def test_graph_search_without_the_graph_step_or_without_a_graph(library):
+    unexpanded = library.graph_search("long context benchmarks", k=3, expand=False)
+    assert all("graph" not in r["signals"] for r in unexpanded)
+    with library.engine.begin() as connection:
+        for table in GRAPH_TABLES:
+            connection.execute(table.delete())
+    results = library.graph_search("long context benchmarks", k=3)
+    vector = library.search("long context benchmarks", k=3)
+    assert [r["arxiv_id"] for r in results] == [r["arxiv_id"] for r in vector]
+    assert all(r["signals"] == ["vector"] for r in results)
+
+
+def test_papers_found_outside_chroma_get_their_best_chunk(library):
+    vector = library.embedder.embed_query("protein folding")
+    best = library._best_chunks(vector, ["2401.00003", "2401.00001"])
+    assert set(best) == {"2401.00003", "2401.00001"}
+    assert best["2401.00003"]["similarity"] > best["2401.00001"]["similarity"]
+    assert best["2401.00003"]["snippet"].startswith("Protein Folding")
+    nearest = library.search("protein folding", k=1)[0]
+    assert best["2401.00003"]["similarity"] == pytest.approx(nearest["similarity"], abs=1e-3)
+    assert library._best_chunks(vector, []) == {}
+
+
+def test_concept_hits_need_specific_evidence(library):
+    assert library._concept_hits("long context", 10, []) == [("2401.00001", ["long context"])]
+    assert library._concept_hits("retrieval", 10, []) == []  # one shared word is not enough
+    assert library._concept_hits("the of and", 10, []) == []
+
+
+def test_fuse_rewards_papers_that_several_signals_find():
+    fused = fuse({"vector": ["a", "b"], "concept": ["b", "c"]})
+    assert [arxiv_id for arxiv_id, _, _ in fused] == ["b", "a", "c"]
+    assert fused[0][2] == ["vector", "concept"]
 
 
 def test_where_clause():
@@ -65,8 +120,21 @@ def test_neighbors_in_both_directions_and_coauthors(library):
     }
     assert [n["arxiv_id"] for n in library.neighbors("2401.00001", "cited_by")] == ["2401.00002"]
     assert [n["arxiv_id"] for n in library.neighbors("2401.00001", "coauthors")] == ["2401.00002"]
+    related = library.neighbors("2401.00001", "related")
+    assert [(n["arxiv_id"], n["shared"], n["in_library"]) for n in related] == [
+        ("2401.00002", ["retrieval"], True)
+    ]
     with pytest.raises(ValueError, match="relation"):
         library.neighbors("2401.00001", "friends")
+
+
+def test_communities_and_their_members(library):
+    assert library.list_communities() == [
+        {"community_id": 1, "size": 2, "label": "retrieval", "concepts": ["retrieval"]}
+    ]
+    members = library.filter_papers(community=1)
+    assert {p["arxiv_id"] for p in members} == {"2401.00001", "2401.00002"}
+    assert library.filter_papers(community=1, year_min=2024)[0]["arxiv_id"] == "2401.00001"
 
 
 def test_stats(library):
@@ -75,6 +143,10 @@ def test_stats(library):
     assert stats["citations"] == 2
     assert stats["embedder"] == "hashing-256"
     assert stats["library_version"] == "library-test"
+    assert stats["graph_version"] == "graph-test"
+    assert (stats["concepts"], stats["graph_links"], stats["communities"]) == (4, 2, 1)
+    (library.library_dir.parent / "processed" / "graph.json").unlink()
+    assert library.stats()["graph_version"] is None
 
 
 def test_missing_index_says_what_to_run(tmp_path):

@@ -20,10 +20,14 @@ def test_all_runs_every_stage_and_is_idempotent(settings):
     assert stage.counts["papers"] == 3
     chunks = stage.counts["chunks"]
     assert chunks >= 3
-    # a second run reuses chunks, embeddings and the collection
+    graph_index = indexing._read_stage(settings.processed_dir / "graph.json")
+    assert graph_index.counts["concepts"] > 0
+    # a second run reuses chunks, embeddings, the collection and the extracted concepts
     before = (settings.processed_dir / "embeddings-recursive-hashing-256.json").read_text()
+    concepts = (settings.processed_dir / "concepts-recursive-heuristic.json").read_text()
     assert cli.main(["all"], settings=settings) == 0
     assert (settings.processed_dir / "embeddings-recursive-hashing-256.json").read_text() == before
+    assert (settings.processed_dir / "concepts-recursive-heuristic.json").read_text() == concepts
     client = indexing.make_chroma_client(settings)
     collection = client.get_collection("papers-recursive-hashing-256")
     assert collection.count() == chunks

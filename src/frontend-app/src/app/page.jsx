@@ -80,7 +80,7 @@ export default function Home() {
 
         <form className="panel" onSubmit={search}>
           <h2>Search the library</h2>
-          <p className="muted">One retrieval step on its own: the query is embedded with the library's model and the nearest papers come back.</p>
+          <p className="muted">One retrieval step on its own, through the graph index: semantic hits and concept hits are fused, then expanded along shared concepts and citations.</p>
           <input value={query} onChange={(e) => setQuery(e.target.value)} />
           <button type="submit">Search</button>
           {results && (
@@ -91,7 +91,9 @@ export default function Home() {
                   <div className="muted">
                     <a href={`https://arxiv.org/abs/${r.arxiv_id}`} target="_blank" rel="noreferrer">{r.arxiv_id}</a>
                     {" · "}{r.year ?? "n.d."}{" · similarity "}{r.similarity}
+                    {r.signals && <>{" · found by "}{r.signals.join(" + ")}</>}
                   </div>
+                  {r.concepts?.length > 0 && <div className="muted">concepts: {r.concepts.join(", ")}</div>}
                 </div>
               ))}
               <button type="button" className="secondary" onClick={() => setShowContext(!showContext)}>
@@ -110,6 +112,7 @@ export default function Home() {
           {status ? (
             <div className="muted">
               <div>{status.library.papers} papers · {status.library.citations} citation edges · {status.library.chunks} chunks</div>
+              <div>Graph: {status.library.concepts} concepts · {status.library.graph_links} links · {status.library.communities} communities</div>
               <div>Embedder: {status.library.embedder}</div>
               <div>Library version: {status.library.library_version}</div>
               <div>LLM: {status.providers.llm} · Relevance: {status.providers.relevance}</div>

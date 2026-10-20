@@ -51,11 +51,11 @@ class FakeLibrary:
 
     async def call(self, tool, arguments):
         self.calls.append((tool, arguments))
-        if tool == "search_papers":
+        if tool in ("search_papers", "graph_search"):
             ranked = sorted(PAPERS.items(), key=lambda item: -item[1][2])
             if arguments.get("year_max") is not None:
                 ranked = [r for r in ranked if r[1][1] <= arguments["year_max"]]
-            return [
+            results = [
                 {
                     "arxiv_id": i,
                     "title": t,
@@ -66,6 +66,10 @@ class FakeLibrary:
                 }
                 for i, (t, y, s, snip) in ranked[: arguments.get("k", 10)]
             ]
+            if tool == "graph_search":  # the graph index says which signals found each paper
+                for rank, result in enumerate(results):
+                    result["signals"] = ["vector", "concept"] if rank == 0 else ["vector", "graph"]
+            return results
         if tool == "read_paper":
             if arguments["arxiv_id"] not in PAPERS:
                 raise LibraryError(f"No paper {arguments['arxiv_id']} in the library")

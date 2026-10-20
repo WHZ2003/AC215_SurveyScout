@@ -19,6 +19,10 @@ class RunConfig(BaseModel):
     max_cards: int = Field(default=60, ge=5, le=300, description="Papers in the review at most")
     year_max: int | None = Field(default=None, description="Ignore papers after this year")
     categories: list[str] | None = Field(default=None, description="Primary arXiv categories")
+    retrieval: Literal["graph", "vector"] = Field(
+        default="graph",
+        description="graph: graph_search (vector, concepts, graph); vector: search_papers only",
+    )
 
 
 class Subtopic(BaseModel):
@@ -44,6 +48,7 @@ class Paper(BaseModel):
     snippet: str = ""
     similarity: float = 0.0
     found_by: str = Field(description="The query that retrieved it")
+    signals: list[str] = Field(default_factory=list, description="vector, concept, graph")
     subtopic_id: str
 
 
@@ -66,6 +71,9 @@ class Card(BaseModel):
     relevance: float
     decided_by: str
     found_by: str
+    signals: list[str] = Field(
+        default_factory=list, description="The retrieval signals that found it"
+    )
     contribution: str
     method: str
     key_result: str

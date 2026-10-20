@@ -74,7 +74,8 @@ class Harness:
             arguments["year_max"] = self.config.year_max
         if self.config.categories:
             arguments["categories"] = self.config.categories
-        results = await self.tool("search_papers", **arguments)
+        tool = "graph_search" if self.config.retrieval == "graph" else "search_papers"
+        results = await self.tool(tool, **arguments)
         seen = set(self.state.seen)
         fresh = [
             Paper(
@@ -84,6 +85,7 @@ class Harness:
                 snippet=r.get("snippet") or "",
                 similarity=float(r.get("similarity") or 0.0),
                 found_by=query,
+                signals=r.get("signals") or ["vector"],
                 subtopic_id=subtopic.id,
             )
             for r in results

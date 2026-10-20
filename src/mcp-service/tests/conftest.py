@@ -1,5 +1,6 @@
-"""A small library built like the data-processor builds it: files, SQLite, a collection."""
+"""A small library built like the data-processor builds it: files, SQLite, a graph, a collection."""
 
+import math
 from datetime import date
 
 import chromadb
@@ -12,9 +13,14 @@ from surveyscout_common.embeddings import HashingEmbedder
 from surveyscout_common.library_schema import (
     authors,
     citations,
+    communities,
+    concepts,
     metadata,
     paper_authors,
     paper_categories,
+    paper_communities,
+    paper_concepts,
+    paper_edges,
     papers,
 )
 from surveyscout_common.manifest import Manifest, write_manifest
@@ -109,6 +115,59 @@ def library(tmp_path):
                 },
             ],
         )
+        # the graph index: papers 1 and 2 share 'retrieval' and 2 cites 1; paper 3 stands alone
+        concept_names = ["retrieval", "long context", "citation graph", "diffusion"]
+        frequency = {"retrieval": 2}
+        c.execute(
+            insert(concepts),
+            [
+                {
+                    "concept_id": i,
+                    "name": n,
+                    "document_frequency": frequency.get(n, 1),
+                    "idf": round(math.log(3 / frequency.get(n, 1)), 4),
+                }
+                for i, n in enumerate(concept_names, 1)
+            ],
+        )
+        c.execute(
+            insert(paper_concepts),
+            [
+                {"arxiv_id": a, "concept_id": i, "weight": 1}
+                for a, i in [
+                    ("2401.00001", 1),
+                    ("2401.00001", 2),
+                    ("2401.00002", 1),
+                    ("2401.00002", 3),
+                    ("2401.00003", 4),
+                ]
+            ],
+        )
+        c.execute(
+            insert(paper_edges),
+            [
+                {
+                    "source_arxiv_id": source,
+                    "target_arxiv_id": target,
+                    "relation": relation,
+                    "weight": weight,
+                    "shared": shared,
+                }
+                for source, target in [("2401.00001", "2401.00002"), ("2401.00002", "2401.00001")]
+                for relation, weight, shared in [
+                    ("concepts", 0.4055, ["retrieval"]),
+                    ("citation", 1.0986, []),
+                ]
+            ],
+        )
+        c.execute(
+            insert(communities),
+            [{"community_id": 1, "size": 2, "label": "retrieval", "concepts": ["retrieval"]}],
+        )
+        c.execute(
+            insert(paper_communities),
+            [{"arxiv_id": a, "community_id": 1} for a in ("2401.00001", "2401.00002")],
+        )
     embedder = HashingEmbedder()
     client = chromadb.PersistentClient(
         path=str(tmp_path / "chroma"), settings=ChromaSettings(anonymized_telemetry=False)
@@ -141,4 +200,7 @@ def library(tmp_path):
         params={"collection": "papers-recursive-hashing-256", "embedder": embedder.name},
     )
     (processed / "index.json").write_text(index.model_dump_json())
+    (processed / "graph.json").write_text(
+        Manifest(kind="graph", version_id="graph-test").model_dump_json()
+    )
     return Library.open(tmp_path, engine, client)

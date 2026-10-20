@@ -72,6 +72,7 @@ async def make_card(
         relevance=verdict.probability,
         decided_by=verdict.decided_by,
         found_by=paper.found_by,
+        signals=paper.signals,
         contribution=fields.get("contribution", NOT_STATED),
         method=fields.get("method", NOT_STATED),
         key_result=fields.get("key_result", NOT_STATED),

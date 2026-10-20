@@ -11,6 +11,7 @@ itself when nothing changed, so running the pipeline again is cheap.
 | `chunk` | the papers | `processed/chunks-<method>.jsonl` |
 | `embed` | the chunks | `processed/embeddings-<method>-<embedder>.jsonl` |
 | `load` | chunks and vectors | a Chroma collection, recorded in `processed/index.json` |
+| `graph` | the chunks | `processed/concepts-<method>-<extractor>.jsonl`; PostgreSQL: concepts, paper links, communities (the graph index), recorded in `processed/graph.json` |
 | `all` | | every step in order; what `docker compose up` runs |
 
 ## Design notes
@@ -25,6 +26,20 @@ itself when nothing changed, so running the pipeline again is cheap.
   mcp-service embeds queries with the same model, from `surveyscout_common.embeddings`.
 - **Cards** are written once per paper by `heuristic` (sentence selection, free) or `openai`
   (structured output, better). A model writer replaces heuristic cards; `CARD_LIMIT` bounds the cost.
+- **The graph index** (`processor/graph.py`) is built from the same chunks as the vectors.
+  - **Concepts:** taken from every chunk by `heuristic` (phrases between stopwords, plus names
+    such as RAG or LoRA; the code in `surveyscout_common.concepts`, which the mcp-service also
+    runs on queries) or by `openai` (one structured call per chunk).
+  - **Links:** two papers are linked when they share specific concepts (two concepts, or one
+    phrase), weighted by idf; concepts in more than `GRAPH_MAX_DF_RATIO` of the papers link
+    nothing. Each paper keeps its `GRAPH_NEIGHBORS` strongest links. Citations within the
+    library are links too.
+  - **Communities:** found by Louvain modularity, in a fixed order so every run agrees.
+    Label propagation put all 500 papers into one community; Louvain finds 14 topics in the
+    same corpus.
+  - **Caching:** extraction is kept and redone only when the chunks or the extractor change;
+    the graph is rebuilt from it. `index-db` empties the graph tables, since their rows point at
+    papers, and `graph` refills them.
 
 ## Run
 
@@ -33,6 +48,7 @@ make pipeline                          # from the repository root: collect, then
 cd src/data-processor && sh docker-shell.sh   # a shell on the compose network, code mounted
 python -m processor.cli all
 python -m processor.cli cards --provider openai --limit 50
+python -m processor.cli graph --extractor openai     # concepts from a model; costs one call per chunk
 ```
 
 Tests run without any service: SQLite, a local Chroma, and the hashing embedder.
@@ -50,4 +66,6 @@ cd src/data-processor && uv run pytest
 | `EMBEDDER` | `minilm`, `openai`, `vertex`, `hashing` | `minilm` |
 | `CHUNK_METHOD`, `CHUNK_SIZE`, `CHUNK_OVERLAP` | chunking | `recursive`, `1000`, `100` |
 | `CARD_PROVIDER`, `CARD_LIMIT` | card writer and how many new cards | `heuristic`, all |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | for the openai embedder and cards | unset, `gpt-5.6-luna` |
+| `GRAPH_EXTRACTOR` | concept extractor: `heuristic`, `openai`, `none` (no graph index) | `heuristic` |
+| `GRAPH_MAX_DF_RATIO`, `GRAPH_NEIGHBORS` | how common a linking concept may be; links kept per paper | `0.1`, `10` |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | for the openai embedder, cards and concepts | unset, `gpt-5.6-luna` |

@@ -31,10 +31,12 @@ def test_tools_are_listed_with_descriptions():
     tools = {t.name: t for t in asyncio.run(run())}
     assert set(tools) == {
         "search_papers",
+        "graph_search",
         "grep_papers",
         "read_paper",
         "filter_papers",
         "get_neighbors",
+        "list_communities",
         "library_stats",
     }
     assert (
@@ -53,6 +55,13 @@ def test_tools_return_structured_results(served):
     assert len(call("filter_papers", {"category": "cs.CL"}).data) == 1
     assert len(call("get_neighbors", {"arxiv_id": "2401.00002"}).data) == 2
     assert call("library_stats").data["papers"] == 3
+    found = call("graph_search", {"query": "long context benchmarks", "k": 2}).data
+    assert found[0]["arxiv_id"] == "2401.00001"
+    assert "concept" in found[0]["signals"]
+    assert call("list_communities").data[0]["size"] == 2
+    assert len(call("filter_papers", {"community": 1}).data) == 2
+    related = call("get_neighbors", {"arxiv_id": "2401.00001", "relation": "related"}).data
+    assert related[0]["shared"] == ["retrieval"]
 
 
 def test_errors_reach_the_agent_as_tool_errors(served):

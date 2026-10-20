@@ -39,6 +39,16 @@ def test_search_returns_results_and_rag_context(client):
     body = client.post("/api/v1/search", json={"query": "long context", "k": 2}).json()
     assert [r["arxiv_id"] for r in body["results"]] == ["2401.00001", "2401.00002"]
     assert body["context"].startswith("[2401.00001] Long-Context Retrieval Benchmarks (2024)")
+    assert "found by vector+concept" in body["context"]  # the graph index is the default
+
+
+def test_search_can_use_the_vector_index_alone(client):
+    body = client.post(
+        "/api/v1/search", json={"query": "long context", "k": 2, "mode": "vector"}
+    ).json()
+    assert [r["arxiv_id"] for r in body["results"]] == ["2401.00001", "2401.00002"]
+    assert "found by" not in body["context"]
+    assert client.post("/api/v1/search", json={"query": "xx", "mode": "bm25"}).status_code == 422
 
 
 def test_search_validates_input(client):
