@@ -50,7 +50,8 @@ make run                # collect, process, then serve the app
 
 The first run builds the images, collects 500 papers from arXiv and their references from
 Semantic Scholar, downloads an 80 MB embedding model and indexes everything. The data stays in
-`data/`, so later runs collect nothing: every stage whose inputs did not change is reused. Keep `LLM_PROVIDER=auto` unless you add a key.
+`data/`, so later runs collect nothing: every stage whose inputs did not change is reused.
+Keep `LLM_PROVIDER=auto` unless you add a key.
 
 | Address | What |
 |---|---|
@@ -58,10 +59,10 @@ Semantic Scholar, downloads an 80 MB embedding model and indexes everything. The
 | http://localhost:9000/docs | the API (FastAPI) |
 | http://localhost:8080/mcp | the library's MCP endpoint |
 
-Other tasks: `make ps`, `make logs`, `make retrieval-example`, `make check`, `make down` (keeps the
-data).
-Setup in more detail: [docs/environment.md](docs/environment.md) (laptop or GCP VM), [setup.md](setup.md)
-(Windows PowerShell).
+Other tasks: `make ps`, `make logs`, `make retrieval-example`, `make down` (keeps the data).
+
+Setup in more detail: [docs/environment.md](docs/environment.md) (laptop or GCP VM) and
+[setup.md](setup.md) (Windows PowerShell).
 
 ## How it works
 
@@ -92,7 +93,8 @@ flowchart LR
 | concept graph | data-processor | PostgreSQL concept and link tables, `data/processed/graph.json` | `graph-20261020-aba9d5a0` |
 
 Each version id is a date and a hash of the stage's inputs and output; a stage whose inputs did
-not change keeps its output and version. DVC versions the same folders in a GCS bucket.
+not change keeps its output and version. DVC is configured to version the same folders in a GCS
+bucket ([docs/data_versioning.md](docs/data_versioning.md)).
 
 ### Retrieval
 
@@ -128,7 +130,8 @@ has an offline version.
 docker compose build <service>       # build one image, e.g. api-service
 docker compose up <service>          # run it, with what it depends on
 src/<service>/docker-shell.sh        # the service's dev image with the code mounted
-make check                           # format, lint, config files, Dockerfiles, every test suite
+make test-images                     # every test suite in its service's dev image (Docker only)
+make check                           # lint, config files, Dockerfiles, then every suite (needs uv)
 ```
 
 Each Python Dockerfile has three stages: `build` (uv installs the locked environment), `dev`
