@@ -12,20 +12,39 @@ AC215 Fall 2026 · Yuhui Liu, Ziheng Qi, Wenhao Zhang
 
 ![The run view: subtopics with coverage, accepted papers with their cards, the event log](docs/images/frontend_run.png)
 
-## Quick start
+## Milestone 2 at a glance
 
-**Already have local data and research history?** Keep `.env` and `data/`, then run
-`docker compose -f docker-compose.local.yml up --build -d --wait`.
-This builds only the auxiliary graph index before starting the app; it preserves the existing
-corpus, embeddings and four memory layers. See [graph and memory integration](docs/graph_integration.md)
-for the unified retrieval modes, recovery, verification and limitations.
-The fresh-clone pipeline below collects and processes a dataset.
+Every MS2 deliverable, and where to find it. Verified on 2026-10-20 from a fresh clone with no API
+keys: `make run` reached a healthy stack in about three minutes
+([log](docs/evidence/pipeline_run.log)), and the 248 tests pass (`make check`).
+
+| MS2 deliverable | Where it is |
+|---|---|
+| **1. Environment setup** | |
+| Setup documentation | [Quick start](#quick-start) below; [docs/environment.md](docs/environment.md) (laptop, GCP VM, secrets); [setup.md](setup.md) (Windows PowerShell, step by step with checks) |
+| Screenshot of running instances | [docs/images/running_instances.png](docs/images/running_instances.png) |
+| **2. End-to-end containerized pipeline** | |
+| Dockerfiles and build instructions | `src/<service>/Dockerfile` (build, dev and run stages); [Build and run one container](#build-and-run-one-container) |
+| A `pyproject.toml` managed with uv for each container | `src/<service>/pyproject.toml` and `uv.lock`, installed with `uv sync --locked` (the Next.js frontend uses `package.json` and `package-lock.json`) |
+| `docker-compose.yml`, one command | [docker-compose.yml](docker-compose.yml); `make run` is `docker compose up --build` |
+| Pipeline documentation and exact run instructions | [Quick start](#quick-start), [The data pipeline](#the-data-pipeline) |
+| Data versions, and which version each container uses | [docs/data_versioning.md](docs/data_versioning.md): content-addressed manifests, DVC |
+| Evidence: logs, a small sample input and output | [pipeline log of a fresh clone](docs/evidence/pipeline_run.log); [one paper from arXiv record to model context](docs/evidence/sample/README.md); [all evidence](docs/evidence/README.md) |
+| **3. RAG (LLM teams)** | |
+| Collection, chunking, vectorization, database | [src/data-collector](src/data-collector); [chunking.py](src/data-processor/processor/chunking.py), [indexing.py](src/data-processor/processor/indexing.py) (embeddings, Chroma), [database.py](src/data-processor/processor/database.py) (PostgreSQL), [graph.py](src/data-processor/processor/graph.py) (concept graph) |
+| Pipeline design and usage | [How it works](#how-it-works), [docs/architecture.md](docs/architecture.md), [docs/graph_integration.md](docs/graph_integration.md) |
+| One end-to-end retrieval example | [docs/retrieval_example.md](docs/retrieval_example.md), regenerated with `make retrieval-example` |
+| **5. Application mock-up** | |
+| Mock-up and a working app skeleton | [MS1 wireframe](docs/images/wireframe_ms1.png); the app ([home](docs/images/frontend_home.png), [run](docs/images/frontend_run.png)) in [src/frontend-app](src/frontend-app) over [src/api-service](src/api-service) |
+| Design refined since MS1 | [What changed since MS1](#what-changed-since-ms1), including the TF's MS1 feedback |
+
+## Quick start
 
 Prerequisites: Docker Desktop with Compose v2, and `make`. Nothing else: every service brings its
 own Python or Node inside its image.
 
 ```bash
-git clone https://github.com/WHZ2003/AC215_SurveyScout.git
+git clone --branch milestone2 https://github.com/WHZ2003/AC215_SurveyScout.git
 cd AC215_SurveyScout
 cp .env.example .env    # optional: model keys. With none, every step runs offline
 make run                # one command: collect, process, then serve the app
@@ -33,7 +52,8 @@ make run                # one command: collect, process, then serve the app
 
 The first run builds the images, collects 500 papers from the arXiv API and their references
 from Semantic Scholar, downloads an 80 MB embedding model, and indexes everything; later runs
-reuse every stage whose inputs did not change.
+reuse every stage whose inputs did not change. Keep `LLM_PROVIDER=auto` unless you add a key:
+`auto` picks the first provider with a key and otherwise runs offline.
 
 | Address | What |
 |---|---|
@@ -43,21 +63,8 @@ reuse every stage whose inputs did not change.
 
 `make` lists every task: `make ps`, `make logs`, `make retrieval-example`, `make test`,
 `make test-images`, `make check`, `make down`. `make down` keeps the data and the named volumes.
-
-## Milestone 2 deliverables
-
-| Requirement | Where it is |
-|---|---|
-| Environment setup, running instances | [docs/environment.md](docs/environment.md): laptop and GCP VM setup, secrets; [the running containers](docs/images/running_instances.png) |
-| Every component in its own container, with build instructions | `src/<service>/Dockerfile`: build, dev and run stages ([below](#build-and-run-one-container)) |
-| A `pyproject.toml` managed with uv for each container | `src/<service>/pyproject.toml` with its `uv.lock`; images install with `uv sync --locked` |
-| One command runs the pipeline end to end | `make run`, which is `docker compose up --build`; the order is in [docker-compose.yml](docker-compose.yml) |
-| Data versions, and which version each container uses | content-addressed manifests and DVC: [docs/data_versioning.md](docs/data_versioning.md) |
-| Evidence: logs, sample input and output | [docs/evidence/](docs/evidence/README.md): the pipeline log of a fresh clone, [one paper from arXiv record to model context](docs/evidence/sample/README.md), a review run |
-| RAG: collection, chunking, vectors, database | [src/data-collector](src/data-collector), [src/data-processor](src/data-processor), [src/mcp-service](src/mcp-service) |
-| One retrieval flow from query to context | [docs/retrieval_example.md](docs/retrieval_example.md), regenerated with `make retrieval-example` |
-| App mock-up and a working skeleton | the [MS1 wireframe](docs/images/wireframe_ms1.png); the running app ([home](docs/images/frontend_home.png), [run](docs/images/frontend_run.png)) |
-| Design refined since MS1 | [What changed since MS1](#what-changed-since-ms1) |
+On Windows, [setup.md](setup.md) gives the same steps in PowerShell. To serve an existing local
+SQLite corpus instead of collecting one, see [docs/local_run.md](docs/local_run.md).
 
 ## How it works
 
@@ -65,9 +72,9 @@ reuse every stage whose inputs did not change.
 flowchart LR
     subgraph system1 [Agent system 1: the library, rebuilt by the pipeline]
         C[data-collector<br/>arXiv API, Semantic Scholar] --> R[(data/raw<br/>versioned snapshots)]
-        R --> P[data-processor<br/>files, cards, graph tables, vectors]
+        R --> P[data-processor<br/>files, cards, tables, vectors, concept graph]
         P --> L[(data/library<br/>one Markdown file per paper)]
-        P --> PG[(PostgreSQL<br/>papers, authors, citations)]
+        P --> PG[(PostgreSQL<br/>papers, authors, citations,<br/>concept graph)]
         P --> CH[(Chroma<br/>chunk vectors)]
         M[mcp-service<br/>library tools over MCP] --> L & PG & CH
     end
@@ -88,18 +95,20 @@ Codex baseline, so an evaluation compares workflows and not data access.
 
 ### The data pipeline
 
-| Stage | Container | Writes | Version |
+| Stage | Container | Writes | Version in the [fresh-clone run](docs/evidence/pipeline_run.log) |
 |---|---|---|---|
-| collect papers | data-collector | `data/raw/arxiv/<version>/papers.jsonl` | `arxiv-20261011-471b9b36` |
-| collect citations | data-collector | `data/raw/s2/<version>/citations.jsonl` | `s2-20261011-6850c5f7` |
-| build the library | data-processor | `data/library/papers/<id>.md`, cards | `library-20261018-61546dde` |
-| graph tables | data-processor | PostgreSQL: papers, authors, categories, citations, cards | the library's |
-| chunk, embed, load | data-processor | `data/processed/`, a Chroma collection | `index-20261011-0b0f1be4` |
+| collect papers | data-collector | `data/raw/arxiv/<version>/papers.jsonl` | `arxiv-20261020-471b9b36` |
+| collect citations | data-collector | `data/raw/s2/<version>/citations.jsonl` | `s2-20261020-0def2902` |
+| build the library | data-processor | `data/library/papers/<id>.md`, cards | `library-20261020-a7666ebe` |
+| library tables | data-processor | PostgreSQL: papers, authors, categories, citations, cards | the library's |
+| chunk, embed, load | data-processor | `data/processed/`, a Chroma collection | `index-20261020-07907eec` |
+| concept graph | data-processor | PostgreSQL: concepts, paper links, communities; `data/processed/graph.json` | `graph-20261020-aba9d5a0` |
 
 Each version id is a date and a hash of the stage's inputs and output. A stage whose inputs did
 not change reuses its output and keeps its version, so `make run` is cheap the second time and
-every result traces back to the raw snapshot it came from. DVC versions the same folders in a
-GCS bucket ([docs/data_versioning.md](docs/data_versioning.md)).
+every result traces back to the raw snapshot it came from. The arXiv hash `471b9b36` is the same
+as in the first run on 2026-10-11, because the same 500 papers came back. DVC versions the same
+folders in a GCS bucket ([docs/data_versioning.md](docs/data_versioning.md)).
 
 ### Retrieval (RAG, L05)
 
@@ -107,12 +116,20 @@ GCS bucket ([docs/data_versioning.md](docs/data_versioning.md)).
   `semantic`, which cuts where the embedding model sees the topic move.
 - **Embeddings**: all-MiniLM-L6-v2 locally (default), OpenAI or Vertex AI. The collection records
   its model, and the MCP server refuses to query it with another one.
-- **Hybrid search** (`search_papers`): metadata filters first, then a semantic ranking from
-  Chroma and a BM25 keyword ranking over titles and abstracts, fused with reciprocal rank fusion,
-  de-duplicated by paper; optionally the papers that cite or are cited by the top hits. Each hit
-  says which retrievers found it. `mode=semantic` and `mode=keyword` give either side alone.
-- **More ways in**: `grep_papers` (exact patterns in the paper files), `filter_papers` (category,
-  author, year), `get_neighbors` (citations, co-authors), `read_paper`, `library_stats`.
+- **Four search modes**, all through the MCP tool `search_papers`. Each hit says which signals
+  found it.
+  - `hybrid` (the API's default): metadata filters first, then a semantic ranking from Chroma and
+    a BM25 keyword ranking over titles and abstracts, fused with reciprocal rank fusion and
+    de-duplicated by paper; optionally the papers that cite or are cited by the top hits.
+  - `semantic` and `keyword`: either side alone.
+  - `graph`: the processor also extracts concepts (phrases of two to four words, no model) from
+    every chunk, links papers that share specific concepts or cite each other, and groups them
+    into communities. Graph mode fuses the semantic, BM25 and concept rankings, then follows one
+    link from the top five papers ([docs/graph_integration.md](docs/graph_integration.md)).
+- **More ways in**, eight MCP tools in all: `grep_papers` (exact patterns in the paper files),
+  `filter_papers` (category, author, year, community), `get_neighbors` (citations, co-authors,
+  papers related by concepts), `list_communities`, `read_paper`, `library_stats`, and
+  `graph_search`, an alias of `search_papers(mode="graph")`.
 
 [docs/retrieval_example.md](docs/retrieval_example.md) shows one query from request to the
 context a model receives, with each retriever's ranks.
@@ -120,7 +137,8 @@ context a model receives, with each retriever's ranks.
 ### The review workflow (L06, L07)
 
 1. **Plan**: the LLM splits the question into subtopics and queries.
-2. **Search**: hybrid search through MCP, under the run's year and category limits.
+2. **Search**: through MCP in the run's retrieval mode (`hybrid` unless the request says
+   otherwise; the app's form preselects `graph`), under the run's year and category limits.
 3. **Screen**: Jev judges each new paper against every open subtopic in one request; the LLM
    judges six papers at a time against every open subtopic in one call. Accept above 0.7,
    reject below 0.3, and only the uncertain band goes to an LLM adjudicator, again in batches.
@@ -138,9 +156,10 @@ context a model receives, with each retriever's ranks.
 The harness, not the model, owns the loop, the budgets, the stopping rule and the citation check.
 When the calls left are only enough to write the report, searching stops, so a run ends with a
 written report rather than an extract; if a budget runs out anyway, the run is `partial` and
-continues with more calls from where it stopped. With DeepSeek on the 500-paper library, a review now
-finishes its rounds and writes every section in 42 of its 80 calls; before batching, screening
-alone used all 80 in the first round ([the two runs](docs/evidence/deepseek_batch_screening.json)).
+continues with more calls from where it stopped. With DeepSeek on the 500-paper library, a review
+now finishes its rounds and writes every section in 38 to 42 of its 80 calls; before batching,
+screening alone used all 80 in the first round
+([three recorded runs](docs/evidence/deepseek_batch_screening.json)).
 Every model call goes through one context builder that decides what that role may see.
 
 ### Memory and context
@@ -241,7 +260,7 @@ make check          # format, lint, YAML, pyproject, lockfiles, Dockerfiles, the
 make test-images    # the same test suites inside each service's dev image: only Docker needed
 ```
 
-Around 200 hermetic tests (no network, no keys, no running services), with an 85% coverage floor
+248 hermetic tests (no network, no keys, no running services), with an 85% coverage floor
 in every suite; ruff with the rule families of L09; yamllint, validate-pyproject, `uv lock
 --check` and hadolint; a pre-commit hook (`make setup`) that runs the fast checks and refuses
 `.env` files, service-account keys and large files.
@@ -257,18 +276,27 @@ advice and what building it taught us:
 | one relevance call per paper and subtopic | one call judges a batch of papers against every subtopic | membership no longer depends on which query found a paper; a review fits its call budget |
 | PEFT fine-tuning | API models, no fine-tuning; DeepSeek by default | TF advice: the contribution is the workflow |
 | one pipeline | two agent systems: the library, then the review | TF advice |
-| vector retrieval | hybrid: BM25 and vectors fused, metadata filters, citation graph, grep | TF: a vector database alone is not enough |
+| vector retrieval | hybrid: BM25 and vectors fused, metadata filters, citation graph, grep; a concept graph with its own search mode | TF: a vector database alone is not enough |
 | a simple baseline | B0, B1 and Codex using the same MCP tools | TF advice: a strong agent with the same tools |
 | a fixed search step | the re-planner may also grep a term or follow an accepted paper's citations; code checks and runs it | the model knows what is missing, the harness keeps the action safe (L07) |
 | an in-memory ledger | persistent runs, evidence, project memory and audited contexts | resumable runs and reuse across a project |
 | 200k to 400k abstracts | 500 abstracts (cs.CL, cs.LG, 2024) while the workflow is built | the pipeline scales by settings; MS3 grows the corpus |
 
+### The TF's MS1 feedback
+
+| Feedback | Where it stands |
+|---|---|
+| Training a reranker | MS3: gold sets from survey papers give the labels (a survey's references in the library are positives; papers retrieved but not cited are hard negatives), and a reranker trained on them orders the candidates before screening ([src/model-training](src/model-training/README.md)) |
+| Agent-assisted paper processing, with labels for metadata pre-filtering | the library is built by its own pipeline: a card per paper, citation and author tables, and now concepts and communities, which `filter_papers` accepts. Next: labels written by an LLM (task, contribution type, modality) as search filters |
+| Agentic search that refines queries from what it finds | the re-planner adds queries where coverage is thin and may grep a term or follow an accepted paper's citations, which the harness checks and runs. Next: let it see the key terms of the papers accepted so far |
+
 ## Status and next steps
 
-Working now: the containerized pipeline, the versioned library, hybrid retrieval through MCP,
-the persistent review workflow with DeepSeek, the app. Next (MS3): gold sets from survey papers
-and the evaluation runner (recall against B0, B1 and Codex, with ablations); real Jev runs; a
-larger corpus; the GCS bucket for DVC and Vertex AI; the contradiction check between cards.
+Working now: the containerized pipeline, the versioned library, hybrid and graph retrieval
+through MCP, the persistent review workflow with DeepSeek, the app. Next (MS3): gold sets from
+survey papers and the evaluation runner (recall against B0, B1 and Codex, with ablations, which
+will also show whether graph mode beats hybrid); the reranker; real Jev runs; a larger corpus;
+the GCS bucket for DVC and Vertex AI; the contradiction check between cards.
 Known limits: evidence is abstract-level, and the citation check validates ids, not whether a
 paper supports the sentence citing it ([docs/memory.md](docs/memory.md#verified-behavior-and-remaining-limits)).
 
@@ -278,8 +306,8 @@ paper supports the sentence citing it ([docs/memory.md](docs/memory.md#verified-
 src/
   common/            shared contracts: records, manifests, library tables, embedding models
   data-collector/    arXiv API and Semantic Scholar -> versioned raw snapshots
-  data-processor/    library files, cards, graph tables, chunks, embeddings, Chroma
-  mcp-service/       the library's tools over MCP: hybrid search, grep, filters, citation graph
+  data-processor/    library files, cards, tables, chunks, embeddings, Chroma, concept graph
+  mcp-service/       the library's tools over MCP: four search modes, grep, filters, graphs
   api-service/       FastAPI: the review workflow, its memory, contexts and providers
   frontend-app/      Next.js app
   data-versioning/   DVC with a GCS remote
@@ -289,6 +317,7 @@ src/
   deployment/
 docker-compose.yml        the full pipeline and app (make run)
 docker-compose.local.yml  the app over an existing local SQLite corpus (docs/local_run.md)
+setup.md                  setup and checks step by step, in PowerShell
 Dockerfile.checks         repository checks in a container
 scripts/                  retrieval example and verification helpers
 tests/                    checks that compose, Dockerfiles and lockfiles agree
@@ -300,8 +329,11 @@ data/                     pipeline output: in DVC, not in git
 
 - [Architecture: services, both agent systems, decisions, failure handling, evaluation plan](docs/architecture.md)
 - [Environment setup on a laptop or a GCP VM, secrets, screenshots](docs/environment.md)
+- [Setup and checks step by step on Windows](setup.md)
 - [Data versions and DVC](docs/data_versioning.md)
+- [Graph retrieval: concepts, communities, the four modes, verification and limits](docs/graph_integration.md)
 - [Memory, context assembly, recovery, DeepSeek](docs/memory.md)
+- [Evidence: logs, sample input and output, recorded runs](docs/evidence/README.md)
 - [The local stack over an existing SQLite corpus, and its verification](docs/local_run.md)
 - [Retrieval example](docs/retrieval_example.md)
 - [The Codex baseline over the same MCP tools](docs/baseline_codex.md)

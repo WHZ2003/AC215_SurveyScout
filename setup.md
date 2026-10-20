@@ -22,10 +22,10 @@ Expected: Docker client and server information, a Compose version, and `linux`.
 
 ## 2. Get the project
 
-For a new installation, clone the integration branch into a new directory:
+For a new installation, clone the `milestone2` branch into a new directory:
 
 ```powershell
-git clone --branch wenhaozhang https://github.com/WHZ2003/AC215_SurveyScout.git
+git clone --branch milestone2 https://github.com/WHZ2003/AC215_SurveyScout.git
 Set-Location AC215_SurveyScout
 ```
 
@@ -45,7 +45,11 @@ if (-not (Test-Path -LiteralPath .env)) {
 }
 ```
 
-Configure these settings privately:
+**Without an API key, keep the defaults of `.env.example`.** `LLM_PROVIDER=auto` and
+`RELEVANCE_PROVIDER=auto` pick the first provider whose key is set and otherwise run every step
+offline, so the whole stack starts and the app works with no key at all.
+
+To use DeepSeek, set `DEEPSEEK_API_KEY` first, then configure these settings privately:
 
 ```dotenv
 LLM_PROVIDER=deepseek
@@ -55,6 +59,9 @@ CARD_PROVIDER=heuristic
 GRAPH_EXTRACTOR=heuristic
 PUBLIC_API_URL=http://localhost:9000
 ```
+
+`LLM_PROVIDER=deepseek` without `DEEPSEEK_API_KEY` stops the API at startup
+(`DEEPSEEK_API_KEY is required`), and the frontend then never starts.
 
 Preserve the existing values for:
 

@@ -33,8 +33,8 @@ reusing it.
 | Container | Reads | Writes |
 |---|---|---|
 | data-collector | nothing | `raw/arxiv/<id>`, `raw/s2/<id>`, and the `LATEST` pointers |
-| data-processor | `raw/arxiv/LATEST` (or `--snapshot <id>`) | `library/`, `processed/`, PostgreSQL, Chroma |
-| mcp-service | `processed/index.json`: the collection, the embedder, the index version | nothing |
+| data-processor | `raw/arxiv/LATEST` (or `--snapshot <id>`) | `library/`, `processed/` (with `index.json` and the concept graph's `graph.json`), PostgreSQL, Chroma |
+| mcp-service | `processed/index.json`: the collection, the embedder, the index version; `processed/graph.json`: the graph version | nothing |
 | api-service | whatever the mcp-service serves; `GET /api/v1/status` reports the versions | nothing |
 
 `GET /api/v1/status` and the MCP tool `library_stats` return the library and index versions in

@@ -1,8 +1,14 @@
 # Evidence
 
-What each file shows. Integration evidence uses Wenhao's existing 15-paper local corpus.
-The inherited Ziheng evidence below uses a different 500-paper corpus; those historical
-results do not describe this integration run.
+What each file shows. The pipeline log is from a fresh clone of the submitted code on the
+500-paper corpus. The graph and memory integration evidence uses Wenhao's 15-paper local
+corpus; the earlier 500-paper review runs predate the graph integration.
+
+## The submitted pipeline, 2026-10-20
+
+| File | What it shows |
+|---|---|
+| [pipeline_run.log](pipeline_run.log) | the whole data pipeline from a fresh clone with no keys (`cp .env.example .env && docker compose up --build`): arXiv collection, Semantic Scholar rate limits and their recovery, library, cards, database, chunks, embeddings, Chroma and the concept graph; a healthy stack after about three minutes |
 
 ## Graph and memory integration, 2026-10-20
 
@@ -19,7 +25,6 @@ results do not describe this integration run.
 
 | File | What it shows |
 |---|---|
-| [pipeline_run.log](pipeline_run.log) | the whole data pipeline from a fresh clone: collection, a Semantic Scholar rate limit and its recovery, library, graph tables, chunks, embeddings, Chroma |
 | [compose_ps.txt](compose_ps.txt) | `make ps` after `make run`: every serving container healthy, both pipeline jobs exited with 0 |
 | [sample/](sample/README.md) | one paper from its arXiv record to the context a model receives: the sample input and output |
 | [../retrieval_example.md](../retrieval_example.md) | one retrieval from query to context, with each retriever's ranks (`make retrieval-example`) |
