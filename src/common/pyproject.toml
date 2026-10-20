@@ -28,4 +28,4 @@ packages = ["surveyscout_common"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=surveyscout_common --cov-report=term-missing"
+addopts = "--cov=surveyscout_common --cov-report=term-missing --cov-fail-under=85"  # a coverage floor, as in L09

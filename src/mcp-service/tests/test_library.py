@@ -15,6 +15,39 @@ def test_search_applies_metadata_filters(library):
     assert [r["arxiv_id"] for r in results] == ["2401.00002"]
 
 
+def test_keyword_search_finds_exact_terms_with_the_same_filters(library):
+    assert [r["arxiv_id"] for r in library.keyword_search("LoRA adapters")] == ["2401.00002"]
+    assert library.keyword_search("LoRA adapters", year_max=2022) == []
+    hit = library.keyword_search("protein diffusion", categories=["q-bio.BM"])[0]
+    assert hit["arxiv_id"] == "2401.00003"
+    assert hit["bm25"] > 0
+    assert hit["snippet"].startswith("Protein Folding with Diffusion")
+
+
+def test_hybrid_search_fuses_both_rankings_and_scores_every_hit(library):
+    results = library.hybrid_search("long context retrieval benchmark", k=3)
+    top = results[0]
+    assert top["arxiv_id"] == "2401.00001"
+    assert top["found_by"] == ["semantic", "keyword"]
+    assert top["ranks"] == {"semantic": 1, "keyword": 1}
+    assert top["score"] == round(2 / 61, 5)
+    assert all(0 <= r["similarity"] <= 1 for r in results)
+    assert [r["score"] for r in results] == sorted((r["score"] for r in results), reverse=True)
+
+
+def test_hybrid_search_filters_and_citation_expansion(library):
+    within = library.hybrid_search("retrieval", k=5, year_min=2023, year_max=2023)
+    assert [r["arxiv_id"] for r in within] == ["2401.00002"]
+    # 2401.00002 cites 2401.00001; filtered out by year, the neighbour must not leak back in
+    expanded = library.hybrid_search("citation graphs", k=1, expand_citations=True)
+    assert [r["arxiv_id"] for r in expanded] == ["2401.00002", "2401.00001"]
+    assert expanded[1]["found_by"] == ["citation"]
+    assert expanded[1]["via"] == "2401.00002"
+    assert isinstance(expanded[1]["similarity"], float)  # scored like every other hit
+    capped = library.hybrid_search("citation graphs", k=1, year_max=2023, expand_citations=True)
+    assert [r["arxiv_id"] for r in capped] == ["2401.00002"]
+
+
 def test_where_clause():
     assert _where(None, None, None) is None
     assert _where(2020, None, None) == {"year": {"$gte": 2020}}

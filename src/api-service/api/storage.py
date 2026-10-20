@@ -161,7 +161,12 @@ class Storage:
             return db.scalar(select(artifacts.c.value).where(artifacts.c.id == key))
 
     def put_source(self, ref: EvidenceRef, text: str) -> None:
-        """Retain immutable source versions and invalidate dependent old memory."""
+        """Retain source versions; only canonical sources can supersede earlier evidence.
+
+        Retrieved snippets are parallel query-dependent views, not revisions of a paper.
+        Comparing their hashes would incorrectly stale another project's memory merely
+        because graph/keyword retrieval selected a different chunk of the same paper.
+        """
         if digest(text) != ref.content_hash:
             raise ValueError("Evidence hash mismatch")
         with self.engine.begin() as db:
@@ -173,6 +178,8 @@ class Storage:
                         value={"ref": ref.model_dump(), "text": text},
                     )
                 )
+            if ref.source_type not in {"abstract", "library_entry"}:
+                return
             for row in db.execute(select(memories)).mappings():
                 m = Memory.model_validate(row["value"])
                 if m.status == "active" and any(

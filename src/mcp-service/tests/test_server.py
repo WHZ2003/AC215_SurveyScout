@@ -36,6 +36,8 @@ def test_tools_are_listed_with_descriptions():
         "filter_papers",
         "get_neighbors",
         "library_stats",
+        "graph_search",
+        "list_communities",
     }
     assert (
         "natural language" in tools["search_papers"].description.lower()
@@ -53,6 +55,17 @@ def test_tools_return_structured_results(served):
     assert len(call("filter_papers", {"category": "cs.CL"}).data) == 1
     assert len(call("get_neighbors", {"arxiv_id": "2401.00002"}).data) == 2
     assert call("library_stats").data["papers"] == 3
+
+
+def test_search_modes(served):
+    hybrid = call("search_papers", {"query": "LoRA adapters", "k": 2}).data
+    assert hybrid[0]["arxiv_id"] == "2401.00002"
+    assert "keyword" in hybrid[0]["found_by"]
+    semantic = call("search_papers", {"query": "LoRA adapters", "mode": "semantic"}).data
+    assert "ranks" not in semantic[0]
+    keyword = call("search_papers", {"query": "LoRA adapters", "mode": "keyword"}).data
+    assert [r["arxiv_id"] for r in keyword] == ["2401.00002"]
+    assert call("search_papers", {"query": "x", "mode": "fuzzy"}).is_error
 
 
 def test_errors_reach_the_agent_as_tool_errors(served):

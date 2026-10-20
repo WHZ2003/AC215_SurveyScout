@@ -80,6 +80,9 @@ services:
       CHUNK_METHOD: ${CHUNK_METHOD:-recursive}
       CHUNK_SIZE: ${CHUNK_SIZE:-1000}
       CHUNK_OVERLAP: ${CHUNK_OVERLAP:-100}
+      GRAPH_EXTRACTOR: ${GRAPH_EXTRACTOR:-heuristic}
+      GRAPH_MAX_DF_RATIO: ${GRAPH_MAX_DF_RATIO:-0.1}
+      GRAPH_NEIGHBORS: ${GRAPH_NEIGHBORS:-10}
       CARD_PROVIDER: ${CARD_PROVIDER:-heuristic}
       CARD_LIMIT: ${CARD_LIMIT:-}
     volumes:
@@ -120,14 +123,13 @@ services:
 
   api-service:
     build:
-      context: .
-      dockerfile: src/api-service/Dockerfile
-      target: runtime
+      context: ./src/api-service
     environment:
       MCP_URL: http://mcp-service:8080/mcp
       MEMORY_DATABASE_URL: postgresql+psycopg://surveyscout:${POSTGRES_PASSWORD:-surveyscout}@postgres:5432/surveyscout
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       DEEPSEEK_MAX_OUTPUT_TOKENS: ${DEEPSEEK_MAX_OUTPUT_TOKENS:-2048}
       DEEPSEEK_CONTEXT_WINDOW: ${DEEPSEEK_CONTEXT_WINDOW:-1048576}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -145,6 +147,8 @@ services:
     depends_on:
       mcp-service:
         condition: service_healthy
+      postgres:
+        condition: service_healthy  # the review memory lives in PostgreSQL too
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9000/health')"]
       interval: 5s
@@ -161,21 +165,31 @@ services:
     depends_on:
       api-service:
         condition: service_healthy
+    healthcheck:  # busybox wget: the alpine image has no curl
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
-  # A tool, not part of `up`: `docker compose run --rm data-versioning` (or make data-version)
+  # Tools, not part of `up` (profile "tools"); each is a one-off `docker compose run --rm`.
+  # One query through the running API, saved as MS2 evidence (make retrieval-example)
   retrieval-example:
     profiles: ["tools"]
     build:
-      context: .
-      dockerfile: src/api-service/Dockerfile
-      target: verification
+      context: ./src/api-service
     command: ["python", "/checks/retrieval_example.py"]
     environment:
       API_BASE_URL: http://api-service:9000
       OUTPUT_DIR: /evidence
+      SURVEYSCOUT_CONTAINER: "1"
     volumes:
+      - ./scripts:/checks:ro
       - ./docs:/evidence
+    depends_on:
+      api-service:
+        condition: service_healthy
 
+  # A shell with DVC, the repository and the service account key (make data-version)
   data-versioning:
     profiles: ["tools"]
     build:

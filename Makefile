@@ -10,7 +10,7 @@ export UV_LOCKED := 1
 
 .DEFAULT_GOAL := help
 .PHONY: help setup lock run up down logs ps pipeline retrieval-example data-version local local-down verify-memory \
-        test fmt fmt-check lint lint-config check-fast check clean
+        test test-images fmt fmt-check lint lint-config check-fast check clean
 
 help: ## list the targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -50,8 +50,8 @@ pipeline: ## only the data pipeline: collect, then process (the databases start 
 	docker compose run --rm --build data-collector
 	docker compose run --rm --build --no-deps data-processor
 
-retrieval-example: ## run one query through the running API and save it as MS2 evidence
-	docker compose run --rm --build --no-deps retrieval-example
+retrieval-example: ## run one query through the API and save it as MS2 evidence (starts the stack if needed)
+	docker compose run --rm --build retrieval-example
 
 local: ## containerized app using the existing local SQLite/Chroma corpus
 	docker compose -f docker-compose.local.yml up --build --detach --wait
@@ -69,6 +69,13 @@ data-version: ## a shell with DVC, the repo and the service account key (docs/da
 test: ## every test suite; hermetic: no network, no keys, no running services
 	@for s in $(PYTHON_SERVICES); do echo "== $$s"; (cd $$s && uv run pytest -q -p no:cacheprovider) || exit 1; done
 	uv run --group test pytest -q -p no:cacheprovider tests
+
+test-images: ## the same suites inside each service's dev image: only Docker needed (L09)
+	@for s in data-collector data-processor mcp-service; do echo "== $$s"; \
+		docker build -q --target dev -t surveyscout-$$s-dev -f src/$$s/Dockerfile src >/dev/null && \
+		docker run --rm surveyscout-$$s-dev || exit 1; done
+	@echo "== api-service"; docker build -q --target dev -t surveyscout-api-service-dev src/api-service >/dev/null && \
+		docker run --rm surveyscout-api-service-dev
 
 fmt: ## format the Python code, one way, no arguments
 	uv run --group lint ruff format src tests

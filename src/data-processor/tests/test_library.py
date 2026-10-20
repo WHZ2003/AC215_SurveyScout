@@ -42,6 +42,21 @@ def test_cards_survive_a_rebuild_and_change_the_version(data_dir):
     assert read_manifest(data_dir / "library") == second
 
 
+def test_an_unchanged_library_keeps_its_version_on_a_later_run(data_dir):
+    first = library.build_library(data_dir)
+    again = library.build_library(data_dir)
+    assert again.version_id == first.version_id
+    assert again.created_at == first.created_at  # not re-dated: nothing changed
+
+
+def test_a_missing_paper_file_is_rebuilt(data_dir):
+    first = library.build_library(data_dir)
+    (data_dir / "library" / "papers" / "2401.00001.md").unlink()
+    again = library.build_library(data_dir)
+    assert (data_dir / "library" / "papers" / "2401.00001.md").exists()
+    assert again.files == first.files
+
+
 def test_citations_for_another_snapshot_are_ignored(data_dir):
     manifest_path = data_dir / "raw" / "s2" / "s2-test" / "manifest.json"
     manifest_path.write_text(manifest_path.read_text().replace('"arxiv-test"', '"arxiv-other"'))

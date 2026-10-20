@@ -6,7 +6,7 @@ the Codex baseline (docs/baseline_codex.md), or an MCP inspector.
 """
 
 import logging
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastmcp import FastMCP
 from pydantic import Field
@@ -19,10 +19,11 @@ from mcp_server.settings import Settings
 log = logging.getLogger("mcp_server")
 
 INSTRUCTIONS = """Tools over a library of arXiv papers (title, abstract, metadata, a summary card,
-and citation links). Use search_papers for concepts phrased in natural language, grep_papers for
-exact terms, names, acronyms or ids, filter_papers to restrict by category, author or year, and
-get_neighbors to follow citations. Read a paper's full entry with read_paper before relying on it.
-Cite papers by their arxiv_id."""
+and citation links). Use search_papers for a topic: hybrid combines meaning and exact words;
+mode=graph also matches concepts and follows one graph hop. list_communities lists graph topics.
+grep_papers for exact terms, names, acronyms or ids in the full entries, filter_papers to restrict
+by category, author or year, and get_neighbors to follow citations. Read a paper's full entry with
+read_paper before relying on it. Cite papers by their arxiv_id."""
 
 mcp = FastMCP("SurveyScout Library", instructions=INSTRUCTIONS)
 
@@ -70,9 +71,49 @@ def search_papers(
     categories: Annotated[
         list[str] | None, Field(description="Primary arXiv categories to keep, e.g. ['cs.CL']")
     ] = None,
+    mode: Annotated[
+        Literal["hybrid", "semantic", "keyword", "graph", "vector"],
+        Field(
+            description="hybrid fuses the meaning-based and the word-based rankings; semantic "
+            "uses embeddings only (vector is its legacy alias); keyword uses BM25; graph "
+            "fuses semantic, keyword, concept and one-hop graph signals"
+        ),
+    ] = "hybrid",
+    expand_citations: Annotated[
+        bool,
+        Field(
+            description="hybrid only: also return library papers that cite or are cited by "
+            "the top three hits"
+        ),
+    ] = False,
+    expand_graph: Annotated[bool, Field(description="graph only: expand one graph hop")] = True,
 ) -> list[dict[str, Any]]:
-    """Semantic search: the papers whose title and abstract are closest in meaning to the query."""
-    return get_library().search(query, k, year_min, year_max, categories)
+    """Search with semantic, keyword, hybrid or graph retrieval. Scores retain their own
+    meaning: cosine similarity, BM25 and fused rank score are not probabilities."""
+    return get_library().retrieve(
+        query, k, year_min, year_max, categories, mode, expand_citations, expand_graph
+    )
+
+
+@mcp.tool
+def graph_search(
+    query: str,
+    k: Count = 10,
+    year_min: Year = None,
+    year_max: Year = None,
+    categories: list[str] | None = None,
+    expand: bool = True,
+) -> list[dict[str, Any]]:
+    """Compatibility alias for search_papers(mode=graph), including BM25 and graph provenance."""
+    return get_library().retrieve(
+        query, k, year_min, year_max, categories, mode="graph", expand_graph=expand
+    )
+
+
+@mcp.tool
+def list_communities(k: Annotated[int, Field(ge=1, le=200)] = 20) -> list[dict[str, Any]]:
+    """List linked-paper communities, largest first, labeled by their shared concepts."""
+    return get_library().list_communities(k)
 
 
 @mcp.tool
@@ -102,16 +143,17 @@ def filter_papers(
     year_min: Year = None,
     year_max: Year = None,
     k: Annotated[int, Field(ge=1, le=500)] = 50,
+    community: int | None = None,
 ) -> list[dict[str, Any]]:
     """Select papers by metadata, newest first. Useful before or instead of a search."""
-    return get_library().filter_papers(category, author, year_min, year_max, k)
+    return get_library().filter_papers(category, author, year_min, year_max, k, community)
 
 
 @mcp.tool
 def get_neighbors(
     arxiv_id: Annotated[str, Field(description="The paper to start from")],
     relation: Annotated[
-        str, Field(description="cites (its references), cited_by, or coauthors")
+        str, Field(description="cites, cited_by, coauthors, or related (shared concepts)")
     ] = "cites",
     k: Annotated[int, Field(ge=1, le=500)] = 50,
 ) -> list[dict[str, Any]]:

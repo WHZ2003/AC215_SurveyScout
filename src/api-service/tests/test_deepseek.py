@@ -125,3 +125,26 @@ def test_deepseek_sends_exact_context_bundle_messages(monkeypatch):
             )
 
     assert asyncio.run(call()).reason == "matches"
+
+
+def test_openrouter_serves_the_same_models_with_its_own_reasoning_switch(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_BASE_URL", "https://openrouter.ai/api/v1/")
+    seen = []
+
+    def handler(request):
+        seen.append((str(request.url), json.loads(request.content)))
+        return httpx.Response(200, json=response(model="deepseek/deepseek-v4.1-flash"))
+
+    call, events = invoke(monkeypatch, handler)
+    assert asyncio.run(call()).probability == 0.8
+    url, payload = seen[0]
+    assert url == "https://openrouter.ai/api/v1/chat/completions"
+    assert payload["reasoning"] == {"enabled": False} and "thinking" not in payload
+    assert payload["response_format"] == {"type": "json_object"}
+
+
+def test_any_other_endpoint_is_refused(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "secret-test-token")
+    monkeypatch.setenv("DEEPSEEK_BASE_URL", "https://example.com/v1")
+    with pytest.raises(ValueError, match="official endpoint or OpenRouter"):
+        DeepSeekLLM("deepseek-flash")

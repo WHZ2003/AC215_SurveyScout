@@ -27,4 +27,4 @@ package = false # an application served by uvicorn, not a library
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=api --cov-report=term-missing"
+addopts = "--cov=api --cov-report=term-missing --cov-fail-under=85"  # a coverage floor, as in L09

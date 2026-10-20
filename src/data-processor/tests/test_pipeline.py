@@ -30,6 +30,18 @@ def test_all_runs_every_stage_and_is_idempotent(settings):
     assert collection.metadata["embedder"] == "hashing-256"
 
 
+def test_semantic_chunks_record_the_model_that_cut_them(settings):
+    from dataclasses import replace
+
+    semantic = replace(settings, chunk_method="semantic")
+    assert cli.main(["all"], settings=semantic) == 0
+    chunks = indexing._read_stage(semantic.processed_dir / "chunks-semantic.json")
+    assert chunks.params["embedder"] == "hashing-256"
+    stage = indexing._read_stage(semantic.processed_dir / indexing.INDEX_FILE)
+    assert stage.params["collection"] == "papers-semantic-hashing-256"
+    assert stage.counts["chunks"] >= 3
+
+
 def test_cards_none_and_help(settings, capsys):
     assert cli.main(["build-library"], settings=settings) == 0
     assert cli.main(["cards", "--provider", "none"], settings=settings) == 0

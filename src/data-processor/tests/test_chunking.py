@@ -1,6 +1,6 @@
 import pytest
 
-from processor.chunking import char_split, recursive_split, split
+from processor.chunking import char_split, recursive_split, semantic_split, split
 
 TEXT = ("Retrieval matters. " * 30).strip()
 
@@ -56,5 +56,33 @@ def test_recursive_split_prefers_paragraphs():
 
 def test_split_by_name():
     assert split("abc", "char", 2, 0) == ["ab", "c"]
-    with pytest.raises(ValueError, match="Unknown chunk method"):
+    with pytest.raises(ValueError, match="needs an embedding model"):
         split("abc", "semantic", 2, 0)
+    with pytest.raises(ValueError, match="Unknown chunk method"):
+        split("abc", "sentences", 2, 0)
+
+
+def topic_vectors(texts):
+    """A stand-in embedding model: one direction for cheese, another for rockets."""
+    return [[1.0, 0.0] if "cheese" in t else [0.0, 1.0] for t in texts]
+
+
+CHEESE_THEN_ROCKETS = (
+    "Brie is a soft cheese. Aged cheese has more flavour. Goat cheese is tangy. "
+    "Rockets need thrust. Orbits need speed. Fuel is heavy."
+)
+
+
+def test_semantic_split_cuts_where_the_topic_moves():
+    chunks = semantic_split(CHEESE_THEN_ROCKETS, topic_vectors, size=500, overlap=0, buffer=0)
+    assert chunks == [
+        "Brie is a soft cheese. Aged cheese has more flavour. Goat cheese is tangy.",
+        "Rockets need thrust. Orbits need speed. Fuel is heavy.",
+    ]
+
+
+def test_semantic_split_keeps_the_size_limit_and_short_texts_whole():
+    chunks = semantic_split(CHEESE_THEN_ROCKETS, topic_vectors, size=40, overlap=0, buffer=0)
+    assert all(len(chunk) <= 40 for chunk in chunks)
+    assert not any("cheese" in c and "Rockets" in c for c in chunks)  # never across the cut
+    assert semantic_split("One sentence. Two.", topic_vectors, 100, 0) == ["One sentence. Two."]

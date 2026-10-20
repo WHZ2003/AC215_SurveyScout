@@ -18,9 +18,8 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "http://127.0.0.1:19100"
-OUT = (
-    Path(os.environ.get("OUTPUT_DIR", ROOT / "docs/evidence"))
-    / "container_memory_verification.json"
+OUT = Path(os.environ.get("OUTPUT_DIR", ROOT / "docs/evidence")) / os.environ.get(
+    "VERIFY_OUTPUT_FILE", "container_memory_verification.json"
 )
 
 
@@ -44,7 +43,10 @@ def main() -> None:
         "at": datetime.now(UTC).isoformat(),
         "mode": "real_deepseek_and_mcp",
         "runtime": "container_uv_locked",
-        "limits": {"runs": 3, "max_api_attempts_per_run": 6},
+        "limits": {
+            "runs": 3,
+            "max_api_attempts_per_run": int(os.environ.get("VERIFY_MAX_ATTEMPTS", "6")),
+        },
         "runs": [],
     }
     child = None
@@ -109,8 +111,9 @@ def main() -> None:
                 "max_rounds": 1,
                 "max_cards": 1,
                 "k_per_query": 3,
-                "max_llm_calls": 5,
-                "max_api_attempts": 6,
+                "max_llm_calls": int(os.environ.get("VERIFY_MAX_CALLS", "5")),
+                "max_api_attempts": evidence["limits"]["max_api_attempts_per_run"],
+                "retrieval": os.environ.get("VERIFY_RETRIEVAL_MODE", "hybrid"),
                 "constraints": {
                     "evidence_policy": (
                         "Describe abstract-level evidence only; do not invent full-text results."
@@ -139,6 +142,14 @@ def main() -> None:
             ).status_code
             first = wait_run(client, run_id)
             evidence["runs"].append(first)
+            if config["retrieval"] == "graph":
+                if not first["retrieval_version"]:
+                    raise RuntimeError("Graph version was not checkpointed")
+                if not first["cards"] or not any(
+                    "graph" in card["retrieval_signals"] or "concept" in card["retrieval_signals"]
+                    for card in first["cards"]
+                ):
+                    raise RuntimeError("No accepted card carries actual graph/concept provenance")
             if (
                 first["status"] != "done"
                 or not first["report"]["sections"]

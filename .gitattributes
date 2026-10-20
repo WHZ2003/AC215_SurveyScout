@@ -1,0 +1,4 @@
+# Linux containers and yamllint require LF even in a Windows checkout.
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf

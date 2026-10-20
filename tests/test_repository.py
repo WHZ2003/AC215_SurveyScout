@@ -90,8 +90,9 @@ def test_local_core_and_verification_share_locked_container_environments():
         assert "uv sync --locked" in text
         assert "UV_PROJECT_ENVIRONMENT=/opt/venv" in text
         assert "pip install" not in text and "python -m venv" not in text
-    assert services["verify-memory"]["build"]["target"] == "verification"
-    assert services["api-service"]["build"]["target"] == "runtime"
+    # Checks run in the API's own image, with the scripts mounted read-only rather than baked in
+    assert services["verify-memory"]["build"] == services["api-service"]["build"]
+    assert "./scripts:/checks:ro" in services["verify-memory"]["volumes"]
     assert "profiles" not in services["api-service"]
     assert services["verify-memory"]["profiles"] == ["verify"]  # paid test never runs on up
     assert not services["verify-memory"].get("ports")  # child API stays private
@@ -110,11 +111,20 @@ def test_local_container_restart_retains_existing_state_and_corpus():
         assert not any(".env" in v for v in service.get("volumes", [])), name
 
 
+def test_local_graph_bootstrap_is_additive_and_uses_the_uv_processor():
+    graph = LOCAL["services"]["graph-index"]
+    assert graph["command"] == ["graph", "--extractor", "heuristic"]
+    assert graph["build"] == LOCAL["services"]["data-processor"]["build"]
+    assert "./data:/data" in graph["volumes"]
+    assert LOCAL["services"]["mcp-service"]["depends_on"]["graph-index"] == {
+        "condition": "service_completed_successfully"
+    }
+
+
 def test_root_build_excludes_credentials_host_environments_and_runtime_data():
     ignored = set((ROOT / ".dockerignore").read_text().splitlines())
     assert {".env", ".env.*", ".local", ".venv", "data", ".git", "**/node_modules"} <= ignored
-    text = (ROOT / "src/api-service/Dockerfile").read_text()
-    assert "COPY --chown=app:app src/api-service/ ./" in text
+    assert COMPOSE["services"]["api-service"]["build"] == {"context": "./src/api-service"}
     for module in [
         "api/storage.py",
         "api/memory.py",
@@ -122,6 +132,27 @@ def test_root_build_excludes_credentials_host_environments_and_runtime_data():
         "api/harness/workflow.py",
     ]:
         assert (ROOT / "src/api-service" / module).is_file()
+
+
+def stages(dockerfile: Path) -> dict[str, str]:
+    """The text of each named stage of a Dockerfile, in order."""
+    parts = re.split(r"(?m)^FROM ", dockerfile.read_text())[1:]
+    return {re.match(r"\S+ AS (\S+)", part).group(1): part for part in parts}
+
+
+def test_python_images_build_with_uv_and_ship_without_it():
+    """L04 multi-stage builds and L09's two images from one lockfile, for every Python service."""
+    for service in ["data-collector", "data-processor", "mcp-service", "api-service"]:
+        named = stages(ROOT / "src" / service / "Dockerfile")
+        assert list(named)[-3:] == ["build", "dev", "run"], service  # run is the default target
+        build, run = named["build"], named["run"]
+        # dependencies from the lockfile first, the code after: a code edit keeps the cached layer
+        assert build.index("uv sync --locked --no-dev --no-install-project") < build.index(
+            f"COPY {'.' if service == 'api-service' else service} ./"
+        ), service
+        assert "uv" not in re.findall(r"(?m)^COPY --from=(\S+)", run), service
+        assert "COPY --from=build /opt/venv /opt/venv" in run, service
+        assert "USER 1000:1000" in run, service  # never root (L02)
 
 
 def test_secrets_are_never_in_the_repository():

@@ -1,11 +1,18 @@
 """The planner: split the question into subtopics with queries, and re-plan from coverage only.
 
-The re-planner never sees a paper, only the coverage table (context.planner_view), so it decides
-where to search next from what is missing rather than from what it has already read.
+The re-planner never sees a paper's text, only the coverage table (context.planner_view) with
+the ids and titles of the papers each subtopic accepted, so it decides where to search next from
+what is missing rather than from what it has already read.
+
+Besides new queries, the re-planner may choose another library tool for a gap (a lead): grep for
+an exact term, or follow the citations of an accepted paper. The model picks the tool; the
+harness checks the lead (a known tool, a known paper, a sane argument) before it is queued, and
+runs it under the same year and category limits as every search (L07: the action boundary).
 """
 
 import re
 from collections.abc import Awaitable, Callable
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -85,18 +92,74 @@ class SubtopicUpdate(BaseModel):
     done: bool = Field(default=False, description="Covered well enough: search it no more")
 
 
+LeadTool = Literal["grep", "cites", "cited_by"]
+LEAD_TOOLS: dict[str, str] = {  # lead tool -> the MCP tool that runs it
+    "grep": "grep_papers",
+    "cites": "get_neighbors",
+    "cited_by": "get_neighbors",
+}
+MAX_TERM = 80
+
+
+class Lead(BaseModel):
+    """Another library tool for one subtopic, chosen by the re-planner."""
+
+    subtopic_id: str
+    tool: LeadTool = Field(
+        description="grep: papers whose library entry contains an exact term; cites: the papers "
+        "an accepted paper cites; cited_by: the papers that cite an accepted paper"
+    )
+    argument: str = Field(
+        description="for grep, the exact term (an acronym, a benchmark or method name); for "
+        "cites and cited_by, the arXiv id of a paper the table lists as accepted"
+    )
+
+
 class ReplanDraft(BaseModel):
     """The model's next step, decided from the coverage table alone."""
 
     updates: list[SubtopicUpdate] = Field(default_factory=list)
+    leads: list[Lead] = Field(default_factory=list, max_length=4)
     stop: bool = Field(description="True when every subtopic is covered or exhausted")
 
 
 REPLAN_INSTRUCTIONS = (
     "You steer a literature search. You see only a coverage table. For each subtopic that is "
-    "still under-covered, propose up to two new queries that differ from the ones tried. Mark a "
-    "subtopic done when its last round found little that is new. Set stop when all are done."
+    "still under-covered, propose up to two new queries that differ from the ones tried. Where a "
+    "query is unlikely to find what is missing, you may add a lead instead: grep for an exact "
+    "term, or follow the citations (cites, cited_by) of a paper the table lists as accepted. Mark "
+    "a subtopic done when its last round found little that is new. Set stop when all are done."
 )
+
+
+def lead_query(tool: str, argument: str) -> str:
+    """How a lead waits in a subtopic's queue and shows in its tried list: 'tool: argument'."""
+    return f"{tool}: {argument}"
+
+
+def parse_lead(query: str) -> tuple[str, str] | None:
+    """The (tool, argument) of a queued lead, or None for a plain search query."""
+    tool, separator, argument = query.partition(": ")
+    return (tool, argument) if separator and tool in LEAD_TOOLS else None
+
+
+def checked_leads(state: RunState, leads: list[Lead]) -> list[tuple[Subtopic, str]]:
+    """Keep the leads the harness can run: a known subtopic, a sane term, an accepted paper."""
+    by_id = {s.id: s for s in state.subtopics}
+    accepted = {c.arxiv_id for c in state.cards}
+    kept = []
+    for lead in leads:
+        sub, argument = by_id.get(lead.subtopic_id), lead.argument.strip()
+        if sub is None or sub.sparse:
+            continue
+        if lead.tool == "grep" and not 2 <= len(argument) <= MAX_TERM:
+            continue
+        if lead.tool != "grep" and argument not in accepted:
+            continue  # only the citations of papers the review already accepted
+        query = lead_query(lead.tool, argument)
+        if query not in sub.tried and query not in sub.queries:
+            kept.append((sub, query))
+    return kept
 
 
 def keywords(text: str) -> str:
@@ -167,5 +230,8 @@ async def replan(state: RunState, ask: Ask | None) -> bool:  # True: search anot
             sub.sparse = True
             sub.queries.clear()
         else:
-            sub.queries.extend(_dedupe(update.new_queries, sub.tried + sub.queries))
+            plain = [q for q in update.new_queries if parse_lead(q) is None]
+            sub.queries.extend(_dedupe(plain, sub.tried + sub.queries))
+    for sub, query in checked_leads(state, draft.leads):
+        sub.queries.append(query)
     return not draft.stop and any(s.queries for s in state.subtopics)

@@ -1,6 +1,7 @@
 """Checkpointed state machine; every workflow LLM call uses ContextBuilder."""
 
 import asyncio
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -27,15 +28,56 @@ from api.harness.llm import (
 )
 from api.harness.relevance import (
     ADJUDICATION_INSTRUCTIONS,
+    BATCH_ADJUDICATION_INSTRUCTIONS,
+    BATCH_RELEVANCE_INSTRUCTIONS,
     RELEVANCE_INSTRUCTIONS,
+    TOPIC_RELEVANCE_INSTRUCTIONS,
     Adjudication,
+    BatchAdjudication,
+    BatchScreen,
     RelevanceDecider,
     RelevanceJudgement,
+    TopicJudgements,
+    adjudication_view,
+    batch_view,
+    quotes,
     route,
+    topic_view,
 )
 from api.library_client import LibraryClient
 from api.memory import Memory, canonical, digest, evidence
 from api.storage import Storage
+
+MAX_BATCH_PAIRS = 40  # (paper, subtopic) pairs per batch call: keeps the answer short
+_FIELD = re.compile(r"^- (year|primary_category): (.*)$", re.MULTILINE)
+
+
+def entry_fields(entry: str) -> dict[str, Any]:
+    """Title, year, category and abstract of a library entry, as a search result carries them."""
+    lines = entry.splitlines()
+    title = lines[0].removeprefix("# ").strip() if lines else ""
+    found = dict(_FIELD.findall(entry))
+    year = found.get("year", "")
+    abstract = re.search(r"^## Abstract\s*\n(.*?)(?=^## |\Z)", entry, re.MULTILINE | re.DOTALL)
+    snippet = f"{title}\n\n{abstract.group(1).strip()}" if abstract else title
+    return {
+        "title": title,
+        "year": int(year) if year.isdigit() else None,
+        "primary_category": found.get("primary_category"),
+        "snippet": snippet[:1000],
+    }
+
+
+def quoted(source: dict | None, prompt: str) -> dict | None:
+    """A stored source for a context; its text only when the task material does not carry it.
+
+    The relevance prompt already shows the snippet and the carder prompt the whole library
+    entry, so repeating them as evidence only spends input budget. The reference stays, so the
+    context still records which version of which source the call saw.
+    """
+    if source and source.get("text") and source["text"] in prompt:
+        return {"ref": source["ref"], "text": "(quoted in task_material)"}
+    return source
 
 
 class BudgetExceededError(RuntimeError):
@@ -183,7 +225,9 @@ class Harness:
                         "paper_id": paper_id,
                         "subtopic_id": subtopic_id,
                         "evidence_refs": ref_list,
-                        "evidence": [self.storage.source(r.evidence_id) for r in ref_list],
+                        "evidence": [
+                            quoted(self.storage.source(r.evidence_id), prompt) for r in ref_list
+                        ],
                         "schema_instructions": schema_instructions(schema)
                         if isinstance(self.llm, DeepSeekLLM)
                         else "",
@@ -224,6 +268,21 @@ class Harness:
         """Validate current source versions before reusing historical findings."""
         self.state.budget.tool_calls += 1
         stats = await self.library.call("library_stats", {})
+        # Retrieval topology and source evidence have different lifecycles. Adding a graph
+        # must not revoke valid project findings made against the same papers in hybrid mode.
+        if self.config.retrieval == "graph":
+            graph_version = stats.get("graph_version")
+            if not stats.get("graph_available") or not graph_version:
+                raise ProviderError("Graph index is not ready; run the graph-index container")
+            if self.state.retrieval_version not in {None, graph_version}:
+                raise ProviderError("Graph snapshot changed; start a new run")
+            self.state.retrieval_version = graph_version
+        stats = {
+            k: v
+            for k, v in stats.items()
+            if k
+            not in {"graph_version", "graph_available", "concepts", "graph_links", "communities"}
+        }
         version = digest(canonical(stats))
         if self.state.source_version == "unknown":
             self.state.source_version = version
@@ -267,16 +326,19 @@ class Harness:
 
     async def search(self, subtopic: Subtopic, query: str) -> list[Paper]:
         """Return a durable candidate queue before any screening begins."""
-        args = {"query": query, "k": self.config.k_per_query}
-        if self.config.year_max is not None:
-            args["year_max"] = self.config.year_max
-        if self.config.categories:
-            args["categories"] = self.config.categories
-        results = await self.tool(
-            "search_papers",
-            operation=f"search:{self.state.round_number}:{subtopic.id}:{query}",
-            **args,
-        )
+        if planner.parse_lead(query):
+            results = await self.follow_lead(subtopic, query)
+        else:
+            args = {"query": query, "k": self.config.k_per_query, "mode": self.config.retrieval}
+            if self.config.year_max is not None:
+                args["year_max"] = self.config.year_max
+            if self.config.categories:
+                args["categories"] = self.config.categories
+            results = await self.tool(
+                "search_papers",
+                operation=f"search:{self.state.round_number}:{subtopic.id}:{query}",
+                **args,
+            )
         seen = set(self.state.seen_by_subtopic.get(subtopic.id, []))
         existing = {c.arxiv_id for c in self.state.cards}
         results = {
@@ -293,29 +355,147 @@ class Harness:
                 snippet=r.get("snippet") or "",
                 similarity=float(r.get("similarity") or 0),
                 found_by=query,
+                retrieval_signals=r.get("signals") or r.get("found_by") or [],
+                matched_concepts=r.get("concepts") or [],
+                related_to=r.get("related_to") or [],
                 subtopic_id=subtopic.id,
             )
             for r in results.values()
         ]
 
+    async def follow_lead(self, subtopic: Subtopic, query: str) -> list[dict[str, Any]]:
+        """Run a lead the re-planner chose: grep a term, or follow an accepted paper's citations.
+
+        The papers it reaches are read from the library and kept only inside the run's year and
+        category limits, the same limits search_papers applies, so a lead cannot leak a paper
+        published after year_max. They have no query similarity: the relevance step decides.
+        """
+        tool, argument = planner.parse_lead(query) or ("", "")
+        operation = f"lead:{self.state.round_number}:{subtopic.id}:{query}"
+        k = self.config.k_per_query
+        if tool == "grep":
+            hits = await self.tool(
+                "grep_papers", operation=operation, pattern=re.escape(argument), k=k
+            )
+        else:
+            hits = await self.tool(
+                "get_neighbors", operation=operation, arxiv_id=argument, relation=tool, k=k
+            )
+            hits = [h for h in hits if h.get("in_library", True)]
+        results = []
+        for hit in hits:
+            entry = await self.tool("read_paper", arxiv_id=hit["arxiv_id"])
+            fields = entry_fields(entry)
+            year, category = fields["year"], fields["primary_category"]
+            if self.config.year_max is not None and (year is None or year > self.config.year_max):
+                continue
+            if self.config.categories and category not in self.config.categories:
+                continue
+            results.append({"arxiv_id": hit["arxiv_id"], **fields, "similarity": 0.0})
+        self.state.log("lead", f"{subtopic.name}: {query} -> {len(results)} papers", query=query)
+        return results
+
     async def screen_one(self, sub: Subtopic, paper: Paper) -> None:
-        """Screening and card generation have separate safe boundaries."""
+        """Decide every open (subtopic, paper) pair, then card the paper once if a topic wants it.
+
+        A multi-topic decider (Jev, the LLM) judges the paper against every subtopic that has
+        no decision for it yet, in one call. The paper then counts as a candidate of each of
+        those subtopics, so their own queries do not screen it again, and it joins every topic
+        it fits whichever query found it. Screening and carding keep separate safe boundaries.
+        """
         state, key = self.state, paper.arxiv_id
-        decision_key = canonical([sub.id, key])
         existing = next((c for c in state.cards if c.arxiv_id == key), None)
         if existing is None and len(state.cards) >= self.config.max_cards:
             return  # Unique-card cap; existing cards may still acquire other topic memberships.
-        snippet = EvidenceRef(
-            evidence_id=digest(key + "snippet" + digest(paper.snippet)),
-            paper_id=key,
-            source_type="snippet",
-            content_hash=digest(paper.snippet),
-            locator=f"retrieved_snippet:characters:0-{len(paper.snippet)}",
-            source_kind="mixed",
-        )
-        self.storage.put_source(snippet, paper.snippet)
-        if decision_key not in state.decisions:
-            reason = "Retrieval similarity threshold"
+        snippet = self.snippet_ref(paper)
+        topics = [sub]
+        if self.decider.multi_topic:  # also topics a batch screen already decided for this paper
+            topics += [
+                t
+                for t in state.subtopics
+                if t.id != sub.id
+                and (
+                    canonical([t.id, key]) in state.decisions
+                    or key not in state.seen_by_subtopic.get(t.id, [])
+                )
+            ]
+        open_topics = [t for t in topics if canonical([t.id, key]) not in state.decisions]
+        if open_topics:
+            judged = await self.judge(open_topics, paper, snippet)
+            for topic in open_topics:
+                await self.settle(topic, paper, snippet, *judged[topic.id])
+            for topic in open_topics:  # now a candidate of each judged topic
+                seen = state.seen_by_subtopic.setdefault(topic.id, [])
+                if key not in seen:
+                    seen.append(key)
+                    topic.retrieved += 1
+            self.save()
+        accepted = []
+        for topic in topics:
+            decision = state.decisions[canonical([topic.id, key])]
+            self.storage.write_memory(
+                Memory(
+                    project_id=state.project_id,
+                    origin_run_id=state.run_id,
+                    memory_type="decision",
+                    content=canonical({"paper_id": key, **decision}),
+                    scope={
+                        "question_hash": digest(self.config.question),
+                        "paper_id": key,
+                        "subtopic": topic.id,
+                    },
+                    source_kind="event",
+                    source_version=state.source_version,
+                    evidence_refs=[snippet],
+                )
+            )
+            if decision["include"]:
+                accepted.append(topic)
+        if not accepted:
+            if existing is None and key not in state.rejected:
+                state.rejected.append(key)
+            return
+        if key in state.rejected:
+            state.rejected.remove(key)
+        card = existing
+        if card is None:
+            first = accepted[0]
+            entry = await self.tool("read_paper", arxiv_id=key)
+            refs = self.register_entry(key, entry)
+            card = await carder.make_card(
+                self.config.question,
+                first,
+                paper,
+                Verdict.model_validate(state.decisions[canonical([first.id, key])]["verdict"]),
+                entry,
+                self.ask_for("carder", "card:" + key, paper_id=key, refs=refs),
+            )
+            card.evidence_refs = refs
+            card.subtopic_ids = []
+            card.source_kind = (
+                "derived_summary"
+                if card.card_source in {"snippet", "library:heuristic", "library:unknown"}
+                else "model_summary"
+            )
+            state.cards.append(card)
+        elif not card.subtopic_ids:
+            card.subtopic_ids = [card.subtopic_id]
+        for topic in accepted:
+            if topic.id not in card.subtopic_ids:
+                card.subtopic_ids.append(topic.id)
+        self.refresh_coverage()
+        self.save()
+        if existing is None:
+            self.record_finding(card)
+
+    async def judge(
+        self, topics: list[Subtopic], paper: Paper, snippet: EvidenceRef
+    ) -> dict[str, tuple[float, str, str]]:  # subtopic id -> (probability, reason, evidence)
+        """The relevance probability of the paper for each topic: one call for all of them."""
+        key = paper.arxiv_id
+        if len(topics) == 1:
+            sub = topics[0]
+            decision_key = canonical([sub.id, key])
             if self.decider.name.startswith("llm:"):
                 judgement = await self.ask_for(
                     "relevance",
@@ -329,105 +509,248 @@ class Harness:
                     + f"\nSubtopic: {sub.name}: {sub.description}",
                     RelevanceJudgement,
                 )
-                probability, reason = judgement.probability, judgement.reason
-            else:
+                return {sub.id: (judgement.probability, judgement.reason, judgement.evidence)}
 
-                async def decide() -> float:
-                    question = (
-                        f"{self.config.question}\nTarget subtopic: {sub.name}: {sub.description}"
-                    )
-                    return (await self.decider.probabilities(question, [paper]))[0]
+            async def decide() -> float:
+                question = f"{self.config.question}\nTarget subtopic: {sub.name}: {sub.description}"
+                return (await self.decider.probabilities(question, [paper]))[0]
 
-                probability = await self.operation("screen:" + decision_key, decide)
-            verdict = Verdict(
-                arxiv_id=key,
-                probability=probability,
-                route=route(probability, self.config),
-                decided_by=self.decider.name,
+            probability = await self.operation("screen:" + decision_key, decide)
+            return {sub.id: (probability, "Retrieval similarity threshold", "")}
+        ids = [t.id for t in topics]
+        operation = canonical([key, ids])
+        if self.decider.name.startswith("llm:"):
+            result = await self.ask_for(
+                "relevance", "relevance_topics:" + operation, paper_id=key, refs=[snippet]
+            )(
+                TOPIC_RELEVANCE_INSTRUCTIONS,
+                topic_view(self.config.question, topics, paper),
+                TopicJudgements,
             )
-            include = verdict.route == "accept"
-            if verdict.route == "adjudicate":
-                if self.llm:
-                    decision = await self.ask_for(
-                        "relevance",
-                        "adjudicate:" + decision_key,
-                        paper_id=key,
-                        refs=[snippet],
-                        subtopic_id=sub.id,
-                    )(
-                        ADJUDICATION_INSTRUCTIONS,
-                        relevance_view(self.config.question, paper)
-                        + f"\nSubtopic: {sub.name}: {sub.description}",
-                        Adjudication,
-                    )
-                    include, reason = decision.include, decision.reason
-                else:
-                    include = (
-                        probability
-                        >= (self.config.accept_threshold + self.config.reject_threshold) / 2
-                    )
-            state.decisions[decision_key] = {
-                "include": include,
-                "reason": reason,
-                "question_hash": digest(self.config.question),
-                "subtopic": sub.id,
-                "verdict": verdict.model_dump(),
-                "source_version": state.source_version,
+            given = {
+                j.subtopic_id: (j.probability, j.reason, j.evidence) for j in result.judgements
             }
-            state.budget.relevance_calls += 1
-            self.save()
-        decision = state.decisions[decision_key]
-        self.storage.write_memory(
-            Memory(
-                project_id=state.project_id,
-                origin_run_id=state.run_id,
-                memory_type="decision",
-                content=canonical({"paper_id": key, **decision}),
-                scope={
-                    "question_hash": digest(self.config.question),
-                    "paper_id": key,
-                    "subtopic": sub.id,
-                },
-                source_kind="event",
-                source_version=state.source_version,
-                evidence_refs=[snippet],
-            )
+            missing = [i for i in ids if i not in given]
+            if missing:
+                self.state.log(
+                    "screen_gap",
+                    "The model left subtopics unjudged; they count as not supported.",
+                    paper=key,
+                    subtopics=missing,
+                )
+            gap = (0.0, "No judgement returned for this subtopic", "")
+            return {i: given.get(i, gap) for i in ids}
+
+        async def decide_all() -> list[float]:
+            return await self.decider.topic_probabilities(self.config.question, topics, paper)
+
+        probabilities = await self.operation("screen_topics:" + operation, decide_all)
+        return {i: (p, "Jev noul probability", "") for i, p in zip(ids, probabilities, strict=True)}
+
+    async def settle(
+        self,
+        sub: Subtopic,
+        paper: Paper,
+        snippet: EvidenceRef,
+        probability: float,
+        reason: str,
+        evidence: str = "",
+    ) -> None:
+        """Route one pair's probability: accept, reject, or adjudicate the uncertain middle."""
+        key = paper.arxiv_id
+        decision_key = canonical([sub.id, key])
+        probability = self.ground(probability, evidence, paper)
+        verdict = Verdict(
+            arxiv_id=key,
+            probability=probability,
+            route=route(probability, self.config),
+            decided_by=self.decider.name,
         )
-        if not decision["include"]:
-            if existing is None and key not in state.rejected:
-                state.rejected.append(key)
-            return
-        if key in state.rejected:
-            state.rejected.remove(key)
-        if existing is not None:
-            if not existing.subtopic_ids:
-                existing.subtopic_ids = [existing.subtopic_id]
-            if sub.id not in existing.subtopic_ids:
-                existing.subtopic_ids.append(sub.id)
-            self.refresh_coverage()
-            self.save()
-            return
-        entry = await self.tool("read_paper", arxiv_id=key)
-        refs = self.register_entry(key, entry)
-        card = await carder.make_card(
-            self.config.question,
-            sub,
-            paper,
-            Verdict.model_validate(decision["verdict"]),
-            entry,
-            self.ask_for("carder", "card:" + key, paper_id=key, refs=refs),
-        )
-        card.evidence_refs = refs
-        card.subtopic_ids = [sub.id]
-        card.source_kind = (
-            "derived_summary"
-            if card.card_source in {"snippet", "library:heuristic", "library:unknown"}
-            else "model_summary"
-        )
-        state.cards.append(card)
-        self.refresh_coverage()
+        include = verdict.route == "accept"
+        if verdict.route == "adjudicate":
+            if self.llm:
+                decision = await self.ask_for(
+                    "relevance",
+                    "adjudicate:" + decision_key,
+                    paper_id=key,
+                    refs=[snippet],
+                    subtopic_id=sub.id,
+                )(
+                    ADJUDICATION_INSTRUCTIONS,
+                    relevance_view(self.config.question, paper)
+                    + f"\nSubtopic: {sub.name}: {sub.description}",
+                    Adjudication,
+                )
+                evidence = decision.evidence
+                include, reason = decision.include and quotes(evidence, paper), decision.reason
+            else:
+                include = (
+                    probability >= (self.config.accept_threshold + self.config.reject_threshold) / 2
+                )
+        self.record(sub, paper, verdict, include, reason, evidence)
         self.save()
-        self.record_finding(card)
+
+    def ground(self, probability: float, evidence: str, paper: Paper) -> float:
+        """An LLM may accept a pair only with the paper's own words as evidence.
+
+        Without a quote that code finds in the title or snippet, a confident probability drops to
+        the uncertain middle, where the adjudicator, under the same rule, decides. Jev and the
+        offline decider give no quotes, so their probabilities stand.
+        """
+        if not self.decider.name.startswith("llm:"):
+            return probability
+        if probability >= self.config.accept_threshold and not quotes(evidence, paper):
+            return (self.config.accept_threshold + self.config.reject_threshold) / 2
+        return probability
+
+    def record(
+        self,
+        sub: Subtopic,
+        paper: Paper,
+        verdict: Verdict,
+        include: bool,
+        reason: str,
+        evidence: str = "",
+    ) -> None:
+        """Keep one pair's decision in the run state (saved by the caller)."""
+        self.state.decisions[canonical([sub.id, paper.arxiv_id])] = {
+            "include": include,
+            "reason": reason,
+            "evidence": evidence if include else "",
+            "question_hash": digest(self.config.question),
+            "subtopic": sub.id,
+            "verdict": verdict.model_dump(),
+            "source_version": self.state.source_version,
+        }
+        self.state.budget.relevance_calls += 1
+
+    def snippet_ref(self, paper: Paper) -> EvidenceRef:
+        """Store the retrieved snippet as evidence and return its reference."""
+        key = paper.arxiv_id
+        snippet = EvidenceRef(
+            evidence_id=digest(key + "snippet" + digest(paper.snippet)),
+            paper_id=key,
+            source_type="snippet",
+            content_hash=digest(paper.snippet),
+            locator=f"retrieved_snippet:characters:0-{len(paper.snippet)}",
+            source_kind="mixed",
+        )
+        self.storage.put_source(snippet, paper.snippet)
+        return snippet
+
+    @property
+    def batching(self) -> bool:
+        """Whether an LLM decider screens several papers per call."""
+        return (
+            self.llm is not None
+            and self.decider.name.startswith("llm:")
+            and self.decider.multi_topic
+            and self.config.screen_batch > 1
+        )
+
+    async def screen_batch(self, sub: Subtopic, papers: list[Paper]) -> None:
+        """Judge the open pairs of several queued papers in one LLM call, then adjudicate the
+        uncertain ones in one more. screen_one then finds them decided and only cards papers.
+        """
+        state, question = self.state, self.config.question
+        items: list[tuple[Paper, list[Subtopic]]] = []
+        pairs = 0
+        for paper in papers:
+            key = paper.arxiv_id
+            if len(state.cards) >= self.config.max_cards and not any(
+                c.arxiv_id == key for c in state.cards
+            ):
+                continue
+            topics = [sub] + [
+                t
+                for t in state.subtopics
+                if t.id != sub.id and key not in state.seen_by_subtopic.get(t.id, [])
+            ]
+            topics = [t for t in topics if canonical([t.id, key]) not in state.decisions]
+            if not topics:
+                continue
+            if items and pairs + len(topics) > MAX_BATCH_PAIRS:
+                break
+            items.append((paper, topics))
+            pairs += len(topics)
+        if len(items) < 2:
+            return  # a single paper is judged by screen_one as before
+        snippets = {paper.arxiv_id: self.snippet_ref(paper) for paper, _ in items}
+        subtopics = list({t.id: t for _, topics in items for t in topics}.values())
+        operation = canonical([[p.arxiv_id, [t.id for t in ts]] for p, ts in items])
+        screened = await self.ask_for(
+            "relevance", "relevance_batch:" + operation, refs=list(snippets.values())
+        )(
+            BATCH_RELEVANCE_INSTRUCTIONS,
+            batch_view(question, subtopics, [p for p, _ in items]),
+            BatchScreen,
+        )
+        given = {screen.paper_id: screen for screen in screened.papers}
+        uncertain: list[tuple[Subtopic, Paper, Verdict, str]] = []
+        for paper, topics in items:
+            screen = given.get(paper.arxiv_id)
+            for topic in topics:
+                probability = screen.probabilities.get(topic.id) if screen else None
+                evidence = screen.evidence.get(topic.id, "") if screen else ""
+                if probability is None:
+                    state.log(
+                        "screen_gap",
+                        "The model left a pair unjudged; it counts as not supported.",
+                        paper=paper.arxiv_id,
+                        subtopics=[topic.id],
+                    )
+                    probability, reason = 0.0, "No judgement returned for this subtopic"
+                else:
+                    probability, reason = min(1.0, max(0.0, float(probability))), screen.reason
+                    probability = self.ground(probability, evidence, paper)
+                verdict = Verdict(
+                    arxiv_id=paper.arxiv_id,
+                    probability=probability,
+                    route=route(probability, self.config),
+                    decided_by=self.decider.name,
+                )
+                if verdict.route == "adjudicate":
+                    uncertain.append((topic, paper, verdict, reason))
+                else:
+                    accept = verdict.route == "accept"
+                    self.record(topic, paper, verdict, accept, reason, evidence)
+        if uncertain:
+            decided = await self.ask_for(
+                "relevance",
+                "adjudicate_batch:" + canonical([[p.arxiv_id, t.id] for t, p, _, _ in uncertain]),
+                refs=[snippets[p.arxiv_id] for _, p, _, _ in uncertain],
+            )(
+                BATCH_ADJUDICATION_INSTRUCTIONS,
+                adjudication_view(question, [(t, p) for t, p, _, _ in uncertain]),
+                BatchAdjudication,
+            )
+            by_pair = {(d.paper_id, d.subtopic_id): d for d in decided.decisions}
+            for topic, paper, verdict, reason in uncertain:
+                decision = by_pair.get((paper.arxiv_id, topic.id))
+                if decision is None:  # the adjudicator skipped it: no evidence, no inclusion
+                    self.record(topic, paper, verdict, False, reason)
+                else:
+                    include = decision.include and quotes(decision.evidence, paper)
+                    self.record(topic, paper, verdict, include, decision.reason, decision.evidence)
+        for paper, topics in items:  # now a candidate of each judged topic
+            for topic in topics:
+                seen = state.seen_by_subtopic.setdefault(topic.id, [])
+                if paper.arxiv_id not in seen:
+                    seen.append(paper.arxiv_id)
+                    topic.retrieved += 1
+        self.save()
+
+    def reserve_for_report(self) -> bool:
+        """True when the calls left are only enough to write the report: stop searching.
+
+        One call per section that has cards, plus one for a rewrite. Without this reserve a
+        search that uses the whole budget ends in an extractive report instead of a written one.
+        """
+        if self.llm is None:
+            return False
+        sections = sum(1 for s in self.state.subtopics if s.accepted)
+        left = self.config.max_llm_calls - self.state.budget.llm_calls
+        return sections > 0 and left <= sections + 1
 
     def refresh_coverage(self) -> None:
         """Count unique accepted papers per topic, not where the paper was first retrieved."""
@@ -476,10 +799,19 @@ class Harness:
             groups = self.storage.artifact(split_key)
         if groups is None:
             view = synthesizer.synthesizer_view(self.config.question, sub, cards)
+            # Each card with its original abstract; the mixed library entry repeats the abstract
+            # and the card the view already shows, so it is left out unless it is all there is
             ask = self.ask_for(
                 "synthesizer",
                 operation,
-                refs=[r for c in cards for r in c.evidence_refs],
+                refs=[
+                    r
+                    for c in cards
+                    for r in (
+                        [r for r in c.evidence_refs if r.source_type == "abstract"]
+                        or c.evidence_refs
+                    )
+                ],
             )
             allowed = {c.arxiv_id for c in cards}
             try:
@@ -579,6 +911,14 @@ class Harness:
                     )
                     state.log("plan", f"{len(state.subtopics)} subtopics")
                     state.phase = "search"
+                elif state.phase in {"search", "replan"} and self.reserve_for_report():
+                    state.log(
+                        "stop",
+                        "The calls left are reserved for the report; searching stops here.",
+                        left=self.config.max_llm_calls - state.budget.llm_calls,
+                    )
+                    state.pending = {}
+                    state.phase = "synthesis"
                 elif state.phase == "replan":
                     more = await planner.replan(
                         state, self.ask_for("replanner", f"replan:{state.round_number}")
@@ -594,6 +934,11 @@ class Harness:
                     if state.pending:
                         sub = next(s for s in state.subtopics if s.id == state.pending["subtopic"])
                         if state.pending["papers"]:
+                            if self.batching:
+                                window = state.pending["papers"][: self.config.screen_batch]
+                                await self.screen_batch(
+                                    sub, [Paper.model_validate(p) for p in window]
+                                )
                             paper = Paper.model_validate(state.pending["papers"][0])
                             await self.screen_one(sub, paper)
                             state.pending["papers"].pop(0)
@@ -664,14 +1009,18 @@ class Harness:
             state.phase, state.status = "done", "done"
             state.log("done", f"{len(state.cards)} papers in the review")
         except BudgetExceededError as error:
+            # Not done: the report so far is shown, the phase is kept, and a resume with a larger
+            # budget continues from here. The budget check runs before any request is sent.
             state.log("stop", str(error))
+            state.active_step = None
             partial = await synthesizer.write_report(state, None, partial=True)
             existing = {s.subtopic_id: s for s in state.sections}
             partial.sections = [existing.get(s.subtopic_id, s) for s in partial.sections]
             partial.written_by = (
                 "partial:model+extractive" if existing else "extractive_budget_stop"
             )
-            state.report, state.status, state.phase = partial, "done", "done"
+            state.report, state.status = partial, "partial"
+            state.error = f"{error}; resume with a larger budget to finish the review"
         except NeedsSplitError as error:
             state.active_step = None  # the builder stopped before any external request
             state.status, state.error = "needs_split", str(error)

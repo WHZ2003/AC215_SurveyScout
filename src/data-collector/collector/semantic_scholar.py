@@ -22,7 +22,13 @@ RETRY_STATUSES = {429, 500, 502, 503, 504}
 
 
 class SemanticScholarClient:
-    """Fetch references in batches, with a pause between batches and retries when rate-limited."""
+    """Fetch references in batches, with a pause between batches and retries when rate-limited.
+
+    Without an API key every caller shares one rate limit, so 429 answers are routine. A batch is
+    retried with exponential backoff (or the server's Retry-After); a batch that still fails is
+    skipped and its papers are listed in `failed_ids`, so one bad minute costs those papers'
+    references and not the whole snapshot.
+    """
 
     def __init__(
         self,
@@ -30,7 +36,8 @@ class SemanticScholarClient:
         api_key: str | None = None,  # optional; raises the rate limit (S2_API_KEY)
         batch_size: int = 100,  # papers per request; the API accepts up to 500
         delay_seconds: float = 1.1,  # pause between batches
-        retries: int = 4,  # attempts per batch before giving up
+        retries: int = 6,  # attempts per batch before skipping it
+        max_pause: float = 60.0,  # longest wait between two attempts, in seconds
     ) -> None:
         """Create the client."""
         headers = {"x-api-key": api_key} if api_key else {}
@@ -38,6 +45,8 @@ class SemanticScholarClient:
         self.batch_size = batch_size
         self.delay_seconds = delay_seconds
         self.retries = retries
+        self.max_pause = max_pause
+        self.failed_ids: list[str] = []
 
     def _post(self, ids: list[str]) -> list[dict | None]:  # one entry per id, None if unknown
         """Request one batch, waiting and retrying when the API is rate-limited or failing."""
@@ -49,6 +58,10 @@ class SemanticScholarClient:
             if attempt == self.retries:
                 response.raise_for_status()
             pause = max(self.delay_seconds, 1.0) * 2**attempt
+            retry_after = response.headers.get("Retry-After", "")
+            if retry_after.isdigit():
+                pause = max(pause, float(retry_after))
+            pause = min(pause, self.max_pause)
             log.warning("Semantic Scholar answered %d; retry in %.0fs", response.status_code, pause)
             time.sleep(pause)
         raise AssertionError("unreachable")  # pragma: no cover
@@ -60,7 +73,12 @@ class SemanticScholarClient:
         """Yield one citation edge per reference of each paper."""
         for start in range(0, len(arxiv_ids), self.batch_size):
             batch = list(arxiv_ids[start : start + self.batch_size])
-            papers = self._post([f"ARXIV:{arxiv_id}" for arxiv_id in batch])
+            try:
+                papers = self._post([f"ARXIV:{arxiv_id}" for arxiv_id in batch])
+            except httpx.HTTPError as error:
+                log.error("Semantic Scholar batch %d skipped after retries: %s", start, error)
+                self.failed_ids.extend(batch)
+                continue
             found = 0
             for arxiv_id, paper in zip(batch, papers, strict=True):
                 if not paper:

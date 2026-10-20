@@ -1,0 +1,10 @@
+{
+  "result": "passed",
+  "collections": {
+    "papers-recursive-minilm": {
+      "count": 32,
+      "content_hash": "adfee4e417e75f959fc0b3da6f1fe21203207d0a369fa54c119179bddd892e60"
+    }
+  },
+  "scope": "Exact document IDs, texts, metadata and embedding values; read-only mounts copied to disposable directories."
+}

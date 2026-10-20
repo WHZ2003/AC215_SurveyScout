@@ -112,13 +112,12 @@ def render_markdown(
     return "\n".join(lines) + "\n"
 
 
-def write_paper_files(
-    library_dir: Path,
+def render_papers(
     records: list[PaperRecord],
     edges: list[CitationEdge],
     cards: dict[str, PaperCard],
-) -> int:  # number of files written
-    """Rewrite library/papers/ from scratch, so papers that left the corpus leave the library."""
+) -> dict[str, str]:  # file name -> text
+    """Render every paper's file in memory, with the citations inside the library."""
     titles = {r.arxiv_id: r.title for r in records}
     cites: dict[str, list[tuple[str, str]]] = defaultdict(list)
     cited_by: dict[str, list[tuple[str, str]]] = defaultdict(list)
@@ -128,23 +127,50 @@ def write_paper_files(
             cited_by[edge.cited_arxiv_id].append(
                 (edge.citing_arxiv_id, titles[edge.citing_arxiv_id])
             )
+    return {
+        paper_file_name(record.arxiv_id): render_markdown(
+            record, cards.get(record.arxiv_id), cites[record.arxiv_id], cited_by[record.arxiv_id]
+        )
+        for record in records
+    }
+
+
+def write_paper_files(library_dir: Path, texts: dict[str, str]) -> int:  # files written
+    """Rewrite library/papers/ from scratch, so papers that left the corpus leave the library."""
     papers_dir = library_dir / "papers"
     if papers_dir.exists():
         shutil.rmtree(papers_dir)
     papers_dir.mkdir(parents=True)
-    for record in records:
-        text = render_markdown(
-            record, cards.get(record.arxiv_id), cites[record.arxiv_id], cited_by[record.arxiv_id]
-        )
-        (papers_dir / paper_file_name(record.arxiv_id)).write_text(text)
-    return len(records)
+    for name, text in texts.items():
+        (papers_dir / name).write_text(text)
+    return len(texts)
+
+
+def up_to_date(library_dir: Path, inputs: dict[str, str], files: dict[str, str]) -> Manifest | None:
+    """The existing library, when it was built from the same inputs into the same files."""
+    try:
+        previous = read_manifest(library_dir)
+    except (FileNotFoundError, ValueError):
+        return None
+    papers = library_dir / "papers"
+    if previous.inputs != inputs or previous.files != files or not papers.is_dir():
+        return None
+    if len(list(papers.glob("*.md"))) != previous.counts.get("papers"):
+        return None  # someone deleted files: rebuild them
+    return previous
 
 
 def build_library(
     data_dir: Path,  # holds raw/ and library/
     snapshot: str = "latest",  # paper snapshot version id
 ) -> Manifest:  # the library's manifest
-    """Build library/ from a paper snapshot and its citation snapshot, keeping existing cards."""
+    """Build library/ from a paper snapshot and its citation snapshot, keeping existing cards.
+
+    The version id is content-addressed: the same snapshots and cards render the same files, and
+    then the existing version is kept, date included. Re-running the pipeline on another day
+    therefore does not invent a new library version, and nothing downstream (the database, the
+    index, the review memory that records which library it read) sees a change that is not there.
+    """
     raw_dir = data_dir / "raw"
     library_dir = data_dir / "library"
     arxiv_folder = resolve_version(raw_dir / "arxiv", snapshot)
@@ -152,13 +178,19 @@ def build_library(
     s2_version, edges = find_citations(raw_dir, arxiv_folder.name)
     ids = {r.arxiv_id for r in records}
     cards = {key: card for key, card in read_cards(library_dir).items() if key in ids}
-    count = write_paper_files(library_dir, records, edges, cards)
     write_cards(library_dir, cards)
+    texts = render_papers(records, edges, cards)
     inputs = {"arxiv": arxiv_folder.name} | ({"s2": s2_version} if s2_version else {})
     cards_digest = sha256_file(library_dir / CARDS_FILE)
+    files = {CARDS_FILE: cards_digest, "papers": stable_hash(texts)}
+    previous = up_to_date(library_dir, inputs, files)
+    if previous is not None:
+        log.info("Library %s is up to date", previous.version_id)
+        return previous
+    count = write_paper_files(library_dir, texts)
     manifest = Manifest(
         kind="library",
-        version_id=make_version_id("library", {"inputs": inputs, "cards": cards_digest}),
+        version_id=make_version_id("library", {"inputs": inputs, "files": files}),
         inputs=inputs,
         counts={
             "papers": count,
@@ -166,7 +198,7 @@ def build_library(
             "citations_within_library": sum(e.cited_arxiv_id in ids for e in edges),
             "cards": len(cards),
         },
-        files={CARDS_FILE: cards_digest, "papers": stable_hash(sorted(ids))},
+        files=files,
     )
     write_manifest(library_dir, manifest)
     log.info("Library %s: %s", manifest.version_id, manifest.counts)

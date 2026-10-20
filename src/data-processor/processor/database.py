@@ -1,17 +1,21 @@
-"""Load the library into PostgreSQL: papers, authors, categories, citation edges and cards.
+"""Load the library into PostgreSQL: papers, authors, categories, citation edges, cards, and the
+graph index.
 
 The tables come from surveyscout_common.library_schema, the contract the mcp-service reads. A
 load replaces the previous content in one transaction, so readers see either the old library or
-the new one, never half of each.
+the new one, never half of each. Loading the library also empties the graph tables, whose rows
+point at papers; the `graph` step that follows refills them.
 """
 
 import logging
 from collections.abc import Iterable, Iterator
+from typing import Any
 
-from sqlalchemy import Engine, create_engine, insert
+from sqlalchemy import Engine, create_engine, func, insert, select
 
 from surveyscout_common.library_schema import (
     ALL_TABLES,
+    GRAPH_TABLES,
     authors,
     cards,
     citations,
@@ -105,3 +109,30 @@ def load_library(
     counts = {table.name: len(rows) for table, rows in plan}
     log.info("Database loaded: %s", counts)
     return counts
+
+
+def load_graph(
+    engine: Engine,
+    rows: dict[str, list[dict[str, Any]]],  # table name -> rows, from processor.graph.Graph
+) -> dict[str, int]:  # rows written per table
+    """Replace the graph tables' content with this graph."""
+    metadata.create_all(engine)
+    with engine.begin() as connection:
+        for table in GRAPH_TABLES:  # dependents first, so foreign keys never dangle
+            connection.execute(table.delete())
+        for table in reversed(GRAPH_TABLES):  # then the referenced tables first
+            for batch in _batches(rows.get(table.name, [])):
+                connection.execute(insert(table), batch)
+    counts = {table.name: len(rows.get(table.name, [])) for table in reversed(GRAPH_TABLES)}
+    log.info("Graph loaded: %s", counts)
+    return counts
+
+
+def graph_counts(engine: Engine) -> dict[str, int]:
+    """Rows per graph table, so the graph step can tell whether the database holds its graph."""
+    metadata.create_all(engine)
+    with engine.connect() as connection:
+        return {
+            table.name: connection.execute(select(func.count()).select_from(table)).scalar_one()
+            for table in reversed(GRAPH_TABLES)
+        }

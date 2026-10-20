@@ -16,6 +16,7 @@ x-api-env: &api-env
   RELEVANCE_PROVIDER: ${RELEVANCE_PROVIDER:-llm}
   DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
   DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+  DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
   DEEPSEEK_MAX_OUTPUT_TOKENS: ${DEEPSEEK_MAX_OUTPUT_TOKENS:-2048}
   DEEPSEEK_CONTEXT_WINDOW: ${DEEPSEEK_CONTEXT_WINDOW:-1048576}
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -27,6 +28,20 @@ x-api-env: &api-env
   JEV_MODEL: ${JEV_MODEL:-jev-latest}
 
 services:
+  graph-index:
+    # Only graph tables/caches; never recollect, re-chunk, re-embed or replace library tables.
+    build:
+      context: ./src
+      dockerfile: data-processor/Dockerfile
+    environment:
+      <<: *library-env
+      CHUNK_METHOD: ${CHUNK_METHOD:-recursive}
+      GRAPH_MAX_DF_RATIO: ${GRAPH_MAX_DF_RATIO:-0.1}
+      GRAPH_NEIGHBORS: ${GRAPH_NEIGHBORS:-10}
+    volumes:
+      - ./data:/data
+    command: ["graph", "--extractor", "heuristic"]
+
   mcp-service:
     build:
       context: ./src
@@ -40,6 +55,9 @@ services:
       - model_cache:/home/app/.cache
     ports:
       - "127.0.0.1:8080:8080"
+    depends_on:
+      graph-index:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
       interval: 5s
@@ -49,9 +67,7 @@ services:
 
   api-service:
     build:
-      context: .
-      dockerfile: src/api-service/Dockerfile
-      target: runtime
+      context: ./src/api-service
     environment:
       <<: *api-env
       ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
@@ -78,6 +94,11 @@ services:
     depends_on:
       api-service:
         condition: service_healthy
+    healthcheck:  # busybox wget: the alpine image has no curl
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   data-collector:
     profiles: ["pipeline"]
@@ -87,6 +108,7 @@ services:
     environment:
       DATA_DIR: /data
       SURVEYSCOUT_CONTAINER: "1"
+      PYTHONPATH: /app/data-collector  # so /checks/collect_demo.py can import the collector
       COLLECT_CATEGORIES: ${COLLECT_CATEGORIES:-cs.CL,cs.LG}
       COLLECT_DATE_FROM: ${COLLECT_DATE_FROM:-2024-01-01}
       COLLECT_DATE_TO: ${COLLECT_DATE_TO:-2024-12-31}
@@ -110,6 +132,9 @@ services:
       CHUNK_METHOD: ${CHUNK_METHOD:-recursive}
       CHUNK_SIZE: ${CHUNK_SIZE:-1000}
       CHUNK_OVERLAP: ${CHUNK_OVERLAP:-100}
+      GRAPH_EXTRACTOR: ${GRAPH_EXTRACTOR:-heuristic}
+      GRAPH_MAX_DF_RATIO: ${GRAPH_MAX_DF_RATIO:-0.1}
+      GRAPH_NEIGHBORS: ${GRAPH_NEIGHBORS:-10}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.6-luna}
       GCP_PROJECT: ${GCP_PROJECT:-}
@@ -123,16 +148,17 @@ services:
   verify-memory:
     profiles: ["verify"]
     build:
-      context: .
-      dockerfile: src/api-service/Dockerfile
-      target: verification
+      context: ./src/api-service
+    command: ["python", "/checks/verify_memory.py"]
     environment:
       <<: *api-env
       LLM_PROVIDER: deepseek
       RELEVANCE_PROVIDER: llm
       OUTPUT_DIR: /evidence
+      SURVEYSCOUT_CONTAINER: "1"
     volumes:
       - ./data:/data
+      - ./scripts:/checks:ro
       - ./docs/evidence:/evidence
     depends_on:
       mcp-service:
@@ -141,16 +167,16 @@ services:
   verify-retrieval:
     profiles: ["verify"]
     build:
-      context: .
-      dockerfile: src/api-service/Dockerfile
-      target: verification
+      context: ./src/api-service
     command: ["python", "/checks/verify_local.py"]
     environment:
       API_BASE_URL: http://api-service:9000
       MCP_URL: http://mcp-service:8080/mcp
       FRONTEND_URL: http://frontend-app:3000
       OUTPUT_DIR: /evidence
+      SURVEYSCOUT_CONTAINER: "1"
     volumes:
+      - ./scripts:/checks:ro
       - ./docs/evidence:/evidence
     depends_on:
       api-service:
@@ -161,9 +187,8 @@ services:
   api-tests:
     profiles: ["checks"]
     build:
-      context: .
-      dockerfile: src/api-service/Dockerfile
-      target: tests
+      context: ./src/api-service
+      target: dev
     environment:
       LLM_PROVIDER: offline
       RELEVANCE_PROVIDER: offline

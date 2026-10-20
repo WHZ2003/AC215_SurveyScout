@@ -45,9 +45,11 @@ async def list_reviews(request: Request) -> list[dict[str, Any]]:
 
 
 class ResumeRequest(BaseModel):
-    """An optional larger input budget for an explicitly oversized step."""
+    """Optional larger budgets: input tokens for an oversized step, calls for a partial run."""
 
     input_token_budget: int | None = Field(default=None, ge=256, le=100000)
+    max_llm_calls: int | None = Field(default=None, ge=5, le=400)
+    max_api_attempts: int | None = Field(default=None, ge=1, le=1200)
 
 
 @router.post("/reviews/{run_id}/resume", status_code=202)
@@ -59,7 +61,13 @@ async def resume_review(
     options = options or ResumeRequest()
     try:
         state = app.runs.resume(
-            run_id, app.library_factory, app.llm, app.decider, options.input_token_budget
+            run_id,
+            app.library_factory,
+            app.llm,
+            app.decider,
+            options.input_token_budget,
+            options.max_llm_calls,
+            options.max_api_attempts,
         )
     except KeyError as error:
         raise HTTPException(404, "Run not found") from error

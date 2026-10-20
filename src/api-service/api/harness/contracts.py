@@ -3,7 +3,14 @@
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+RetrievalMode = Literal["hybrid", "semantic", "keyword", "graph"]
+
+
+def normalize_retrieval(value: str) -> str:
+    """Accept Yuhui's vector spelling at the boundary; persist the canonical name."""
+    return "semantic" if value == "vector" else value
 
 
 class RunConfig(BaseModel):
@@ -23,6 +30,14 @@ class RunConfig(BaseModel):
     max_cards: int = Field(default=60, ge=1, le=300, description="Papers in the review at most")
     year_max: int | None = Field(default=None, description="Ignore papers after this year")
     categories: list[str] | None = Field(default=None, description="Primary arXiv categories")
+    retrieval: RetrievalMode = Field(
+        default="hybrid", description="semantic, keyword, hybrid, or graph-enhanced hybrid"
+    )
+    screen_batch: int = Field(
+        default=6, ge=1, le=20, description="Papers an LLM screens per call (1: one at a time)"
+    )
+
+    _retrieval_alias = field_validator("retrieval", mode="before")(normalize_retrieval)
 
 
 class Subtopic(BaseModel):
@@ -49,6 +64,9 @@ class Paper(BaseModel):
     similarity: float = 0.0
     found_by: str = Field(description="The query that retrieved it")
     subtopic_id: str
+    retrieval_signals: list[str] = Field(default_factory=list)
+    matched_concepts: list[str] = Field(default_factory=list)
+    related_to: list[str] = Field(default_factory=list)
 
 
 class Verdict(BaseModel):
@@ -90,6 +108,9 @@ class Card(BaseModel):
     evidence_refs: list[EvidenceRef] = Field(default_factory=list)
     source_kind: str = "model_summary"
     verification_status: Literal["unverified", "unsupported", "verified"] = "unverified"
+    retrieval_signals: list[str] = Field(default_factory=list)
+    matched_concepts: list[str] = Field(default_factory=list)
+    related_to: list[str] = Field(default_factory=list)
 
     def belongs_to(self, subtopic_id: str) -> bool:
         """Legacy cards retain their original topic; new cards can support several topics."""
@@ -143,12 +164,16 @@ class RunState(BaseModel):
     """Everything about one run; the API returns it as is."""
 
     run_id: str
-    status: Literal["queued", "running", "interrupted", "needs_split", "done", "failed"] = "queued"
+    # partial: a budget ran out; the report so far is kept and the run can resume with a larger one
+    status: Literal[
+        "queued", "running", "interrupted", "needs_split", "partial", "done", "failed"
+    ] = "queued"
     project_id: str = ""
     state_version: int = 0
     config_version: str = "memory-v1"
     coverage_version: int = 1  # Missing in historical records: legacy first-retrieval assignment.
     source_version: str = "unknown"
+    retrieval_version: str | None = None
     phase: str = "plan"
     round_number: int = 1
     quiet_rounds: int = 0

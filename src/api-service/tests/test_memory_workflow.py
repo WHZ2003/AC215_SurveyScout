@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from api.harness.context import ContextBuilder
-from api.harness.contracts import RunConfig, RunState
+from api.harness.contracts import EvidenceRef, RunConfig, RunState
 from api.harness.loop import Harness
 from api.harness.relevance import LLMDecider, OfflineDecider
 from api.memory import Memory, digest, evidence
@@ -53,6 +53,38 @@ def test_sources_are_real_abstracts_and_detect_changes(tmp_path):
     db.put_source(ref2, text2)
     assert db.list_memories("p")[0].status == "stale"
     assert db.source(ref.evidence_id)  # old evidence is still auditable
+
+
+def test_different_retrieval_chunks_do_not_invalidate_other_project_memories(tmp_path):
+    db = Storage(f"sqlite:///{tmp_path / 'chunks.sqlite'}")
+
+    def snippet(text):
+        return EvidenceRef(
+            evidence_id=digest("paper-snippet-" + text),
+            paper_id="2401.00001",
+            source_type="snippet",
+            content_hash=digest(text),
+            locator=f"retrieved_snippet:characters:0-{len(text)}",
+            source_kind="mixed",
+        )
+
+    first, second = snippet("First chunk"), snippet("Another chunk of the same paper")
+    db.put_source(first, "First chunk")
+    memory = db.write_memory(
+        Memory(
+            project_id="original",
+            memory_type="decision",
+            content="Keep for the original research question",
+            scope={"question_hash": digest("original question")},
+            source_kind="event",
+            evidence_refs=[first],
+        )
+    )
+    db.put_source(second, "Another chunk of the same paper")
+    db.put_source(first, "First chunk")  # Re-reading either view cannot supersede the other.
+    restored = Storage(f"sqlite:///{tmp_path / 'chunks.sqlite'}")
+    assert restored.list_memories("original") == [memory]
+    assert restored.source(first.evidence_id) and restored.source(second.evidence_id)
 
 
 def test_memory_isolation_update_conflict_and_unverified():

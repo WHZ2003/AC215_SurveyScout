@@ -45,6 +45,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: var(--accent-soft); color: var(--accent); }
 .badge.done { background: #dff1e5; color: var(--good); }
 .badge.failed { background: #f6dedb; color: var(--bad); }
+.badge.partial { background: #f7ead6; color: var(--warn); }
 .result, .card { border-top: 1px solid var(--line); padding: 10px 0; }
 .result:first-child, .card:first-child { border-top: 0; }
 .title { font-weight: 600; }

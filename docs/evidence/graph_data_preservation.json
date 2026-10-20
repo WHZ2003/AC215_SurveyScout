@@ -1,0 +1,62 @@
+{
+  "result": "passed",
+  "tables": {
+    "papers": {
+      "before_rows": 15,
+      "after_rows": 15,
+      "original_rows_preserved": true
+    },
+    "authors": {
+      "before_rows": 121,
+      "after_rows": 121,
+      "original_rows_preserved": true
+    },
+    "paper_authors": {
+      "before_rows": 127,
+      "after_rows": 127,
+      "original_rows_preserved": true
+    },
+    "paper_categories": {
+      "before_rows": 0,
+      "after_rows": 0,
+      "original_rows_preserved": true
+    },
+    "citations": {
+      "before_rows": 1048,
+      "after_rows": 1048,
+      "original_rows_preserved": true
+    },
+    "cards": {
+      "before_rows": 15,
+      "after_rows": 15,
+      "original_rows_preserved": true
+    },
+    "review_runs": {
+      "before_rows": 9,
+      "after_rows": 12,
+      "original_rows_preserved": true
+    },
+    "review_artifacts": {
+      "before_rows": 376,
+      "after_rows": 470,
+      "original_rows_preserved": true
+    },
+    "project_memories": {
+      "before_rows": 123,
+      "after_rows": 143,
+      "original_rows_preserved": true
+    },
+    "review_sources": {
+      "before_rows": 42,
+      "after_rows": 43,
+      "original_rows_preserved": true
+    }
+  },
+  "added_tables": [
+    "communities",
+    "concepts",
+    "paper_communities",
+    "paper_concepts",
+    "paper_edges"
+  ]
+}

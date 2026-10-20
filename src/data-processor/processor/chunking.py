@@ -1,13 +1,24 @@
-"""Split text into chunks (L05). Two methods, as in the llm-rag tutorial:
+"""Split text into chunks (L05). The three methods of the llm-rag tutorial:
 
 - char: cut every `size` characters wherever that lands, with `overlap` characters repeated.
 - recursive: prefer to cut between paragraphs, then lines, then sentences, then words, and only
   cut inside a word when a word is longer than a chunk. Chunks still respect `size` and overlap.
+- semantic: cut between sentences where the meaning shifts, measured with the embedding model;
+  groups that are still longer than `size` are cut again with the recursive method.
 
 Abstracts are short, so most papers become one or two chunks; full-text pages later reuse this.
 """
 
+import math
+import re
+from collections.abc import Callable, Sequence
+
 DEFAULT_SEPARATORS = ("\n\n", "\n", ". ", " ")
+METHODS = ("char", "recursive", "semantic")
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+# Embeds many texts at once, as Embedder.embed_documents does
+EmbedMany = Callable[[Sequence[str]], list[list[float]]]
 
 
 def char_split(
@@ -73,10 +84,70 @@ def recursive_split(
     return _merge(small, size, overlap)
 
 
-def split(text: str, method: str, size: int, overlap: int) -> list[str]:
-    """Split with a method by name: 'char' or 'recursive'."""
+def _cosine_distance(a: Sequence[float], b: Sequence[float]) -> float:
+    """1 - cosine similarity: 0 for the same direction, 1 for orthogonal vectors."""
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
+    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
+    return 1.0 - dot / norm if norm else 1.0
+
+
+def _percentile(values: Sequence[float], percent: float) -> float:
+    """The percent-th percentile with linear interpolation, as numpy computes it by default."""
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * percent / 100
+    low, high = math.floor(position), math.ceil(position)
+    return ordered[low] + (ordered[high] - ordered[low]) * (position - low)
+
+
+def semantic_split(
+    text: str,  # the text to split
+    embed: EmbedMany,  # the embedding model, applied to many sentences at once
+    size: int,  # the largest chunk, in characters
+    overlap: int,  # used when a group is cut again with recursive_split
+    buffer: int = 1,  # neighbouring sentences on each side that join a sentence's embedding
+    percent: float = 95.0,  # break at the distances above this percentile
+) -> list[str]:  # the chunks, in order
+    """Cut where consecutive sentences are far apart in meaning (the tutorial's SemanticChunker).
+
+    Each sentence is embedded together with `buffer` neighbours on each side, so one short
+    sentence does not decide alone; the cosine distance between consecutive windows measures how
+    much the topic moves; the largest distances, above the `percent` percentile, become the cuts.
+    """
+    if not 0 <= overlap < size:
+        raise ValueError("overlap must be at least 0 and smaller than size")
+    sentences = [s for s in _SENTENCE_END.split(text.strip()) if s]
+    if len(sentences) < 3:  # one distance or none: nothing to compare against
+        return recursive_split(text, size, overlap)
+    windows = [
+        " ".join(sentences[max(0, i - buffer) : i + buffer + 1]) for i in range(len(sentences))
+    ]
+    vectors = embed(windows)
+    distances = [_cosine_distance(a, b) for a, b in zip(vectors, vectors[1:], strict=False)]
+    threshold = _percentile(distances, percent)
+    groups, current = [], [sentences[0]]
+    for sentence, distance in zip(sentences[1:], distances, strict=True):
+        if distance > threshold:
+            groups.append(" ".join(current))
+            current = []
+        current.append(sentence)
+    groups.append(" ".join(current))
+    return [piece for group in groups for piece in recursive_split(group, size, overlap)]
+
+
+def split(
+    text: str,
+    method: str,
+    size: int,
+    overlap: int,
+    embed: EmbedMany | None = None,  # required by the semantic method only
+) -> list[str]:
+    """Split with a method by name: 'char', 'recursive' or 'semantic'."""
     if method == "char":
         return char_split(text, size, overlap)
     if method == "recursive":
         return recursive_split(text, size, overlap)
-    raise ValueError(f"Unknown chunk method {method!r}; use 'char' or 'recursive'")
+    if method == "semantic":
+        if embed is None:
+            raise ValueError("The semantic method needs an embedding model")
+        return semantic_split(text, embed, size, overlap)
+    raise ValueError(f"Unknown chunk method {method!r}; use one of {', '.join(METHODS)}")

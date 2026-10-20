@@ -1,0 +1,154 @@
+TEST SUITE: api
+........................................................................ [ 72%]
+...........................                                              [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.15-final-0 _______________
+
+Name                          Stmts   Miss  Cover   Missing
+-----------------------------------------------------------
+api/__init__.py                   0      0   100%
+api/harness/__init__.py           0      0   100%
+api/harness/carder.py            30      3    90%   45, 65-66
+api/harness/context.py           98      5    95%   55, 84, 100, 125, 128
+api/harness/contracts.py        138      0   100%
+api/harness/llm.py              145     18    88%   58, 68, 140, 158, 177, 181-182, 199, 229-230, 232-234, 243, 248-249, 271-273
+api/harness/loop.py               2      0   100%
+api/harness/planner.py          104      1    99%   228
+api/harness/relevance.py        128      4    97%   128-129, 155-156
+api/harness/synthesizer.py       38      6    84%   58, 63-67
+api/harness/workflow.py         502     33    93%   113-117, 122, 178-187, 208, 276, 297-298, 300, 336, 393, 482, 535, 673, 731, 1004, 1025-1026, 1028-1031
+api/library_client.py            22      9    59%   43, 47-48, 57, 61-65
+api/memory.py                    48      2    96%   69, 73
+api/routers/__init__.py           0      0   100%
+api/routers/dependencies.py       8      0   100%
+api/routers/health.py            10      0   100%
+api/routers/memory.py            40      9    78%   24-25, 56-58, 64-67
+api/routers/papers.py            11      0   100%
+api/routers/reviews.py           41      6    85%   76, 82-86
+api/routers/search.py            36      2    94%   59-60
+api/runs.py                     107     30    72%   20, 24, 26, 33, 35, 124-136, 147, 153-156, 162-169, 183
+api/service.py                   29      1    97%   32
+api/settings.py                  27      0   100%
+api/storage.py                  147     10    93%   100-101, 145, 171, 222, 226, 238, 254, 305, 308
+-----------------------------------------------------------
+TOTAL                          1711    139    92%
+Required test coverage of 85% reached. Total coverage: 91.88%
+99 passed in 28.79s
+
+TEST SUITE: mcp
+...............................                                          [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.15-final-0 _______________
+
+Name                     Stmts   Miss  Cover   Missing
+------------------------------------------------------
+mcp_server/__init__.py       0      0   100%
+mcp_server/keyword.py       52      0   100%
+mcp_server/library.py      321     14    96%   168-180, 215, 359-360, 383-385, 595
+mcp_server/server.py        66      4    94%   182-186, 190
+mcp_server/settings.py      13      0   100%
+------------------------------------------------------
+TOTAL                      452     18    96%
+Required test coverage of 85% reached. Total coverage: 96.02%
+31 passed in 17.05s
+
+TEST SUITE: processor
+...........................................                              [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.15-final-0 _______________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+processor/__init__.py       0      0   100%
+processor/cards.py         69      4    94%   97-99, 122, 147
+processor/chunking.py      88      1    99%   117
+processor/cli.py           76      1    99%   151
+processor/database.py      52      0   100%
+processor/graph.py        226      4    98%   93-95, 121, 156
+processor/indexing.py     104      2    98%   160, 192
+processor/library.py       98      1    99%   94
+processor/settings.py      29      0   100%
+-----------------------------------------------------
+TOTAL                     742     13    98%
+Required test coverage of 85% reached. Total coverage: 98.25%
+43 passed in 8.59s
+
+TEST SUITE: common
+...................................                                      [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.15-final-0 _______________
+
+Name                                   Stmts   Miss  Cover   Missing
+--------------------------------------------------------------------
+surveyscout_common/__init__.py             1      0   100%
+surveyscout_common/concepts.py            78      1    99%   115
+surveyscout_common/embeddings.py          83      0   100%
+surveyscout_common/library_schema.py      15      0   100%
+surveyscout_common/manifest.py            48      0   100%
+surveyscout_common/records.py             57      0   100%
+--------------------------------------------------------------------
+TOTAL                                    282      1    99%
+Required test coverage of 85% reached. Total coverage: 99.65%
+35 passed in 3.37s
+
+TEST SUITE: collector
+...........................                                              [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.15-final-0 _______________
+
+Name                            Stmts   Miss  Cover   Missing
+-------------------------------------------------------------
+collector/__init__.py               0      0   100%
+collector/arxiv_api.py             79      1    99%   46
+collector/cli.py                  103      3    97%   68, 90, 192
+collector/kaggle_snapshot.py       34      1    97%   51
+collector/semantic_scholar.py      53      0   100%
+collector/snapshots.py             60      0   100%
+-------------------------------------------------------------
+TOTAL                             329      5    98%
+Required test coverage of 85% reached. Total coverage: 98.48%
+27 passed in 0.61s
+
+TEST SUITE: repo
+.............                                                            [100%]
+13 passed in 0.17s
+
+FINAL CONFIGURATION CHECKS
+CHECK ruff check .
+All checks passed!
+CHECK ruff format --check .
+113 files already formatted
+CHECK yamllint --strict .
+CHECK validate-pyproject pyproject.toml
+Valid file: pyproject.toml
+CHECK validate-pyproject src/data-versioning/pyproject.toml
+Valid file: src/data-versioning/pyproject.toml
+CHECK validate-pyproject src/mcp-service/pyproject.toml
+Valid file: src/mcp-service/pyproject.toml
+CHECK validate-pyproject src/data-processor/pyproject.toml
+Valid file: src/data-processor/pyproject.toml
+CHECK validate-pyproject src/api-service/pyproject.toml
+Valid file: src/api-service/pyproject.toml
+CHECK validate-pyproject src/common/pyproject.toml
+Valid file: src/common/pyproject.toml
+CHECK validate-pyproject src/data-collector/pyproject.toml
+Valid file: src/data-collector/pyproject.toml
+CHECK uv lock --check --directory .
+Resolved 23 packages in 1ms
+CHECK uv lock --check --directory src/data-versioning
+Resolved 122 packages in 1ms
+CHECK uv lock --check --directory src/mcp-service
+Resolved 146 packages in 1ms
+CHECK uv lock --check --directory src/data-processor
+Resolved 108 packages in 1ms
+CHECK uv lock --check --directory src/api-service
+Resolved 92 packages in 1ms
+CHECK uv lock --check --directory src/common
+Resolved 104 packages in 1ms
+CHECK uv lock --check --directory src/data-collector
+Resolved 22 packages in 2ms
+CHECK hadolint src/data-versioning/Dockerfile src/mcp-service/Dockerfile src/data-processor/Dockerfile src/api-service/Dockerfile src/frontend-app/Dockerfile src/data-collector/Dockerfile Dockerfile.checks src/frontend-app/Dockerfile.dev
+CHECK python -m pytest -q tests
+.............                                                            [100%]
+13 passed in 0.13s
+FAILED COMMANDS []

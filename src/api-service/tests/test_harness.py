@@ -1,10 +1,14 @@
 import asyncio
 
+import pytest
+
 from api.harness import context, planner, synthesizer
 from api.harness.carder import library_card
 from api.harness.contracts import Card, RunConfig, RunState, Subtopic
+from api.harness.llm import ProviderError
 from api.harness.loop import Harness
 from api.harness.relevance import LLMDecider, OfflineDecider
+from api.storage import Storage
 from tests.fakes import FakeLibrary, FakeLLM, entry
 
 
@@ -48,6 +52,74 @@ def test_year_limit_reaches_the_library():
     assert all((c.year or 0) <= 2023 for c in state.cards)
 
 
+def test_retrieval_mode_reaches_the_library():
+    _, library = run()
+    assert {a["mode"] for tool, a in library.calls if tool == "search_papers"} == {"hybrid"}
+    config = RunConfig(question="How is long-context retrieval evaluated?", retrieval="semantic")
+    _, library = run(config=config)
+    assert {a["mode"] for tool, a in library.calls if tool == "search_papers"} == {"semantic"}
+
+
+def test_graph_provenance_survives_review_cards_and_persistence(tmp_path):
+    class GraphLibrary(FakeLibrary):
+        async def call(self, tool, arguments):
+            result = await super().call(tool, arguments)
+            if tool == "library_stats":
+                result.update(graph_available=True, graph_version="graph-test")
+            if tool == "search_papers":
+                for hit in result:
+                    hit.update(
+                        signals=["semantic", "keyword", "concept", "graph"],
+                        concepts=["long context"],
+                        related_to=["2401.00002"],
+                    )
+            return result
+
+    config = RunConfig(question="How is long-context retrieval evaluated?", retrieval="graph")
+    state, library = run(config=config, library=GraphLibrary())
+    assert state.status == "done", state.error
+    assert {a["mode"] for name, a in library.calls if name == "search_papers"} == {"graph"}
+    assert state.cards and all(c.matched_concepts == ["long context"] for c in state.cards)
+    assert all("graph" in c.retrieval_signals for c in state.cards)
+    store = Storage(f"sqlite:///{tmp_path / 'review.sqlite'}")
+    store.create(state)
+    restored = Storage(f"sqlite:///{tmp_path / 'review.sqlite'}").get(state.run_id)
+    assert restored.cards == state.cards
+    assert RunConfig(question=config.question, retrieval="vector").retrieval == "semantic"
+
+
+def test_graph_metadata_does_not_invalidate_old_hybrid_checkpoints():
+    class GraphStats(FakeLibrary):
+        graph_version = "graph-a"
+
+        async def call(self, tool, arguments):
+            result = await super().call(tool, arguments)
+            if tool == "library_stats":
+                result.update(
+                    graph_version=self.graph_version,
+                    graph_available=True,
+                    concepts=10,
+                    graph_links=4,
+                    communities=2,
+                )
+            return result
+
+    source_versions = []
+    for mode in ["hybrid", "graph"]:
+        library = GraphStats()
+        state = RunState(run_id=mode, config=RunConfig(question="Long context?", retrieval=mode))
+        harness = Harness(state, library, None, OfflineDecider())
+        asyncio.run(harness.prepare_memory())
+        source_versions.append(state.source_version)
+        library.graph_version = "graph-b"
+        if mode == "graph":
+            with pytest.raises(ProviderError, match="snapshot|version|changed"):
+                asyncio.run(harness.prepare_memory())
+        else:
+            asyncio.run(harness.prepare_memory())
+    assert source_versions[0] == source_versions[1]
+
+
 def test_model_run_uses_the_model_and_drops_invented_citations():
     llm = FakeLLM()
     state, _ = run(llm=llm, decider=LLMDecider(llm))
@@ -68,14 +140,36 @@ def test_cards_come_from_the_model_when_the_library_has_none():
     assert state.cards[0].contribution == "model card"
 
 
-def test_budget_limit_ends_with_a_partial_report():
-    llm = FakeLLM()
+def test_a_spent_budget_leaves_a_partial_run_that_resumes_with_more_calls():
+    llm, db = FakeLLM(), Storage()
     config = RunConfig(question="How is long-context retrieval evaluated?", max_llm_calls=5)
-    state, _ = run(config=config, llm=llm, decider=LLMDecider(llm))
-    assert state.status == "done"
-    assert state.report.partial
-    assert state.budget.llm_calls <= 5
+    state = RunState(run_id="budget", coverage_version=2, config=config)
+    asyncio.run(Harness(state, FakeLibrary(), llm, LLMDecider(llm), db).run())
+    assert state.status == "partial" and state.phase != "done"  # not done: resumable
+    assert state.report.partial and "resume with a larger budget" in state.error
+    assert state.budget.llm_calls <= 5 and state.active_step is None
     assert any(e.kind == "stop" and "budget" in e.message for e in state.events)
+    state.config.max_llm_calls = 40  # what RunStore.resume does with a larger budget
+    asyncio.run(Harness(state, FakeLibrary(), llm, LLMDecider(llm), db).run())
+    assert state.status == "done" and state.phase == "done"
+    assert state.report.written_by == "model" and not state.report.partial
+
+
+def test_resume_only_grows_a_budget(tmp_path):
+    from api.runs import RunStore
+
+    store = RunStore(f"sqlite:///{tmp_path / 'runs.sqlite'}")
+    partial = RunState(
+        run_id="p",
+        status="partial",
+        config=RunConfig(question="How is long-context retrieval evaluated?", max_llm_calls=80),
+        providers={"llm": "offline", "relevance": "offline"},
+    )
+    store.storage.create(partial)
+    with pytest.raises(ValueError, match="only increase max_llm_calls"):
+        store.resume("p", FakeLibrary, None, OfflineDecider(), max_llm_calls=40)
+    with pytest.raises(ValueError, match="only increase max_api_attempts"):
+        store.resume("p", FakeLibrary, None, OfflineDecider(), max_api_attempts=2000)
 
 
 def test_failures_are_reported_in_the_run():
@@ -149,3 +243,19 @@ def test_synthesizer_view_lists_only_cards():
     )
     view = context.synthesizer_view("Q", Subtopic(id="s1", name="S"), [card])
     assert "[1] T (n.d.)" in view
+
+
+def test_searching_stops_in_time_for_a_written_report():
+    state = RunState(
+        run_id="reserve",
+        coverage_version=2,
+        config=RunConfig(
+            question="How is long-context retrieval evaluated?", max_rounds=3, max_llm_calls=5
+        ),
+    )
+    llm = FakeLLM(section_text="Benchmarks exist [2401.00001].")
+    asyncio.run(Harness(state, FakeLibrary(), llm, LLMDecider(llm), Storage()).run())
+    assert state.status == "done", state.error
+    assert state.report.written_by == "model" and not state.report.partial
+    assert any(e.kind == "stop" and "reserved for the report" in e.message for e in state.events)
+    assert state.budget.llm_calls <= 5

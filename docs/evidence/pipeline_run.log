@@ -1,36 +1,105 @@
-# docker compose logs data-collector data-processor (download progress bars removed)
-# Two runs: the first reused existing chunks; the second ran after data/processed was deleted.
-# The very first run downloaded 500 papers from arXiv and 15,824 citation edges from Semantic Scholar.
-2026-10-11 20:43:08,847 INFO processor.library: Library library-20261011-6dccef67: {'papers': 500, 'citations': 15824, 'citations_within_library': 11, 'cards': 500}
-2026-10-11 20:43:08,922 INFO processor.cards: Cards written by heuristic: 0 new, 500 total
-2026-10-11 20:43:11,671 INFO processor.library: Library library-20261011-6dccef67: {'papers': 500, 'citations': 15824, 'citations_within_library': 11, 'cards': 500}
-2026-10-11 20:43:13,728 INFO processor.database: Database loaded: {'papers': 500, 'authors': 2371, 'paper_authors': 2509, 'paper_categories': 1208, 'citations': 15824, 'cards': 500}
-2026-10-11 20:43:13,744 INFO processor.indexing: Chunks are up to date (chunks-20261011-42222593)
-2026-10-11 20:43:15,434 INFO processor.indexing: Embeddings are up to date (embeddings-20261011-2a9eec12)
-2026-10-11 20:43:15,755 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/auth/identity "HTTP/1.1 200 OK"
-2026-10-11 20:43:15,867 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant "HTTP/1.1 200 OK"
-2026-10-11 20:43:15,895 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database "HTTP/1.1 200 OK"
-2026-10-11 20:43:16,047 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database/collections "HTTP/1.1 200 OK"
-2026-10-11 20:43:16,119 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database/collections/papers-recursive-minilm "HTTP/1.1 200 OK"
-2026-10-11 20:43:16,218 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database/collections/08c6b70f-2bca-495a-a8c1-1859b2ddebc4/count?read_level=index_and_wal "HTTP/1.1 200 OK"
-2026-10-11 20:43:16,219 INFO processor.indexing: Collection papers-recursive-minilm is up to date (1138 chunks)
-2026-10-11 20:43:16,220 INFO processor: Pipeline done: library library-20261011-6dccef67, {'papers': 500, 'citations': 15824, 'citations_within_library': 11, 'cards': 500}
-2026-10-11 20:44:10,133 INFO processor.library: Library library-20261011-6dccef67: {'papers': 500, 'citations': 15824, 'citations_within_library': 11, 'cards': 500}
-2026-10-11 20:44:10,151 INFO processor.cards: Cards written by heuristic: 0 new, 500 total
-2026-10-11 20:44:10,442 INFO processor.library: Library library-20261011-6dccef67: {'papers': 500, 'citations': 15824, 'citations_within_library': 11, 'cards': 500}
-2026-10-11 20:44:11,149 INFO processor.database: Database loaded: {'papers': 500, 'authors': 2371, 'paper_authors': 2509, 'paper_categories': 1208, 'citations': 15824, 'cards': 500}
-2026-10-11 20:44:11,174 INFO processor.indexing: Chunked 500 papers into 1138 chunks
-2026-10-11 20:44:11,668 INFO processor.indexing: Embedding 1138 chunks with minilm
-2026-10-11 20:44:33,360 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/auth/identity "HTTP/1.1 200 OK"
-2026-10-11 20:44:33,375 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant "HTTP/1.1 200 OK"
-2026-10-11 20:44:33,376 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database "HTTP/1.1 200 OK"
-2026-10-11 20:44:33,379 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database/collections "HTTP/1.1 200 OK"
-2026-10-11 20:44:33,593 INFO httpx: HTTP Request: DELETE http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database/collections/papers-recursive-minilm "HTTP/1.1 200 OK"
-2026-10-11 20:44:33,715 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/pre-flight-checks "HTTP/1.1 200 OK"
-2026-10-11 20:44:34,447 INFO httpx: HTTP Request: GET http://chromadb:8000/api/v2/tenants/default_tenant/databases/default_database/collections/4c61e219-56d5-4d9c-a2f6-88c378fb25bc/count?read_level=index_and_wal "HTTP/1.1 200 OK"
-2026-10-11 20:44:34,447 INFO processor.indexing: Loaded 1138 chunks into papers-recursive-minilm
-2026-10-11 20:44:34,451 INFO processor: Pipeline done: library library-20261011-6dccef67, {'papers': 500, 'citations': 15824, 'citations_within_library': 11, 'cards': 500}
-2026-10-11 20:43:04,826 INFO collector.snapshots: Reusing arxiv-20261011-471b9b36: same parameters (use --force to collect again)
-2026-10-11 20:43:04,831 INFO collector.snapshots: Reusing s2-20261011-6850c5f7: same parameters (use --force to collect again)
-2026-10-11 20:44:09,118 INFO collector.snapshots: Reusing arxiv-20261011-471b9b36: same parameters (use --force to collect again)
-2026-10-11 20:44:09,118 INFO collector.snapshots: Reusing s2-20261011-6850c5f7: same parameters (use --force to collect again)
+# The data pipeline from a fresh clone of the ziheng branch (commit ddf599d), started 2026-10-19 00:42 UTC.
+# docker compose -p surveyscout-fresh up --build --detach --wait: 3 min 56 s to a healthy stack.
+# Logs of data-collector, then data-processor (docker compose logs; the model download bar removed).
+# Semantic Scholar rate-limited the shared anonymous pool: two batches were skipped and recorded
+# (papers_failed). Re-running the collector (commit 9599173, which also lists the missing
+# papers so that later runs fetch only those) completed the references, and the processor then
+# rebuilt the library and the graph tables while reusing the chunks, embeddings and index.
+
+## 1. docker compose up: data-collector
+2026-10-19 00:42:29,334 INFO collector: arXiv query: (cat:cs.CL OR cat:cs.LG) AND submittedDate:[202401010000 TO 202412312359] (up to 500 papers)
+2026-10-19 00:42:30,773 INFO httpx: HTTP Request: GET https://export.arxiv.org/api/query?search_query=%28cat%3Acs.CL+OR+cat%3Acs.LG%29+AND+submittedDate%3A%5B202401010000+TO+202412312359%5D&start=0&max_results=200&sortBy=submittedDate&sortOrder=descending "HTTP/1.1 200 OK"
+2026-10-19 00:42:31,030 INFO collector.arxiv_api: arXiv page start=0: 200 records of 54783
+2026-10-19 00:42:40,357 INFO httpx: HTTP Request: GET https://export.arxiv.org/api/query?search_query=%28cat%3Acs.CL+OR+cat%3Acs.LG%29+AND+submittedDate%3A%5B202401010000+TO+202412312359%5D&start=200&max_results=200&sortBy=submittedDate&sortOrder=descending "HTTP/1.1 200 OK"
+2026-10-19 00:42:40,632 INFO collector.arxiv_api: arXiv page start=200: 200 records of 54783
+2026-10-19 00:42:45,940 INFO httpx: HTTP Request: GET https://export.arxiv.org/api/query?search_query=%28cat%3Acs.CL+OR+cat%3Acs.LG%29+AND+submittedDate%3A%5B202401010000+TO+202412312359%5D&start=400&max_results=100&sortBy=submittedDate&sortOrder=descending "HTTP/1.1 200 OK"
+2026-10-19 00:42:46,096 INFO collector.arxiv_api: arXiv page start=400: 100 records of 54783
+2026-10-19 00:42:46,139 INFO collector.snapshots: Wrote /data/raw/arxiv/arxiv-20261019-471b9b36 with {'papers': 500}
+2026-10-19 00:42:50,425 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 200 OK"
+2026-10-19 00:42:50,664 INFO collector.semantic_scholar: Semantic Scholar batch 0: 100 of 100 papers found
+2026-10-19 00:42:51,858 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:42:51,858 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 2s
+2026-10-19 00:42:54,251 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:42:54,251 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 4s
+2026-10-19 00:42:58,746 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:42:58,747 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 9s
+2026-10-19 00:43:07,710 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:43:07,712 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 18s
+2026-10-19 00:43:25,502 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:43:25,504 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 35s
+2026-10-19 00:44:00,935 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:44:00,938 ERROR collector.semantic_scholar: Semantic Scholar batch 100 skipped after retries: Client error '429 ' for url 'https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title'
+2026-10-19 00:44:01,052 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:44:01,053 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 2s
+2026-10-19 00:44:03,351 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:44:03,352 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 4s
+2026-10-19 00:44:07,937 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:44:07,938 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 9s
+2026-10-19 00:44:17,002 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:44:17,003 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 18s
+2026-10-19 00:44:34,765 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:44:34,767 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 35s
+2026-10-19 00:45:10,116 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:45:10,117 ERROR collector.semantic_scholar: Semantic Scholar batch 200 skipped after retries: Client error '429 ' for url 'https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title'
+2026-10-19 00:45:13,934 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 200 OK"
+2026-10-19 00:45:14,122 INFO collector.semantic_scholar: Semantic Scholar batch 300: 100 of 100 papers found
+2026-10-19 00:45:15,319 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:45:15,320 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 2s
+2026-10-19 00:45:17,623 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:45:17,623 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 4s
+2026-10-19 00:45:22,210 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:45:22,211 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 9s
+2026-10-19 00:45:34,706 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 200 OK"
+2026-10-19 00:45:34,941 INFO collector.semantic_scholar: Semantic Scholar batch 400: 100 of 100 papers found
+2026-10-19 00:45:34,941 WARNING collector: 200 of 500 papers have no references yet (rate limit); the next run retries them
+2026-10-19 00:45:34,977 INFO collector.snapshots: Wrote /data/raw/s2/s2-20261019-c93bc90d with {'edges': 9095, 'edges_to_arxiv': 4982, 'papers_failed': 200}
+
+## 1. docker compose up: data-processor
+2026-10-19 00:45:36,031 INFO processor.library: Library library-20261019-15b5c28b: {'papers': 500, 'citations': 9095, 'citations_within_library': 5, 'cards': 0}
+2026-10-19 00:45:36,048 INFO processor.cards: Cards: 50 of 500
+2026-10-19 00:45:36,050 INFO processor.cards: Cards: 100 of 500
+2026-10-19 00:45:36,053 INFO processor.cards: Cards: 150 of 500
+2026-10-19 00:45:36,055 INFO processor.cards: Cards: 200 of 500
+2026-10-19 00:45:36,057 INFO processor.cards: Cards: 250 of 500
+2026-10-19 00:45:36,059 INFO processor.cards: Cards: 300 of 500
+2026-10-19 00:45:36,061 INFO processor.cards: Cards: 350 of 500
+2026-10-19 00:45:36,063 INFO processor.cards: Cards: 400 of 500
+2026-10-19 00:45:36,065 INFO processor.cards: Cards: 450 of 500
+2026-10-19 00:45:36,067 INFO processor.cards: Cards: 500 of 500
+2026-10-19 00:45:36,067 INFO processor.cards: Cards written by heuristic: 500 new, 500 total
+2026-10-19 00:45:36,375 INFO processor.library: Library library-20261019-a6355ea9: {'papers': 500, 'citations': 9095, 'citations_within_library': 5, 'cards': 500}
+2026-10-19 00:45:36,811 INFO processor.database: Database loaded: {'papers': 500, 'authors': 2371, 'paper_authors': 2509, 'paper_categories': 1208, 'citations': 9095, 'cards': 500}
+2026-10-19 00:45:36,834 INFO processor.indexing: Chunked 500 papers into 1138 chunks
+2026-10-19 00:45:37,348 INFO processor.indexing: Embedding 1138 chunks with minilm
+2026-10-19 00:46:02,998 INFO processor.indexing: Loaded 1138 chunks into papers-recursive-minilm
+2026-10-19 00:46:03,002 INFO processor: Pipeline done: library library-20261019-a6355ea9, {'papers': 500, 'citations': 9095, 'citations_within_library': 5, 'cards': 500}
+
+## 2. docker compose run --rm data-collector all (with the missing-papers retry)
+2026-10-19 00:50:17,601 INFO collector.snapshots: Reusing arxiv-20261019-471b9b36: same parameters (use --force to collect again)
+2026-10-19 00:50:17,602 INFO collector.snapshots: Reusing s2-20261019-68d81f5f: same parameters (use --force to collect again)
+2026-10-19 00:50:17,635 INFO collector: s2-20261019-68d81f5f misses 500 papers' references: fetching only those
+2026-10-19 00:50:19,112 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 200 OK"
+2026-10-19 00:50:19,278 INFO collector.semantic_scholar: Semantic Scholar batch 0: 100 of 100 papers found
+2026-10-19 00:50:20,472 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:50:20,472 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 2s
+2026-10-19 00:50:26,485 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 200 OK"
+2026-10-19 00:50:26,717 INFO collector.semantic_scholar: Semantic Scholar batch 100: 99 of 100 papers found
+2026-10-19 00:50:29,208 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 200 OK"
+2026-10-19 00:50:29,312 INFO collector.semantic_scholar: Semantic Scholar batch 200: 100 of 100 papers found
+2026-10-19 00:50:30,502 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 429 "
+2026-10-19 00:50:30,503 WARNING collector.semantic_scholar: Semantic Scholar answered 429; retry in 2s
+2026-10-19 00:50:33,953 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 200 OK"
+2026-10-19 00:50:34,081 INFO collector.semantic_scholar: Semantic Scholar batch 300: 100 of 100 papers found
+2026-10-19 00:50:36,585 INFO httpx: HTTP Request: POST https://api.semanticscholar.org/graph/v1/paper/batch?fields=externalIds%2Creferences.externalIds%2Creferences.title "HTTP/1.1 200 OK"
+2026-10-19 00:50:36,775 INFO collector.semantic_scholar: Semantic Scholar batch 400: 100 of 100 papers found
+2026-10-19 00:50:36,831 INFO collector.snapshots: Wrote /data/raw/s2/s2-20261019-151b9aaa with {'edges': 15903, 'edges_to_arxiv': 8738, 'papers_failed': 0}
+
+## 3. docker compose run --rm data-processor all
+2026-10-19 00:50:51,795 INFO processor.library: Library library-20261019-5e9af8fa: {'papers': 500, 'citations': 15903, 'citations_within_library': 11, 'cards': 500}
+2026-10-19 00:50:51,812 INFO processor.cards: Cards written by heuristic: 0 new, 500 total
+2026-10-19 00:50:51,861 INFO processor.library: Library library-20261019-5e9af8fa is up to date
+2026-10-19 00:50:52,531 INFO processor.database: Database loaded: {'papers': 500, 'authors': 2371, 'paper_authors': 2509, 'paper_categories': 1208, 'citations': 15903, 'cards': 500}
+2026-10-19 00:50:52,534 INFO processor.indexing: Chunks are up to date (chunks-20261019-c3818e5d)
+2026-10-19 00:50:52,882 INFO processor.indexing: Embeddings are up to date (embeddings-20261019-b31b6a46)
+2026-10-19 00:50:52,943 INFO processor.indexing: Collection papers-recursive-minilm is up to date (1138 chunks)
+2026-10-19 00:50:52,943 INFO processor: Pipeline done: library library-20261019-5e9af8fa, {'papers': 500, 'citations': 15903, 'citations_within_library': 11, 'cards': 500}

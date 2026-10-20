@@ -1,8 +1,19 @@
 """In-memory stand-ins for the library and the model, so every test is hermetic (L09)."""
 
+import re
+
 from api.harness.carder import CardDraft
 from api.harness.planner import PlanDraft, ReplanDraft, SubtopicDraft, SubtopicUpdate
-from api.harness.relevance import Adjudication, RelevanceJudgement
+from api.harness.relevance import (
+    Adjudication,
+    BatchAdjudication,
+    BatchScreen,
+    PairDecision,
+    PaperScreen,
+    RelevanceJudgement,
+    TopicJudgement,
+    TopicJudgements,
+)
 from api.harness.synthesizer import SectionDraft
 from api.library_client import LibraryError
 
@@ -72,13 +83,36 @@ class FakeLibrary:
             return entry(arguments["arxiv_id"], self.cards)
         if tool == "library_stats":
             return {"papers": len(PAPERS), "embedder": "hashing-256"}
+        if tool == "grep_papers":
+            pattern = re.compile(arguments["pattern"], re.IGNORECASE)
+            return [
+                {"arxiv_id": i, "title": t, "matches": 1, "lines": []}
+                for i, (t, _, _, snip) in PAPERS.items()
+                if pattern.search(f"{t} {snip}")
+            ][: arguments.get("k", 20)]
+        if tool == "get_neighbors":
+            cited = CITES.get(arguments["arxiv_id"], [])
+            if arguments.get("relation") == "cited_by":
+                cited = [i for i, refs in CITES.items() if arguments["arxiv_id"] in refs]
+            return [
+                {
+                    "arxiv_id": i,
+                    "title": PAPERS[i][0] if i in PAPERS else "Outside the library",
+                    "in_library": i in PAPERS,
+                }
+                for i in cited
+            ]
         raise LibraryError(f"Unknown tool {tool}")
+
+
+CITES = {"2401.00001": ["2401.00004", "1706.03762"]}  # who cites whom, for get_neighbors
 
 
 class FakeLLM:
     """Fills each schema with a fixed, plausible answer and records the prompts."""
 
     name = "fake-llm"
+    provider = "fake"
 
     def __init__(self, section_text="Benchmarks exist [2401.00001] and so does [9999.99999]."):
         self.prompts = []
@@ -110,7 +144,79 @@ class FakeLLM:
         if schema is SectionDraft:
             return SectionDraft(text=self.section_text)
         if schema is Adjudication:
-            return Adjudication(include=True, reason="close enough")
+            return Adjudication(include=True, reason="close enough", evidence=quote_in(prompt))
         if schema is RelevanceJudgement:
-            return RelevanceJudgement(probability=0.8, reason="r")
+            return RelevanceJudgement(probability=0.8, reason="r", evidence=quote_in(prompt))
+        if schema is TopicJudgements:
+            return TopicJudgements(
+                judgements=[
+                    TopicJudgement(
+                        subtopic_id=topic, probability=0.8, reason="r", evidence=quote_in(prompt)
+                    )
+                    for topic, _ in listed_topics(prompt)
+                ]
+            )
+        if schema is BatchScreen:
+            topics = [topic for topic, _ in listed_topics(prompt)]
+            return BatchScreen(
+                papers=[
+                    PaperScreen(
+                        paper_id=i,
+                        probabilities=dict.fromkeys(topics, 0.8),
+                        reason="r",
+                        evidence=dict.fromkeys(topics, quote(i)),
+                    )
+                    for i in listed_papers(prompt)
+                ]
+            )
+        if schema is BatchAdjudication:
+            return BatchAdjudication(
+                decisions=[
+                    PairDecision(
+                        paper_id=i,
+                        subtopic_id=t,
+                        include=True,
+                        reason="close enough",
+                        evidence=quote(i),
+                    )
+                    for i, t in listed_pairs(prompt)
+                ]
+            )
         raise AssertionError(f"unexpected schema {schema}")
+
+
+def quote(arxiv_id):
+    """Words a careful model would quote as evidence: the paper's snippet itself."""
+    return PAPERS[arxiv_id][3]
+
+
+def quote_in(prompt):
+    """The snippet of the one paper a single-paper prompt shows."""
+    return next((snip for title, _, _, snip in PAPERS.values() if title in prompt), "")
+
+
+def task_material(prompt):
+    """The task text inside the context builder's message (or the prompt itself)."""
+    import json
+
+    try:
+        return json.loads(prompt)["task_material"]
+    except (ValueError, KeyError):
+        return prompt
+
+
+def listed_topics(prompt):
+    """The (id, name) pairs a multi-topic screen lists, from the context builder's message."""
+    return re.findall(r"^- (s\d+): ([^:]+):", task_material(prompt), re.MULTILINE)
+
+
+def listed_papers(prompt):
+    """The paper ids a batch screen lists."""
+    return re.findall(r"^\[(\S+)\] ", task_material(prompt), re.MULTILINE)
+
+
+def listed_pairs(prompt):
+    """The (paper id, subtopic id) pairs a batch adjudication lists."""
+    return re.findall(
+        r"^- paper \[(\S+)\] for subtopic (s\d+):", task_material(prompt), re.MULTILINE
+    )

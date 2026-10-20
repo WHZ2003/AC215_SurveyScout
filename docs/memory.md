@@ -3,6 +3,37 @@
 Implemented locally on 2026-10-17. This is an application-level memory system, not model
 fine-tuning, hybrid search, GraphRAG, PDF parsing, or a new multi-agent framework.
 
+## Summary of the October 17 update
+
+- Four logical memory layers: versioned evidence, durable task checkpoints, scoped project
+  memory, and a unified context builder used by the workflow's actual LLM calls.
+- DeepSeek JSON responses validated with Pydantic, bounded retries, request/usage accounting,
+  explicit provider/model reporting, and no silent cloud-provider fallback.
+- Docker-only application runtime with uv-locked Python environments. The local Compose stack
+  reuses SQLite research history, paper files, and the embedded Chroma index.
+- Oversized synthesis contexts split into checkpointed whole-paper batches without cutting
+  evidence or silently increasing the input budget.
+- Topic-scoped screening and coverage: one paper can support several topics while retaining
+  one card. Historical reports remain preserved and are labeled as legacy coverage.
+
+**Current limits:** sources are abstract-level; citation checks validate IDs, not factual
+entailment. The latest same-question rerun fixed the all-papers-in-one-topic distribution,
+but exhausted its original 80-call budget and produced a partial extractive report. Topic
+classification remains permissive. See the verification and limitations sections below.
+
+Later changes (2026-10-18 and 19): with an LLM decider, screening judges up to six queued papers
+against their open subtopics in one call (`RunConfig.screen_batch`, at most 40 pairs per call)
+and adjudicates a batch's uncertain pairs in one more call; searching stops when the calls left
+are only enough for the report's sections; DeepSeek can be reached through OpenRouter
+(`DEEPSEEK_BASE_URL=https://openrouter.ai/api/v1`, model `deepseek/deepseek-v4.1-flash`). A real
+rerun of the same question on the 500-paper library went from 80 calls without finishing round
+one to two rounds and a model-written report in 42 calls (evidence/deepseek_batch_screening.json).
+Before that, screening judged a paper against every open subtopic in one call
+(see the coverage rules below), the synthesizer receives each card's original abstract instead
+of the abstract plus the mixed library entry, a source whose text the prompt already quotes is
+not repeated as evidence, and the library's search tool became hybrid (BM25 and vectors fused;
+src/mcp-service/README.md).
+
 ## Storage and boundaries
 
 All four layers reuse SQLAlchemy Core. The local Compose stack mounts `data/library.sqlite`;
@@ -33,10 +64,16 @@ papers, completed steps, decisions/reasons, cards, budget, sections, errors and 
 New runs use `coverage_version=2`: `seen` is a unique paper inventory, while
 `seen_by_subtopic` deduplicates candidates separately for each topic. Screening decisions and
 their checkpoint IDs use `(subtopic_id, paper_id)`; rejection in one topic cannot exclude the
-paper from another. Relevance and adjudication require direct support for the target topic,
-not merely the overall research question. Other-topic or other-run decision memories are
-excluded from relevance context. The offline similarity fallback is still a baseline, not
-a semantic topic classifier.
+paper from another. A multi-topic decider (Jev, or the LLM) judges a new paper against every
+subtopic that has no decision for it yet in one call: one Jev request with a noul question per
+subtopic, or one structured LLM call with a judgement per subtopic id. Each pair still gets its
+own decision, decision memory and, in the uncertain band, its own adjudication; a subtopic the
+model leaves out counts as not supported and is logged as `screen_gap`. The paper then counts as
+a candidate of every judged subtopic, so their queries do not screen it again. The offline
+decider keeps judging the retrieving subtopic only. Relevance and adjudication require direct
+support for the target topic, not merely the overall research question. Other-topic or
+other-run decision memories are excluded from relevance context. The offline similarity
+fallback is still a baseline, not a semantic topic classifier.
 
 Each paper has one card and a `subtopic_ids` membership list. The legacy `subtopic_id` records
 its first accepted topic. Topic counts and report sections use all accepted memberships;
@@ -101,8 +138,12 @@ reduces instruction confusion but is not a formal guarantee against prompt injec
 Required material is never silently truncated: question, effective constraints, step goal,
 current role material and required evidence. Planner/replanner exclude paper findings; the
 replanner gets coverage and five recent queries per subtopic, with older queries counted and
-their omissions recorded. Relevance/carder only use the current paper's applicable memory.
-Synthesis includes cards, unverified/derived labels, and associated source text.
+their omissions recorded, plus the ids and titles (never the text) of up to three accepted
+papers per subtopic, from which it may choose a citation lead. Relevance/carder only use the current paper's applicable memory.
+Synthesis includes cards, unverified/derived labels, and each card's original abstract (the
+mixed library entry only when a paper has no abstract section). A source whose text the task
+material already quotes, such as the snippet of a relevance call or the entry of a carder call,
+keeps its reference in the context but not a second copy of its text.
 
 Candidate ordering is stable by type/ID. Duplicate evidence and memories are removed. Old tool
 outputs are not replayed wholesale; process history is represented by state/coverage. Optional
@@ -165,11 +206,17 @@ a resume button for failed/interrupted runs. Budget changes are available throug
 
 ## DeepSeek configuration and official references
 
+OpenRouter serves the same models through its OpenAI-compatible endpoint: set
+`DEEPSEEK_BASE_URL=https://openrouter.ai/api/v1`, an OpenRouter key as `DEEPSEEK_API_KEY` and a
+model id such as `deepseek/deepseek-v4.1-flash`; the client then sends OpenRouter's
+`reasoning: {"enabled": false}` instead of DeepSeek's `thinking` switch. No other endpoint
+receives the key.
+
 Root `.env` (injected by Compose, not copied into images): `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL=deepseek-flash`, `LLM_PROVIDER=deepseek`,
 `RELEVANCE_PROVIDER=llm`. No credential alias was needed. Existing Gemini/OpenAI keys remain
-unchanged. Default base URL is `https://api.deepseek.com`; only the official URL and `/v1`
-variant are accepted. The payload uses `response_format={"type":"json_object"}` and
-`thinking={"type":"disabled"}`, not OpenAI-specific structured-output parameters.
+unchanged. Default base URL is `https://api.deepseek.com`; only the official URL, its `/v1`
+variant and OpenRouter are accepted. The payload uses `response_format={"type":"json_object"}`
+and the provider's switch to disable reasoning, not OpenAI-specific structured-output parameters.
 
 Official `/models` verified the configured model and 1,048,576-token total window on 2026-10-17.
 Application output defaults to 2,048 (`DEEPSEEK_MAX_OUTPUT_TOKENS`, bounded 256–8,192);
@@ -241,7 +288,8 @@ The root `.env` provider selectors were updated locally; credentials were retain
 Use `scripts/start-local.ps1` / `docker-compose.local.yml` for the existing SQLite corpus;
 all CPU computation runs in containers. The original Compose stack uses PostgreSQL.
 API memory/ContextBuilder/DeepSeek ship in the API runtime image, with uv-locked dependencies.
-Verification has a separate image target sharing that lock; no host runtime fallback remains.
+Verification runs in that same image with the scripts mounted read-only at `/checks`, and the
+tests in its `dev` stage, all from the one lock; no host runtime fallback remains.
 See [local_run.md](local_run.md) for migration, uv policy, checks and the Docker prerequisite.
 
 The subsequent 2026-10-17 container verification passed with three real DeepSeek reviews
@@ -256,3 +304,153 @@ contexts, evidence references, budgets and persisted results, and
 [stack verification](evidence/container_stack_verification.json) for the serving restart.
 This verifies the abstract-level memory workflow, not semantic factual entailment or a full
 corpus rebuild. The limitations described above still apply.
+
+## New review versus search the library
+
+**Search the library** performs one retrieval operation: hybrid search over the library (BM25 and
+embeddings fused) returning nearby papers. It does not execute planning, screening, or report generation.
+
+**New review** starts a persisted research task: plan topics and queries, retrieve candidates,
+screen topic-paper pairs, create cards, revisit gaps, and produce a report. This uses paid
+LLM calls with DeepSeek. Search rounds, logical model calls, actual API attempts, unique cards,
+and input tokens have separate limits.
+
+The run page displays saved progress, topic coverage, cards, events, errors, and reports.
+A run whose budget runs out ends as `partial`, not `done`: its report so far is shown with
+`report.partial=true`, its phase is kept, and **Continue with more calls** (or a resume with a
+larger `max_llm_calls`) finishes it from the saved step. A `done` run has a complete report.
+
+## API examples
+
+Create a bounded review through the API docs or HTTP:
+
+```http
+POST /api/v1/reviews
+Content-Type: application/json
+
+{
+  "question": "How is long-context retrieval in large language models evaluated?",
+  "project_id": "long-context-study",
+  "constraints": {"evidence_policy": "Use abstract-level evidence only."},
+  "max_rounds": 1,
+  "k_per_query": 3,
+  "max_cards": 3,
+  "max_llm_calls": 20,
+  "max_api_attempts": 24,
+  "input_token_budget": 24000
+}
+```
+
+These limits cap work; they do not guarantee a full report. Poll the returned `run_id`.
+
+```text
+GET   /api/v1/reviews
+GET   /api/v1/reviews/{run_id}
+GET   /api/v1/reviews/{run_id}/contexts
+POST  /api/v1/reviews/{run_id}/resume                 body: {}
+POST  /api/v1/reviews/{run_id}/resume                 body: {"input_token_budget":48000}
+GET   /api/v1/projects/{project_id}/memories
+GET   /api/v1/evidence/{evidence_id}
+PATCH /api/v1/projects/{project_id}/memories/{id}     body: {"status":"revoked"}
+PATCH /api/v1/projects/{project_id}/memories/{id}     body: {"content":"Revised constraint"}
+```
+
+Resume retains saved state for eligible failed/interrupted/needs-split/partial tasks; a partial
+run resumes with `{"max_llm_calls": 120}` (budgets may only grow). Creating a new
+run is a separate operation. Memory schemas, lifecycle, provider retries, and further examples
+are above.
+
+## Verification and observed results
+
+Automated tests run in uv-based containers without paid model calls:
+
+```bash
+docker compose -f docker-compose.local.yml run --rm --build api-tests
+docker compose -f docker-compose.local.yml run --rm --build repo-checks
+docker compose -f docker-compose.local.yml run --rm --build repo-checks ruff check src tests scripts
+```
+
+Retrieval/MCP checks against the serving stack:
+
+```bash
+docker compose -f docker-compose.local.yml run --rm --build verify-retrieval
+```
+
+Explicitly paid, bounded DeepSeek memory smoke test:
+
+```bash
+docker compose -f docker-compose.local.yml run --rm --build verify-memory
+```
+
+On Windows, `./scripts/verify-containers.ps1 -SkipPaid` checks infrastructure, tests, retrieval,
+and restart retention. Omit `-SkipPaid` to include the bounded paid test. These preserve the
+corpus; the paid verifier creates new research history.
+
+| Verification | Recorded result | Evidence |
+|---|---|---|
+| API suite after coverage fixes | 72 passed; 90% coverage | [Test log](evidence/topic_coverage_tests.txt) |
+| Repository checks at container verification | 11 passed | [Test log](evidence/container_repository_tests.txt) |
+| Local Docker/uv | Serving stack, one-shot images, uv environments checked | [Stack](evidence/container_stack_verification.json), [uv](evidence/container_uv_runtime.json) |
+| Real RAG/MCP smoke test | HTTP retrieval and six MCP tools passed on 15-paper corpus | [Results](evidence/container_retrieval_verification.json) |
+| Real DeepSeek memory test | Three reviews, nine API attempts; reuse, isolation, resume, restart retention | [Results](evidence/container_memory_verification.json) |
+| Synthesis overflow recovery | Two bounded synthesis calls; original six papers retained | [Results](evidence/synthesis_budget_recovery.json) |
+| Same-question rerun | 28 consistency checks passed; partial report after 80 calls | [Comparison](evidence/review_coverage_comparison.json) |
+
+Observed memory example: constraint memory `fd8ff153837d49e2b1f3419760b7d428` originated in run
+`3305c6f198d5`, entered selected contexts for same-project run `c3f7d9c13056`, and was absent
+from different-project run `a03e0d3e5ccd`. These are local verification IDs, not records seeded
+into a fresh clone.
+
+The latest same-question comparison used the same configuration, source version, provider,
+and six-paper set:
+
+| Measure | Old run `97c3d158b9bd` | New run `a2344245207b` |
+|---|---|---|
+| Topics with papers | 1 of 5 | 5 of 5 |
+| Accepted counts in topic order | 6, 0, 0, 0, 0 | 3, 2, 6, 4, 2 |
+| Actual API attempts | 26 | 80 |
+| Report | One model-written section | Five extractive sections; `partial=true` |
+
+The planner generated different scopes, so identical topic IDs are not a fixed-plan A/B
+comparison. The new run completed 69 of 70 candidate-pair decisions and retained 17 memberships
+across six cards. Counts, memberships, and section citation sets agreed; the old task was
+unchanged. RULER's inclusion in the RAG topic illustrates remaining permissiveness. These
+checks validate bookkeeping, not semantic relevance or factual entailment.
+
+## Known limitations and next work
+
+1. **Classification precision:** tighten direct-topic support and evaluate against labeled
+   topic-paper pairs; balanced counts alone are not a quality metric.
+2. **Call allocation:** per-topic screening increases model use. Reserve synthesis budget and
+   clarify partial completion; the current budget-stop `done` fallback cannot be resumed as
+   a completed model-written review.
+3. **Evidence:** abstracts/snippets do not establish full-text verification. Citation-ID
+   validation is distinct from semantic/factual verification, which is not implemented.
+4. **Memory:** exact scope/snapshot matching limits recall; conflict detection is conservative;
+   there is no semantic conflict resolution or automatic retention/compaction policy.
+5. **Context:** estimates are conservative; split synthesis lacks cross-batch comparison.
+   Separating instructions and data is not a formal prompt-injection defense.
+6. **Recovery:** uncertain external calls can be billed twice; hard-kill recovery waits for
+   lease expiry. Alternate PostgreSQL runtime and cloud deployment need separate validation.
+7. **Evaluation:** the latest local corpus has 15 papers. Earlier larger-corpus evidence is
+   historical. Gold-set evaluation, CI, semantic claim verification, and cloud deployment
+   remain future work.
+
+Update (2026-10-19), items 1 and 2:
+
+- **Precision**: an LLM decider may accept a (paper, subtopic) pair only with evidence, 5 to 25
+  consecutive words of the paper's title or snippet, which code finds in them (case and
+  punctuation ignored). A confident pair without such words drops to the uncertain band; the
+  adjudicator includes it only under the same rule. Included pairs keep their quote (the
+  "why included" of the MS1 report). In the real rerun, the off-topic memberships of the
+  previous run (a planning dataset under RAG, a video model under needle-in-a-haystack tasks)
+  were gone, and every one of the 7 included pairs carries a quote from its paper
+  (`evidence/deepseek_batch_screening.json`). Jev gives no quotes; its probabilities stand.
+- **Calls and partial runs**: screening runs in batches and keeps calls for the report, so a
+  review of the 500-paper library finishes in about 40 of 80 calls. When a budget does run out
+  the run is `partial` and resumable, not `done`.
+
+Update (2026-10-18): item 2's per-topic cost is reduced by judging every open subtopic of a
+paper in one call (the topic tests need 4 screening calls instead of 8 for the same coverage),
+and item 5's synthesis splits are rarer now that a paper's abstract is no longer sent twice
+(about 1.3 kB of evidence per paper instead of 3.8 kB on the 500-paper library).

@@ -80,7 +80,7 @@ class RunStore:
             config=config,
             providers={
                 **providers,
-                "llm_provider": getattr(llm, "provider", type(llm).__name__ if llm else "offline"),
+                "llm_provider": llm.provider if llm else "offline",
             },
         )
         self.storage.create(state)
@@ -105,13 +105,23 @@ class RunStore:
         llm: StructuredLLM | None,
         decider: RelevanceDecider,
         input_token_budget: int | None = None,
+        max_llm_calls: int | None = None,
+        max_api_attempts: int | None = None,
     ) -> RunState:
         """Resume the same run; a new question must use start instead."""
         state = self.get(run_id)
         if state is None:
             raise KeyError(run_id)
-        if state.status not in {"failed", "interrupted", "needs_split"}:
+        if state.status not in {"failed", "interrupted", "needs_split", "partial"}:
             raise ValueError("Run is active or already complete")
+        for name, value, top in [
+            ("max_llm_calls", max_llm_calls, 400),
+            ("max_api_attempts", max_api_attempts, 1200),
+        ]:
+            if value is not None:  # a budget may only grow: what was spent stays spent
+                if not getattr(state.config, name) <= value <= top:
+                    raise ValueError(f"Resume can only increase {name}, up to {top}")
+                setattr(state.config, name, value)
         if state.providers.get("llm") != (llm.name if llm else "offline"):
             raise ValueError(
                 "Resume requires the original model; create a new run to change models"
