@@ -1,6 +1,12 @@
-# SurveyScout
+<div align="center">
 
-**A coverage-tracked literature-review harness over a versioned arXiv library.**
+<img src="docs/images/surveyscout_logo.svg" alt="SurveyScout" width="520">
+
+**A coverage-tracked literature-review harness over a versioned arXiv library**
+
+[Quick start](#quick-start) | [MS2 deliverables](#milestone-2-deliverables) | [Architecture](docs/architecture.md) | [Evidence](docs/evidence/README.md)
+
+</div>
 
 Ask a research question. SurveyScout splits it into subtopics, searches a library of arXiv papers
 through MCP tools, judges every paper against every subtopic, searches again where coverage is
@@ -17,7 +23,7 @@ about three minutes ([log](docs/evidence/pipeline_run.log)), and the 246 tests p
 |---|---|
 | Setup documentation | [Quick start](#quick-start); [docs/environment.md](docs/environment.md); [setup.md](setup.md) (Windows PowerShell) |
 | Screenshot of running instances | [docs/images/running_instances.png](docs/images/running_instances.png) |
-| Dockerfiles and build instructions | `src/<service>/Dockerfile`; [Build one container](#build-one-container) |
+| Dockerfiles and build instructions | `src/<service>/Dockerfile`; [Development](#development) |
 | `pyproject.toml` with uv for each container | `src/<service>/pyproject.toml` and `uv.lock` (the Next.js frontend: `package.json`) |
 | `docker-compose.yml`, one command | [docker-compose.yml](docker-compose.yml); `make run` |
 | Pipeline documentation and run instructions | [Quick start](#quick-start), [Data pipeline](#data-pipeline) |
@@ -27,7 +33,7 @@ about three minutes ([log](docs/evidence/pipeline_run.log)), and the 246 tests p
 | RAG design and usage | [Retrieval](#retrieval), [docs/architecture.md](docs/architecture.md), [docs/graph_integration.md](docs/graph_integration.md) |
 | One end-to-end retrieval example | [docs/retrieval_example.md](docs/retrieval_example.md) (`make retrieval-example`) |
 | Mock-up and working app skeleton | [MS1 wireframe](docs/images/wireframe_ms1.png); screenshots of the app: [home](docs/images/frontend_home.png), [run](docs/images/frontend_run.png) |
-| Design refined since MS1 | [Changes since MS1](#changes-since-ms1) |
+| Design refined since MS1 | [Changes since MS1](docs/architecture.md#changes-since-ms1) |
 
 ## Quick start
 
@@ -112,48 +118,20 @@ Code owns the loop, the budgets and the checks. Runs are checkpointed and resuma
 project's runs share their memory ([docs/memory.md](docs/memory.md)). With no key, every step
 has an offline version.
 
-## Build one container
-
-`make run` builds everything. One service at a time:
-
-| Service | Build | Run |
-|---|---|---|
-| data-collector | `docker build -f src/data-collector/Dockerfile -t surveyscout-data-collector src` | `docker compose run --rm data-collector all` |
-| data-processor | `docker build -f src/data-processor/Dockerfile -t surveyscout-data-processor src` | `docker compose run --rm data-processor all` |
-| mcp-service | `docker build -f src/mcp-service/Dockerfile -t surveyscout-mcp-service src` | `docker compose up mcp-service` |
-| api-service | `docker build -t surveyscout-api-service src/api-service` | `docker compose up api-service` |
-| frontend-app | `docker build -t surveyscout-frontend-app src/frontend-app` | `docker compose up frontend-app` |
-| data-versioning | `docker build -t surveyscout-data-versioning src/data-versioning` | `make data-version` |
-
-Each Python Dockerfile has three stages: `build` (uv installs the locked environment), `dev`
-(adds the tests; `src/<service>/docker-shell.sh` opens it with the code mounted) and `run`.
-
-Keys live in `.env`, which git ignores; each container receives only the variables it lists
-in `docker-compose.yml`. The GCP service account key stays outside the repository and is mounted
-read-only ([docs/environment.md](docs/environment.md#secrets)).
-
-## Testing
+## Development
 
 ```bash
-make check          # format, lint, config files, Dockerfiles, then every test suite
-make test-images    # the same suites inside each service's dev image
+docker compose build <service>       # build one image, e.g. api-service
+docker compose up <service>          # run it, with what it depends on
+src/<service>/docker-shell.sh        # the service's dev image with the code mounted
+make check                           # format, lint, config files, Dockerfiles, every test suite
 ```
 
-246 tests run without network, keys or running services, with an 85% coverage floor per suite.
-
-## Changes since MS1
-
-| MS1 plan | Now |
-|---|---|
-| train a relevance classifier | Jev as the relevance model, the LLM as the comparison |
-| one relevance call per paper and subtopic | one call judges a batch of papers against every subtopic |
-| fine-tune a model | API models (DeepSeek by default), no fine-tuning |
-| vector retrieval | hybrid retrieval, metadata filters, citation and concept graphs |
-| an in-memory ledger | persistent runs, evidence and project memory |
-| 200k to 400k abstracts | 500 abstracts while the workflow is built; MS3 grows the corpus |
-
-Next (MS3): gold sets from survey papers and an evaluation against simple baselines and Codex
-with the same MCP tools; a trained reranker; a larger corpus; GCP.
+Each Python Dockerfile has three stages: `build` (uv installs the locked environment), `dev`
+(adds the tests) and `run`. The 246 tests need no network, keys or running services, with an
+85% coverage floor per suite. Keys live in `.env`, which git ignores, and each container receives
+only the variables it lists in `docker-compose.yml`
+([secrets and the GCP service account](docs/environment.md#secrets)).
 
 ## Repository layout
 

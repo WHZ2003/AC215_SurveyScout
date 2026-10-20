@@ -154,6 +154,27 @@ calls). Configurations:
 Every run records its events, contexts and budget, so outcome, trajectory and cost (L07) can be
 compared run by run.
 
+## Changes since MS1
+
+The design is the [MS1 workflow](images/workflow_ms1.png), refined with the TF's feedback and
+what building it taught us.
+
+| MS1 plan | Now | Why |
+|---|---|---|
+| train a relevance classifier | Jev as the relevance model, the LLM as its comparison | calibrated probabilities without generating text |
+| one relevance call per paper and subtopic | one call judges a batch of papers against every subtopic | a review fits its call budget |
+| fine-tune a model | API models (DeepSeek by default), no fine-tuning | the contribution is the workflow |
+| one pipeline | two agent systems: the library, then the review | the library is prepared once for every review |
+| vector retrieval | hybrid retrieval, metadata filters, citation and concept graphs | a vector database alone misses exact terms and links |
+| a simple baseline | B0, B1 and Codex with the same MCP tools | a strong agent with the same tools is the fair comparison |
+| an in-memory ledger | persistent runs, evidence and project memory | runs resume, and a project's runs build on each other |
+| 200k to 400k abstracts | 500 abstracts while the workflow is built | the pipeline scales by settings; MS3 grows the corpus |
+
+The TF's MS1 feedback and where it stands: a trained reranker comes in MS3, on gold sets from
+survey papers; the library already carries cards, citation tables, concepts and communities
+for pre-filtering, and LLM-written labels come next; the re-planner refines the search from the
+coverage it finds and may grep a term or follow a paper's citations.
+
 ## Milestone roadmap
 
 | Milestone | What this repository adds |

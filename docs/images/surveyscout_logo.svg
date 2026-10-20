@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 200" width="750" height="200" role="img" aria-label="SurveyScout">
+  <g fill="none" stroke="#1D5E96" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <!-- magnifying glass -->
+    <circle cx="92" cy="92" r="62"/>
+    <path d="M137 137 L172 172" stroke-width="15"/>
+    <!-- inside the lens: a question splitting into subtopics -->
+    <path d="M92 66 L64 108 M92 66 L92 112 M92 66 L120 108"/>
+  </g>
+  <g stroke="#1D5E96" stroke-width="5">
+    <circle cx="92" cy="60" r="11" fill="#1D5E96"/>
+    <circle cx="62" cy="114" r="10" fill="#FFFFFF"/>
+    <circle cx="92" cy="118" r="10" fill="#FFFFFF"/>
+    <circle cx="122" cy="114" r="10" fill="#FFFFFF"/>
+  </g>
+  <!-- a paper the scout has found -->
+  <g transform="rotate(-10 178 44)">
+    <rect x="160" y="16" width="38" height="48" rx="5" fill="#FFFFFF" stroke="#1D5E96" stroke-width="5"/>
+    <path d="M169 30h20M169 40h20M169 50h13" stroke="#1D5E96" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <!-- wordmark: a light offset outline behind a two-tone face -->
+  <g font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="86" font-weight="900" font-style="italic" letter-spacing="-1">
+    <text x="229" y="135" fill="none" stroke="#A9CDEE" stroke-width="2.5">SurveyScout</text>
+    <text x="222" y="128"><tspan fill="#174B7A">Survey</tspan><tspan fill="#2E86D1">Scout</tspan></text>
+  </g>
+</svg>
