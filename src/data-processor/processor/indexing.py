@@ -70,6 +70,12 @@ def chunk_stage(settings: Settings, embedder: Embedder | None = None) -> Manifes
     stage_path = out.with_suffix(".json")
     previous = _read_stage(stage_path)
     if previous and previous.params == params and out.exists():
+        # Citation enrichment changes the library, but not title/abstract chunks.
+        if previous.inputs.get("library") != library.version_id:
+            previous = previous.model_copy(
+                update={"inputs": {**previous.inputs, "library": library.version_id}}
+            )
+            _write_stage(stage_path, previous)
         log.info("Chunks are up to date (%s)", previous.version_id)
         return previous
     records = read_jsonl_records(
@@ -186,6 +192,33 @@ def load_stage(settings: Settings, client: Any, embedder_name: str | None = None
         and name in [c.name for c in client.list_collections()]
         and client.get_collection(name).count() == expected
     ):
+        collection = client.get_collection(name)
+        library_version = chunks_manifest.inputs["library"]
+        if (collection.metadata or {}).get("library_version") != library_version:
+            # Chroma rejects hnsw:space in modify(), even when unchanged. The
+            # distance metric stays in the collection's immutable configuration.
+            collection.modify(
+                metadata={
+                    **{k: v for k, v in (collection.metadata or {}).items() if k != "hnsw:space"},
+                    "library_version": library_version,
+                }
+            )
+        if previous.inputs.get("library") != library_version:
+            previous = previous.model_copy(
+                update={
+                    "inputs": {**previous.inputs, "library": library_version},
+                    "version_id": make_version_id(
+                        "index",
+                        {
+                            "collection": name,
+                            "collection_id": str(collection.id),
+                            "embeddings": embeddings_manifest.version_id,
+                            "library": library_version,
+                        },
+                    ),
+                }
+            )
+            _write_stage(index_path, previous)
         log.info("Collection %s is up to date (%d chunks)", name, expected)
         return previous
     if name in [c.name for c in client.list_collections()]:
@@ -218,6 +251,7 @@ def load_stage(settings: Settings, client: Any, embedder_name: str | None = None
                 "collection": name,
                 "collection_id": str(collection.id),  # a reload makes a new collection id
                 "embeddings": embeddings_manifest.version_id,
+                "library": chunks_manifest.inputs["library"],
             },
         ),
         inputs={
