@@ -90,7 +90,7 @@ flowchart LR
 | collect papers | data-collector | `data/raw/arxiv/<version>/papers.jsonl` | `arxiv-20261020-471b9b36` |
 | collect citations | data-collector | `data/raw/s2/<version>/citations.jsonl` | `s2-20261020-0def2902` |
 | build the library | data-processor | `data/library/papers/<id>.md` with a card; PostgreSQL tables | `library-20261020-a7666ebe` |
-| chunk, embed, load | data-processor | `data/processed/`, a Chroma collection | `index-20261020-07907eec` |
+| chunk, embed, load | data-processor | `data/processed/`, a Chroma collection | `index-20261020-c0f9df0c` |
 | concept graph | data-processor | PostgreSQL concept and link tables, `data/processed/graph.json` | `graph-20261020-aba9d5a0` |
 
 Each version id is a date and a hash of the stage's inputs and output; a stage whose inputs did

@@ -8,7 +8,7 @@ corpus; the earlier 500-paper review runs predate the graph integration.
 
 | File | What it shows |
 |---|---|
-| [pipeline_run.log](pipeline_run.log) | the whole data pipeline from a fresh clone with no keys (`cp .env.example .env && docker compose up --build`): arXiv collection, Semantic Scholar rate limits and their recovery, library, cards, database, chunks, embeddings, Chroma and the concept graph; a healthy stack after about three minutes |
+| [pipeline_run.log](pipeline_run.log) | the whole data pipeline from a fresh clone of `milestone2` with no keys (`cp .env.example .env && docker compose up --build`): arXiv collection, Semantic Scholar rate limits and their recovery, library, cards, database, chunks, embeddings, Chroma and the concept graph; then a second run that collects nothing and reuses every stage |
 
 ## Graph and memory integration, 2026-10-20
 
