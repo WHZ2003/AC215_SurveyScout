@@ -19,21 +19,23 @@ AC215 Fall 2026 · Yuhui Liu, Ziheng Qi, Wenhao Zhang
 Verified on 2026-10-20 from a fresh clone with no API keys: `make run` reached a healthy stack in
 about three minutes ([log](docs/evidence/pipeline_run.log)), and the 246 tests pass.
 
-| Deliverable | Where it is |
+| MS2 deliverable | Where it is |
 |---|---|
-| Setup documentation | [Quick start](#quick-start); [docs/environment.md](docs/environment.md); [setup.md](setup.md) (Windows PowerShell) |
+| **1. Virtual environment setup** | |
 | Screenshot of running instances | [docs/images/running_instances.png](docs/images/running_instances.png) |
-| Dockerfiles and build instructions | `src/<service>/Dockerfile`; [Development](#development) |
-| `pyproject.toml` with uv for each container | `src/<service>/pyproject.toml` and `uv.lock` (the Next.js frontend: `package.json`) |
-| `docker-compose.yml`, one command | [docker-compose.yml](docker-compose.yml); `make run` |
-| Pipeline documentation and run instructions | [Quick start](#quick-start), [Data pipeline](#data-pipeline) |
-| Data versions used by each container | [docs/data_versioning.md](docs/data_versioning.md) |
-| Evidence: logs, sample input and output | [pipeline log](docs/evidence/pipeline_run.log), [one paper from arXiv record to model context](docs/evidence/sample/README.md), [all evidence](docs/evidence/README.md) |
-| RAG: chunking, vectorization, database | [chunking.py](src/data-processor/processor/chunking.py), [indexing.py](src/data-processor/processor/indexing.py) (embeddings, Chroma), [database.py](src/data-processor/processor/database.py) (PostgreSQL), [graph.py](src/data-processor/processor/graph.py) (concept graph) |
-| RAG design and usage | [Retrieval](#retrieval), [docs/architecture.md](docs/architecture.md), [docs/graph_integration.md](docs/graph_integration.md) |
-| One end-to-end retrieval example | [docs/retrieval_example.md](docs/retrieval_example.md) (`make retrieval-example`) |
-| Mock-up and working app skeleton | [MS1 wireframe](docs/images/wireframe_ms1.png); screenshots of the app: [home](docs/images/frontend_home.png), [run](docs/images/frontend_run.png) |
-| Design refined since MS1 | [Changes since MS1](docs/architecture.md#changes-since-ms1) |
+| **2. End-to-end containerized pipeline** | |
+| Dockerfiles + build instructions | `src/<service>/Dockerfile`; [Development](#development) |
+| `pyproject.toml` (using uv) for each container | `src/<service>/pyproject.toml` and `uv.lock` (the Next.js frontend: `package.json`) |
+| Scripts or `docker-compose.yml` | [docker-compose.yml](docker-compose.yml), [Makefile](Makefile) |
+| Documentation explaining the pipeline and exact run instructions | [Quick start](#quick-start), [Data pipeline](#data-pipeline), [data versions](docs/data_versioning.md) |
+| Evidence it works end-to-end (logs + a small sample input → output artifact) | [pipeline log](docs/evidence/pipeline_run.log); [one paper from arXiv record to model context](docs/evidence/sample/README.md) |
+| **3. Teams using LLMs** | |
+| Containerized RAG pipeline with scripts for chunking, vectorization, and DB integration | [chunking.py](src/data-processor/processor/chunking.py), [indexing.py](src/data-processor/processor/indexing.py) (embeddings, Chroma), [database.py](src/data-processor/processor/database.py) (PostgreSQL) |
+| Documentation of the pipeline design and usage | [Retrieval](#retrieval), [docs/architecture.md](docs/architecture.md) |
+| Logs showing pipeline runs with sample data | [pipeline log](docs/evidence/pipeline_run.log); [all evidence](docs/evidence/README.md) |
+| Evidence of one end-to-end retrieval example | [docs/retrieval_example.md](docs/retrieval_example.md) |
+| **5. Application mock-up** | |
+| Mock-up/wireframe plus a minimal working app skeleton | [MS1 wireframe](docs/images/wireframe_ms1.png); [src/frontend-app](src/frontend-app) ([home](docs/images/frontend_home.png), [run](docs/images/frontend_run.png)) |
 
 ## Quick start
 
@@ -58,6 +60,8 @@ Semantic Scholar, downloads an 80 MB embedding model and indexes everything. The
 
 Other tasks: `make ps`, `make logs`, `make retrieval-example`, `make check`, `make down` (keeps the
 data).
+Setup in more detail: [docs/environment.md](docs/environment.md) (laptop or GCP VM), [setup.md](setup.md)
+(Windows PowerShell).
 
 ## How it works
 
