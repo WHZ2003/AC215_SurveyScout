@@ -137,3 +137,79 @@ The regenerated retrieval example ran on a library with no citation edges: Seman
 rate-limited the collector (HTTP 429, no `S2_API_KEY`), so its graph links come from shared
 concepts only. The 15,824 edges above are from the first MS2 run.
 
+### How the graph index works
+
+The graph index has two halves. The data-processor builds it once, from the same chunks the
+vector index embeds. The mcp-service then searches it together with Chroma on every query.
+
+```mermaid
+flowchart LR
+    subgraph build ["Build: data-processor, step graph"]
+        CH[chunks] --> EX[concepts<br/>per chunk] --> W[idf weights] --> LK[paper links:<br/>shared concepts,<br/>citations] --> CM[communities<br/>Louvain]
+    end
+    subgraph query ["Query: mcp-service, graph_search"]
+        Q[query] --> V[vector hits<br/>Chroma]
+        Q --> C[concept hits<br/>PostgreSQL]
+        V & C --> F1[RRF] --> G[graph step<br/>from the 5 best]
+        V & C & G --> F2[RRF] --> R[ranked papers]
+    end
+    LK -.-> G
+    EX -.-> C
+```
+
+**Building it** (`src/data-processor/processor/graph.py`):
+
+1. **Concepts.** The extractor reads every chunk and keeps phrases of two to four words that
+   sit between stopwords and punctuation. Words are put in lower case and singular, and hyphens
+   are read as spaces, so "Long-context LLMs" gives `long context` and `llm`. A single word counts
+   only when it is written as a name or an acronym (RAG, LoRA, BERT). A phrase that starts or ends
+   with a filler word ("novel", "large") or is made only of broad words ("learning model") is
+   dropped. With `GRAPH_EXTRACTOR=openai`, a model lists each chunk's concepts instead, normalized
+   the same way. The extractor is shared code (`surveyscout_common/concepts.py`), so queries are
+   read exactly as papers were.
+2. **Weights.** Each concept gets an idf, `log(papers / papers that mention it)`. A concept in more
+   than 10% of the papers (`GRAPH_MAX_DF_RATIO`) is too common to link anything.
+3. **Links.** Two papers are linked when they share at least two concepts or one multi-word
+   concept; one shared word is often chance. A link weighs the sum of the shared concepts' idf, and
+   it is kept when it is among the 10 strongest (`GRAPH_NEIGHBORS`) of either paper. Citations
+   inside the library are links too.
+4. **Communities.** Louvain modularity groups the linked papers into topics, each named by the
+   concepts its members share and other papers rarely have.
+5. **Storage.** Five PostgreSQL tables (`concepts`, `paper_concepts`, `paper_edges`,
+   `communities`, `paper_communities`). The extraction is cached in
+   `processed/concepts-*.jsonl` and redone only when the chunks or the extractor change; the
+   version is recorded in `processed/graph.json`.
+
+On the MS2 corpus (500 papers, 1,138 chunks) this gives 27,157 concepts, 3,254 links and 14
+communities, among them retrieval-augmented generation, federated learning, time series, graph
+neural networks, diffusion and vision-language models, and low-resource languages.
+
+**Querying it** (`graph_search` in `src/mcp-service/mcp_server/library.py`):
+
+1. **vector:** the nearest chunks in Chroma, exactly as `search_papers` finds them.
+2. **concept:** the query's concepts are looked up in `paper_concepts`, and papers are ranked by
+   the summed idf of the concepts they hold, under the same two-concept rule.
+3. **Fuse:** reciprocal rank fusion adds `1 / (60 + rank)` from each ranking. It uses ranks
+   only, so a cosine similarity and a sum of idf never need one scale.
+4. **graph:** the five best fused papers are seeds. The papers linked to them in `paper_edges`
+   are ranked by link weight, with an earlier seed's links counting more.
+5. **Fuse again** over all three rankings. Every result keeps its best chunk and its similarity,
+   and says which `signals` found it, which query `concepts` it holds, and which hits it is
+   `related_to`.
+
+Year and category filters apply to all three signals. With an empty graph, `graph_search`
+returns the vector ranking. Take the query "How is long-context retrieval in large language models
+evaluated?": four of the graph index's top five are long-context papers that the vector top five
+misses (see [docs/retrieval_example.md](docs/retrieval_example.md)).
+
+**Why it is built this way:**
+
+| Choice | Reason |
+|---|---|
+| A concept graph rather than a citation graph | Only 11 of the 15,824 citation edges have both ends in the library, too few to search by |
+| A heuristic extractor by default, not full GraphRAG (LLM entities and community summaries) | It runs offline at no cost; the `openai` extractor is one setting away |
+| Reciprocal rank fusion | No weights to tune between scores on different scales |
+| Louvain rather than label propagation | Label propagation put all 500 papers into one community |
+| Single words only when written as names | Plain single words ("designed", "sample") were most of the noise on real abstracts |
+| The graph in the existing PostgreSQL | No new container; the graph is rebuilt from files, like Chroma |
+
