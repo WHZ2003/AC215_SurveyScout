@@ -136,3 +136,4 @@ existing PostgreSQL), and the one-command run.
 The regenerated retrieval example ran on a library with no citation edges: Semantic Scholar
 rate-limited the collector (HTTP 429, no `S2_API_KEY`), so its graph links come from shared
 concepts only. The 15,824 edges above are from the first MS2 run.
+
