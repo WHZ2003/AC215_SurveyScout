@@ -1,6 +1,6 @@
 # SurveyScout Setup Guide
 
-Run SurveyScout locally with Docker and uv-managed Python environments. The commands below use PowerShell and must be run from the repository root.
+Run SurveyScout with the standard `docker-compose.yml` stack and uv-managed Python environments. The commands below use PowerShell and must be run from the repository root.
 
 ## 1. Prerequisites
 
@@ -20,18 +20,20 @@ docker info --format '{{.OSType}}'
 
 Expected: Docker client and server information, a Compose version, and `linux`.
 
-## 2. Choose the correct deployment
+## 2. Get the project
 
-| Configuration | Purpose |
-|---|---|
-| `docker-compose.local.yml` | Reuse existing paper files, SQLite, embedded Chroma, tasks, and memory |
-| `docker-compose.yml` | Collect and process a new corpus using PostgreSQL and a separate Chroma service |
+For a new installation, clone the integration branch into a new directory:
 
-**For an existing installation with data to preserve, use `docker-compose.local.yml`.** Sections 3–11 describe this path. For a fresh checkout without data, follow section 12 instead after configuring the environment.
+```powershell
+git clone --branch wenhaozhang https://github.com/WHZ2003/AC215_SurveyScout.git
+Set-Location AC215_SurveyScout
+```
 
-The two configurations use different databases but share default host ports. Switching configurations does not migrate data. A different Compose project name isolates named volumes, but not the same checkout's data bind mount or host ports.
+If you already have a checkout configured for the standard stack, open its repository root instead. Cloning retrieves committed remote code, not another machine's private configuration, runtime data, or uncommitted changes.
 
-The local path requires a complete existing dataset: the SQLite database, paper files, index manifests, chunks, and embedded Chroma files. A code checkout alone does not provide these. Transfer a consistent backup if restoring an installation; do not copy a live SQLite file alone or mix indexes from different snapshots.
+The standard stack collects and processes papers, stores metadata and research memory in PostgreSQL, and stores vectors in a separate Chroma service. Use a fresh checkout for a new deployment rather than repurposing an unrelated data-bearing installation. Starting this stack does not restore another installation's exact dataset, tasks, or memory.
+
+Keep host ports 3000, 8080, 9000, and 8001 available. Compose uses the project name `surveyscout` by default; use the same project identity on subsequent starts to reuse its named volumes. Changing the project name does not isolate a shared data bind mount or host ports.
 
 ## 3. Configure environment variables
 
@@ -67,36 +69,49 @@ Do not commit `.env`, paste credentials into logs, or share expanded container e
 
 Google Cloud credentials are unnecessary for the default MiniLM and DeepSeek setup. Vertex embeddings and DVC/GCS are optional components.
 
-## 4. Build and start the local stack
+## 4. Build and start the pipeline
 
 Validate configuration without printing resolved credentials:
 
 ```powershell
-docker compose -f docker-compose.local.yml config --quiet
+docker compose config --quiet
 ```
 
 Build and start:
 
 ```powershell
-docker compose -f docker-compose.local.yml up --build --detach --wait
+docker compose up --build --detach --wait --wait-timeout 1800
 ```
 
 Inspect all containers, including completed jobs:
 
 ```powershell
-docker compose -f docker-compose.local.yml ps --all
+docker compose ps --all
 ```
 
 Expected states:
 
 | Service | Expected state |
 |---|---|
-| `graph-index` | Exited with code `0` |
+| `postgres` | Running and healthy |
+| `chromadb` | Running and healthy |
+| `data-collector` | Exited with code `0` |
+| `data-processor` | Exited with code `0` |
 | `mcp-service` | Running and healthy |
 | `api-service` | Running and healthy |
 | `frontend-app` | Running and healthy |
 
-`graph-index` performs a one-time job, so successful exit is normal. This startup reuses existing data and refreshes the auxiliary graph index. It does not automatically recollect papers, regenerate all embeddings, run tests, or launch paid review verification.
+Collector and processor are batch jobs, so successful exit is normal. The collector obtains papers and optional citation records. Once collection completes and PostgreSQL/Chroma are healthy, the processor builds the paper library, SQL tables, chunks, embeddings, vector index, and graph index. MCP, API, and frontend start after their dependencies are ready.
+
+The default collection requests up to 500 papers from 2024 in cs.CL/cs.LG. arXiv collection does not require an API key; optional Semantic Scholar reference collection can use `S2_API_KEY` and may encounter rate limits. The default MiniLM and heuristic processing configuration does not make paid generation calls during preparation.
+
+Follow progress in another terminal:
+
+```powershell
+docker compose logs --follow data-collector data-processor
+```
+
+The first start builds images, downloads the embedding model, and processes data. Initial downloads and external rate limits may exceed the wait timeout; inspect progress rather than deleting data. Subsequent starts can reuse cached stages where the implementation determines that their inputs are unchanged. Changed collection or processing settings can rebuild the active library and indexes.
 
 ## 5. Access the application
 
@@ -144,17 +159,13 @@ $result.context
 
 Expected: a nonempty list of papers and corresponding context. This confirms a retrieval flow, not factual accuracy of a research answer.
 
-To verify the retrieval modes and all eight MCP tools:
+To record a retrieval example using the standard stack's tool container:
 
 ```powershell
-$verificationFile = "setup_retrieval_$(Get-Date -Format 'yyyyMMdd_HHmmss').json"
-
-docker compose -f docker-compose.local.yml run --rm --build --no-deps `
-    -e "VERIFY_OUTPUT_FILE=$verificationFile" `
-    verify-retrieval
+docker compose run --rm --build --no-deps retrieval-example
 ```
 
-This check requires the serving stack to be running. It saves verification evidence under `docs/evidence` and does not run a paid DeepSeek review. The test also expects the corpus to contain material matching its sample queries and usable graph results.
+This command requires the serving stack to be running. It queries hybrid, semantic, and keyword retrieval through the API and MCP, then writes `docs/retrieval_example.md`, replacing that example if it already exists. It does not run a paid DeepSeek review or test every MCP tool. The manual graph query above checks the graph retrieval path separately.
 
 ## 7. Run a small DeepSeek review
 
@@ -237,12 +248,14 @@ Completed checkpoints are reused. An external request that succeeded before its 
 ## 9. Run automated tests
 
 ```powershell
-docker compose -f docker-compose.local.yml run --rm --build api-tests
+docker build --target dev -t surveyscout-api-tests src/api-service
+docker run --rm -e LLM_PROVIDER=offline -e RELEVANCE_PROVIDER=offline surveyscout-api-tests
 
-docker compose -f docker-compose.local.yml run --rm --build repo-checks
+docker build -f Dockerfile.checks -t surveyscout-repo-checks .
+docker run --rm surveyscout-repo-checks
 ```
 
-These tests run inside Docker using uv-built environments and do not make paid model calls. They do not validate a real DeepSeek request.
+These standalone test images use uv-built environments and do not mount the running application's data. They do not make paid model calls or validate a real DeepSeek request. The API image uses the Dockerfile's `dev` target, while the repository check image uses `Dockerfile.checks`.
 
 The Python production images may not contain the uv executable: uv builds the locked environment during image construction, and the runtime image receives that environment. Next.js dependencies are installed with `npm ci` inside its image.
 
@@ -253,40 +266,43 @@ Prefer completing active reviews before maintenance.
 Stop while preserving data:
 
 ```powershell
-docker compose -f docker-compose.local.yml down
+docker compose down
 ```
 
 Start again:
 
 ```powershell
-docker compose -f docker-compose.local.yml up --detach --wait
+docker compose up --detach --wait --wait-timeout 1800
 ```
 
 After changing code or `.env`:
 
 ```powershell
-docker compose -f docker-compose.local.yml up --build --detach --wait
+docker compose up --build --detach --wait --wait-timeout 1800
 ```
 
 A simple container restart does not apply changed environment variables. Frontend API URL changes require rebuilding.
 
 Keep `data/` and `.env`. `down` without `-v` retains named volumes, and bind-mounted data remains. Avoid `down -v`, volume pruning, or deleting database files during troubleshooting.
 
+The `postgres_data` volume contains SQL metadata and research state/memory; `chroma_data` contains vectors; `model_cache` contains downloaded models. Raw snapshots, paper files, and processing manifests are in the bind-mounted `data/` directory. Retaining only `data/` is not a complete backup of this stack. A new `up` may rerun batch jobs, so keep collection settings unchanged when the intent is simply to restart the same deployment.
+
 ## 11. Troubleshooting
 
 Read service logs:
 
 ```powershell
-docker compose -f docker-compose.local.yml logs --tail 100 `
-    graph-index mcp-service api-service frontend-app
+docker compose logs --tail 100 `
+    postgres chromadb data-collector data-processor mcp-service api-service frontend-app
 ```
 
 | Problem | Action |
 |---|---|
 | Docker daemon unavailable | Start Docker Desktop and confirm Linux containers |
 | Port occupied | Identify the owner before stopping anything; do not stop unrelated services |
-| Graph initialization fails | Inspect graph logs and confirm the existing chunks and indexes are present |
-| SQLite or Chroma access error | Check mount permissions and avoid concurrent MCP instances using the same embedded files |
+| Collection or processing fails | Inspect collector/processor logs, network access, rate limits, and write permissions on the data mount |
+| Graph initialization fails | Inspect processor logs and confirm chunking and graph construction completed |
+| PostgreSQL or Chroma connection error | Check database health, matching database credentials, and Compose network connectivity |
 | DeepSeek authentication error | Verify the private key, endpoint, and model; recreate API after edits |
 | Rate limit or timeout | Inspect the recorded error before launching another paid run |
 | Frontend cannot reach API | Check API health and browser-accessible `PUBLIC_API_URL`; rebuild frontend if needed |
@@ -294,43 +310,3 @@ docker compose -f docker-compose.local.yml logs --tail 100 `
 | Dependency lock mismatch | Resolve the intended dependency change; do not delete lockfiles as a workaround |
 
 Do not share raw credential values while diagnosing configuration problems.
-
-## 12. Fresh installation without an existing corpus
-
-Use a separate new checkout with no research history to preserve and with the default ports free:
-
-```powershell
-git clone --branch wenhaozhang https://github.com/WHZ2003/AC215_SurveyScout.git
-Set-Location AC215_SurveyScout
-```
-
-Configure `.env` as described in section 3. Cloning retrieves committed remote code, not another machine's local modifications, private configuration, or runtime data.
-
-Start the full pipeline:
-
-```powershell
-docker compose -p surveyscout-fresh up `
-    --build --detach --wait --wait-timeout 1800
-```
-
-This uses `docker-compose.yml` to collect and process a new corpus with PostgreSQL and a separate Chroma service. The default collection requests up to 500 papers from 2024 in cs.CL/cs.LG. arXiv collection does not require an API key; the optional Semantic Scholar reference collection can use `S2_API_KEY` and may encounter rate limits.
-
-The pipeline does not restore another installation's exact dataset, tasks, or memory. Initial downloads and collection may take longer than the wait timeout; inspect progress rather than deleting data.
-
-Monitor in another terminal:
-
-```powershell
-docker compose -p surveyscout-fresh logs --follow `
-    data-collector data-processor
-
-docker compose -p surveyscout-fresh ps --all
-```
-
-Collector and processor should exit with code `0`; database and serving services should become healthy. The application addresses and manual HTTP checks above are the same. The local verification services shown earlier belong to the local Compose configuration; do not start that second stack alongside this one.
-
-Continue using the same Compose project name for operations on this installation:
-
-```powershell
-docker compose -p surveyscout-fresh down
-docker compose -p surveyscout-fresh up --detach --wait --wait-timeout 1800
-```
