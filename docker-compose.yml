@@ -105,6 +105,8 @@ services:
     environment:
       <<: *python-env
       MCP_PORT: "8080"
+      RETRIEVAL_EXPERIMENT_DIR: ${RETRIEVAL_EXPERIMENT_DIR:-}
+      RETRIEVAL_CACHE_DIR: ${RETRIEVAL_CACHE_DIR:-/data/experiments/embedding-cache}
     volumes:
       - ./data:/data:ro  # the library is read-only for every reader
       - model_cache:/home/app/.cache

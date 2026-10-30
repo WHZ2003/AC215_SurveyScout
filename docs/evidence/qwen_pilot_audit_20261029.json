@@ -1,0 +1,1705 @@
+{
+  "network_disabled": true,
+  "model": "text-embedding-v4",
+  "dimension": 1024,
+  "instruct": null,
+  "checks": {
+    "all_cache_rows_match_arrays": true,
+    "sparse_dot_and_dense_cosine_independently_verified": true,
+    "original_metrics_reproduced": true,
+    "gold_eligible": true,
+    "query_document_types_correct": true
+  },
+  "chunks": {
+    "count": 3232,
+    "characters_quantiles": [
+      22.0,
+      479.5,
+      591.0,
+      600.0
+    ],
+    "minilm_token_quantiles": [
+      8.0,
+      93.0,
+      124.0,
+      177.0
+    ],
+    "chunks_per_paper": {
+      "2": 186,
+      "4": 274,
+      "3": 497,
+      "5": 49,
+      "1": 16,
+      "6": 2
+    },
+    "nonfirst_chunks": 2208
+  },
+  "summary": {
+    "S1": {
+      "recall@20": 0.054823828055268906,
+      "ndcg@20": 0.1753412023540904,
+      "recall@100": 0.2732060978758452,
+      "ndcg@100": 0.24487020049599062
+    },
+    "S2": {
+      "recall@20": 0.1047282426994248,
+      "ndcg@20": 0.32693141546287185,
+      "recall@100": 0.40017046629904085,
+      "ndcg@100": 0.36774975862923814
+    },
+    "S3": {
+      "recall@20": 0.07559906612267084,
+      "ndcg@20": 0.2790807194160818,
+      "recall@100": 0.3466338776778385,
+      "ndcg@100": 0.3317947490356012
+    },
+    "S4": {
+      "recall@20": 0.07388675698971844,
+      "ndcg@20": 0.2868569567255739,
+      "recall@100": 0.4316277580010556,
+      "ndcg@100": 0.39393659751181664
+    },
+    "H1": {
+      "recall@20": 0.08329227921944413,
+      "ndcg@20": 0.26752599732290605,
+      "recall@100": 0.32310473742454865,
+      "ndcg@100": 0.297531430362865
+    },
+    "H2": {
+      "recall@20": 0.0699857838527912,
+      "ndcg@20": 0.20717500431386338,
+      "recall@100": 0.3181409152251618,
+      "ndcg@100": 0.27803323453432427
+    },
+    "H3": {
+      "recall@20": 0.09065463517334937,
+      "ndcg@20": 0.3059280621249815,
+      "recall@100": 0.3516764324718432,
+      "ndcg@100": 0.33641265543904786
+    },
+    "H4": {
+      "recall@20": 0.08578480165214601,
+      "ndcg@20": 0.2682976476655537,
+      "recall@100": 0.3581896550492235,
+      "ndcg@100": 0.3287199380727286
+    }
+  },
+  "paired_comparisons": {
+    "H1-S2": {
+      "mean_delta": -0.021435963479980686,
+      "ci95": [
+        -0.039482096451486794,
+        -0.0033898305084745783
+      ],
+      "surveys": 5,
+      "samples": 10000,
+      "seed": 215
+    },
+    "S4-S2": {
+      "mean_delta": -0.030841485709706358,
+      "ci95": [
+        -0.07012625623807005,
+        0.008443284818657333
+      ],
+      "surveys": 5,
+      "samples": 10000,
+      "seed": 215
+    },
+    "H4-S2": {
+      "mean_delta": -0.01894344104727879,
+      "ci95": [
+        -0.04287192695996137,
+        0.008556149732620321
+      ],
+      "surveys": 5,
+      "samples": 10000,
+      "seed": 215
+    },
+    "H4-H1": {
+      "mean_delta": 0.002492522432701892,
+      "ci95": [
+        -0.010169491525423735,
+        0.01764705882352941
+      ],
+      "surveys": 5,
+      "samples": 10000,
+      "seed": 215
+    }
+  },
+  "per_query": [
+    {
+      "survey_id": "2202.12205",
+      "question": "How do neuro-symbolic approaches to natural language processing support reasoning, generalization, interpretability, and learning from limited data?",
+      "gold_count": 44,
+      "eligible_papers": 450,
+      "query_tokens_minilm": 28,
+      "query_sparse_nnz": 22,
+      "hits20": {
+        "S1": 2,
+        "S2": 5,
+        "S3": 4,
+        "S4": 2,
+        "H1": 3,
+        "H2": 2,
+        "H3": 4,
+        "H4": 3
+      },
+      "lost_gold_from_fusion": {
+        "H1": {
+          "lost": [
+            "2012.05876",
+            "2105.05330"
+          ],
+          "gained": [],
+          "lost_details": [
+            {
+              "id": "2012.05876",
+              "title": "Neurosymbolic AI: The 3rd Wave",
+              "dense_rank": 12,
+              "other_rank": 117
+            },
+            {
+              "id": "2105.05330",
+              "title": "Neuro-Symbolic Artificial Intelligence: Current Trends",
+              "dense_rank": 14,
+              "other_rank": 136
+            }
+          ]
+        },
+        "H4": {
+          "lost": [],
+          "gained": [
+            "2005.02525"
+          ],
+          "lost_details": []
+        }
+      },
+      "examples": {
+        "S2": [
+          {
+            "id": "2006.14448",
+            "title": "Learning Task-General Representations with Generative Neuro-Symbolic Modeling",
+            "is_cited": false,
+            "chunk": "2006.14448#0",
+            "score": 0.7129801511764526
+          },
+          {
+            "id": "1912.00512",
+            "title": "Knowledge Infused Learning (K-IL): Towards Deep Incorporation of Knowledge in Deep Learning",
+            "is_cited": false,
+            "chunk": "1912.00512#1",
+            "score": 0.6872044801712036
+          },
+          {
+            "id": "2112.07874",
+            "title": "Linguistic Frameworks Go Toe-to-Toe at Neuro-Symbolic Language Modeling",
+            "is_cited": false,
+            "chunk": "2112.07874#0",
+            "score": 0.6492458581924438
+          },
+          {
+            "id": "2010.03514",
+            "title": "Abductive Knowledge Induction From Raw Data",
+            "is_cited": false,
+            "chunk": "2010.03514#0",
+            "score": 0.6487611532211304
+          },
+          {
+            "id": "2003.04707",
+            "title": "Neuro-symbolic Architectures for Context Understanding",
+            "is_cited": false,
+            "chunk": "2003.04707#0",
+            "score": 0.6475617289543152
+          }
+        ],
+        "S4": [
+          {
+            "id": "1905.06088",
+            "title": "Neural-Symbolic Computing: An Effective Methodology for Principled Integration of Machine Learning and Reasoning",
+            "is_cited": true,
+            "chunk": "1905.06088#0",
+            "score": 0.6829338073730469
+          },
+          {
+            "id": "2203.05843",
+            "title": "An Interpretable Neuro-Symbolic Reasoning Framework for Task-Oriented Dialogue Generation",
+            "is_cited": false,
+            "chunk": "2203.05843#0",
+            "score": 0.6755576133728027
+          },
+          {
+            "id": "2003.04707",
+            "title": "Neuro-symbolic Architectures for Context Understanding",
+            "is_cited": false,
+            "chunk": "2003.04707#2",
+            "score": 0.673735499382019
+          },
+          {
+            "id": "2007.06477",
+            "title": "Learning Reasoning Strategies in End-to-End Differentiable Proving",
+            "is_cited": false,
+            "chunk": "2007.06477#1",
+            "score": 0.6721069812774658
+          },
+          {
+            "id": "2003.05562",
+            "title": "Learning Compositional Rules via Neural Program Synthesis",
+            "is_cited": false,
+            "chunk": "2003.05562#0",
+            "score": 0.668419599533081
+          }
+        ],
+        "H1": [
+          {
+            "id": "2006.14448",
+            "title": "Learning Task-General Representations with Generative Neuro-Symbolic Modeling",
+            "is_cited": false,
+            "chunk": "2006.14448#0",
+            "score": 0.02921395544346364
+          },
+          {
+            "id": "2010.03514",
+            "title": "Abductive Knowledge Induction From Raw Data",
+            "is_cited": false,
+            "chunk": "2010.03514#0",
+            "score": 0.028958333333333336
+          },
+          {
+            "id": "2003.08316",
+            "title": "From Statistical Relational to Neuro-Symbolic Artificial Intelligence",
+            "is_cited": false,
+            "chunk": "2003.08316#0",
+            "score": 0.028814262023217248
+          },
+          {
+            "id": "1912.00512",
+            "title": "Knowledge Infused Learning (K-IL): Towards Deep Incorporation of Knowledge in Deep Learning",
+            "is_cited": false,
+            "chunk": "1912.00512#1",
+            "score": 0.02878726010616578
+          },
+          {
+            "id": "2005.02525",
+            "title": "Neural-Symbolic Relational Reasoning on Graph Models: Effective Link Inference and Computation from Knowledge Bases",
+            "is_cited": true,
+            "chunk": "2005.02525#1",
+            "score": 0.028629032258064516
+          }
+        ],
+        "H4": [
+          {
+            "id": "2203.05843",
+            "title": "An Interpretable Neuro-Symbolic Reasoning Framework for Task-Oriented Dialogue Generation",
+            "is_cited": false,
+            "chunk": "2203.05843#1",
+            "score": 0.030834914611005692
+          },
+          {
+            "id": "1905.06088",
+            "title": "Neural-Symbolic Computing: An Effective Methodology for Principled Integration of Machine Learning and Reasoning",
+            "is_cited": true,
+            "chunk": "1905.06088#2",
+            "score": 0.03047794966520434
+          },
+          {
+            "id": "1912.00512",
+            "title": "Knowledge Infused Learning (K-IL): Towards Deep Incorporation of Knowledge in Deep Learning",
+            "is_cited": false,
+            "chunk": "1912.00512#1",
+            "score": 0.030017921146953404
+          },
+          {
+            "id": "2203.04857",
+            "title": "Neuro-symbolic Natural Logic with Introspective Revision for Natural Language Inference",
+            "is_cited": false,
+            "chunk": "2203.04857#1",
+            "score": 0.029437229437229435
+          },
+          {
+            "id": "2003.04707",
+            "title": "Neuro-symbolic Architectures for Context Understanding",
+            "is_cited": false,
+            "chunk": "2003.04707#2",
+            "score": 0.029386529386529386
+          }
+        ]
+      }
+    },
+    {
+      "survey_id": "2210.12714",
+      "question": "How do sequence-to-sequence methods construct knowledge graphs, and what are the strengths and limitations of different generation targets?",
+      "gold_count": 67,
+      "eligible_papers": 608,
+      "query_tokens_minilm": 26,
+      "query_sparse_nnz": 15,
+      "hits20": {
+        "S1": 3,
+        "S2": 9,
+        "S3": 4,
+        "S4": 6,
+        "H1": 6,
+        "H2": 6,
+        "H3": 6,
+        "H4": 6
+      },
+      "lost_gold_from_fusion": {
+        "H1": {
+          "lost": [
+            "1906.05317",
+            "2106.01223",
+            "2204.01098",
+            "2209.07299"
+          ],
+          "gained": [
+            "2203.12277"
+          ],
+          "lost_details": [
+            {
+              "id": "1906.05317",
+              "title": "COMET: Commonsense Transformers for Automatic Knowledge Graph Construction",
+              "dense_rank": 11,
+              "other_rank": 108
+            },
+            {
+              "id": "2106.01223",
+              "title": "A Unified Generative Framework for Various NER Subtasks",
+              "dense_rank": 15,
+              "other_rank": 70
+            },
+            {
+              "id": "2204.01098",
+              "title": "A sequence-to-sequence approach for document-level relation extraction",
+              "dense_rank": 19,
+              "other_rank": 125
+            },
+            {
+              "id": "2209.07299",
+              "title": "Knowledge Is Flat: A Seq2Seq Generative Framework for Various Knowledge Graph Completion",
+              "dense_rank": 20,
+              "other_rank": 161
+            }
+          ]
+        },
+        "H4": {
+          "lost": [
+            "2001.11458",
+            "2209.07299"
+          ],
+          "gained": [
+            "2002.00388",
+            "2106.01223"
+          ],
+          "lost_details": [
+            {
+              "id": "2001.11458",
+              "title": "Don't Parse, Generate! A Sequence to Sequence Architecture for Task-Oriented Semantic Parsing",
+              "dense_rank": 19,
+              "other_rank": 133
+            },
+            {
+              "id": "2209.07299",
+              "title": "Knowledge Is Flat: A Seq2Seq Generative Framework for Various Knowledge Graph Completion",
+              "dense_rank": 3,
+              "other_rank": 215
+            }
+          ]
+        }
+      },
+      "examples": {
+        "S2": [
+          {
+            "id": "1904.02996",
+            "title": "Generating Knowledge Graph Paths from Textual Definitions using Sequence-to-Sequence Models",
+            "is_cited": false,
+            "chunk": "1904.02996#0",
+            "score": 0.7120648622512817
+          },
+          {
+            "id": "2108.07337",
+            "title": "Generative Relation Linking for Question Answering over Knowledge Bases",
+            "is_cited": false,
+            "chunk": "2108.07337#1",
+            "score": 0.6768081188201904
+          },
+          {
+            "id": "2204.04813",
+            "title": "Explanation Graph Generation via Pre-trained Language Models: An Empirical Study with Contrastive Learning",
+            "is_cited": true,
+            "chunk": "2204.04813#1",
+            "score": 0.6394426822662354
+          },
+          {
+            "id": "2203.10321",
+            "title": "Sequence-to-Sequence Knowledge Graph Completion and Question Answering",
+            "is_cited": true,
+            "chunk": "2203.10321#0",
+            "score": 0.6360522508621216
+          },
+          {
+            "id": "2202.02113",
+            "title": "From Discrimination to Generation: Knowledge Graph Completion with Generative Transformer",
+            "is_cited": true,
+            "chunk": "2202.02113#0",
+            "score": 0.6119434237480164
+          }
+        ],
+        "S4": [
+          {
+            "id": "2203.10321",
+            "title": "Sequence-to-Sequence Knowledge Graph Completion and Question Answering",
+            "is_cited": true,
+            "chunk": "2203.10321#0",
+            "score": 0.7225301265716553
+          },
+          {
+            "id": "1804.00823",
+            "title": "Graph2Seq: Graph to Sequence Learning with Attention-based Neural Networks",
+            "is_cited": false,
+            "chunk": "1804.00823#1",
+            "score": 0.6536669731140137
+          },
+          {
+            "id": "2209.07299",
+            "title": "Knowledge Is Flat: A Seq2Seq Generative Framework for Various Knowledge Graph Completion",
+            "is_cited": true,
+            "chunk": "2209.07299#1",
+            "score": 0.6507425308227539
+          },
+          {
+            "id": "1904.02996",
+            "title": "Generating Knowledge Graph Paths from Textual Definitions using Sequence-to-Sequence Models",
+            "is_cited": false,
+            "chunk": "1904.02996#0",
+            "score": 0.6503819227218628
+          },
+          {
+            "id": "2108.07337",
+            "title": "Generative Relation Linking for Question Answering over Knowledge Bases",
+            "is_cited": false,
+            "chunk": "2108.07337#1",
+            "score": 0.6417711973190308
+          }
+        ],
+        "H1": [
+          {
+            "id": "2209.05635",
+            "title": "Bending the Future: Autoregressive Modeling of Temporal Knowledge Graphs in Curvature-Variable Hyperbolic Spaces",
+            "is_cited": false,
+            "chunk": "2209.05635#1",
+            "score": 0.029551337359792925
+          },
+          {
+            "id": "2204.04813",
+            "title": "Explanation Graph Generation via Pre-trained Language Models: An Empirical Study with Contrastive Learning",
+            "is_cited": true,
+            "chunk": "2204.04813#3",
+            "score": 0.029206349206349208
+          },
+          {
+            "id": "2202.02113",
+            "title": "From Discrimination to Generation: Knowledge Graph Completion with Generative Transformer",
+            "is_cited": true,
+            "chunk": "2202.02113#0",
+            "score": 0.02804284323271665
+          },
+          {
+            "id": "2006.07331",
+            "title": "Knowledge Embedding Based Graph Convolutional Network",
+            "is_cited": false,
+            "chunk": "2006.07331#2",
+            "score": 0.02701252236135957
+          },
+          {
+            "id": "2108.07337",
+            "title": "Generative Relation Linking for Question Answering over Knowledge Bases",
+            "is_cited": false,
+            "chunk": "2108.07337#1",
+            "score": 0.02699859747545582
+          }
+        ],
+        "H4": [
+          {
+            "id": "2204.04813",
+            "title": "Explanation Graph Generation via Pre-trained Language Models: An Empirical Study with Contrastive Learning",
+            "is_cited": true,
+            "chunk": "2204.04813#1",
+            "score": 0.03131881575727918
+          },
+          {
+            "id": "2108.07337",
+            "title": "Generative Relation Linking for Question Answering over Knowledge Bases",
+            "is_cited": false,
+            "chunk": "2108.07337#1",
+            "score": 0.03125763125763126
+          },
+          {
+            "id": "2010.01480",
+            "title": "Knowledge-Enhanced Personalized Review Generation with Capsule Graph Neural Network",
+            "is_cited": false,
+            "chunk": "2010.01480#2",
+            "score": 0.029910714285714284
+          },
+          {
+            "id": "1804.00823",
+            "title": "Graph2Seq: Graph to Sequence Learning with Attention-based Neural Networks",
+            "is_cited": false,
+            "chunk": "1804.00823#1",
+            "score": 0.02964254577157803
+          },
+          {
+            "id": "1909.02930",
+            "title": "Structured Query Construction via Knowledge Graph Embedding",
+            "is_cited": false,
+            "chunk": "1909.02930#1",
+            "score": 0.029418126757516764
+          }
+        ]
+      }
+    },
+    {
+      "survey_id": "2401.05632",
+      "question": "What datasets and modeling approaches support language understanding and generation across dialects, and how do dialect differences affect NLP performance?",
+      "gold_count": 59,
+      "eligible_papers": 795,
+      "query_tokens_minilm": 27,
+      "query_sparse_nnz": 17,
+      "hits20": {
+        "S1": 7,
+        "S2": 12,
+        "S3": 7,
+        "S4": 7,
+        "H1": 11,
+        "H2": 8,
+        "H3": 11,
+        "H4": 10
+      },
+      "lost_gold_from_fusion": {
+        "H1": {
+          "lost": [
+            "1904.05527",
+            "2211.00922",
+            "2305.13406",
+            "2305.17267",
+            "2311.00915"
+          ],
+          "gained": [
+            "2010.12707",
+            "2210.09582",
+            "2310.16117",
+            "2402.17914"
+          ],
+          "lost_details": [
+            {
+              "id": "1904.05527",
+              "title": "Modeling Global Syntactic Variation in English Using Dialect Classification",
+              "dense_rank": 7,
+              "other_rank": 75
+            },
+            {
+              "id": "2211.00922",
+              "title": "Dialect-robust Evaluation of Generated Text",
+              "dense_rank": 4,
+              "other_rank": 139
+            },
+            {
+              "id": "2305.13406",
+              "title": "DADA: Dialect Adaptation via Dynamic Aggregation of Linguistic Rules",
+              "dense_rank": 16,
+              "other_rank": 36
+            },
+            {
+              "id": "2305.17267",
+              "title": "CODET: A Benchmark for Contrastive Dialectal Evaluation of Machine Translation",
+              "dense_rank": 12,
+              "other_rank": 477
+            },
+            {
+              "id": "2311.00915",
+              "title": "Task-Agnostic Low-Rank Adapters for Unseen English Dialects",
+              "dense_rank": 15,
+              "other_rank": 37
+            }
+          ]
+        },
+        "H4": {
+          "lost": [
+            "2211.00922",
+            "2305.13406"
+          ],
+          "gained": [
+            "2010.12707",
+            "2102.11000",
+            "2310.13747",
+            "2406.19564",
+            "2410.03458"
+          ],
+          "lost_details": [
+            {
+              "id": "2211.00922",
+              "title": "Dialect-robust Evaluation of Generated Text",
+              "dense_rank": 13,
+              "other_rank": 59
+            },
+            {
+              "id": "2305.13406",
+              "title": "DADA: Dialect Adaptation via Dynamic Aggregation of Linguistic Rules",
+              "dense_rank": 20,
+              "other_rank": 67
+            }
+          ]
+        }
+      },
+      "examples": {
+        "S2": [
+          {
+            "id": "2310.15135",
+            "title": "Quantifying the Dialect Gap and its Correlates Across Languages",
+            "is_cited": true,
+            "chunk": "2310.15135#2",
+            "score": 0.7419038414955139
+          },
+          {
+            "id": "2403.11009",
+            "title": "DIALECTBENCH: A NLP Benchmark for Dialects, Varieties, and Closely-Related Languages",
+            "is_cited": true,
+            "chunk": "2403.11009#0",
+            "score": 0.7370642423629761
+          },
+          {
+            "id": "2212.08011",
+            "title": "Multi-VALUE: A Framework for Cross-Dialectal English NLP",
+            "is_cited": true,
+            "chunk": "2212.08011#0",
+            "score": 0.7123497724533081
+          },
+          {
+            "id": "2211.00922",
+            "title": "Dialect-robust Evaluation of Generated Text",
+            "is_cited": true,
+            "chunk": "2211.00922#1",
+            "score": 0.6965713500976562
+          },
+          {
+            "id": "2305.16651",
+            "title": "TADA: Task-Agnostic Dialect Adapters for English",
+            "is_cited": true,
+            "chunk": "2305.16651#0",
+            "score": 0.680037260055542
+          }
+        ],
+        "S4": [
+          {
+            "id": "2310.15135",
+            "title": "Quantifying the Dialect Gap and its Correlates Across Languages",
+            "is_cited": true,
+            "chunk": "2310.15135#2",
+            "score": 0.7488596439361572
+          },
+          {
+            "id": "2403.11009",
+            "title": "DIALECTBENCH: A NLP Benchmark for Dialects, Varieties, and Closely-Related Languages",
+            "is_cited": true,
+            "chunk": "2403.11009#0",
+            "score": 0.7458928823471069
+          },
+          {
+            "id": "2406.09977",
+            "title": "Disentangling Dialect from Social Bias via Multitask Learning to Improve Fairness",
+            "is_cited": false,
+            "chunk": "2406.09977#1",
+            "score": 0.7127580046653748
+          },
+          {
+            "id": "2407.04010",
+            "title": "Exploring Diachronic and Diatopic Changes in Dialect Continua: Tasks, Datasets and Challenges",
+            "is_cited": false,
+            "chunk": "2407.04010#2",
+            "score": 0.7063807249069214
+          },
+          {
+            "id": "2404.08092",
+            "title": "Data-Augmentation-Based Dialectal Adaptation for LLMs",
+            "is_cited": false,
+            "chunk": "2404.08092#2",
+            "score": 0.6957997679710388
+          }
+        ],
+        "H1": [
+          {
+            "id": "2212.08011",
+            "title": "Multi-VALUE: A Framework for Cross-Dialectal English NLP",
+            "is_cited": true,
+            "chunk": "2212.08011#0",
+            "score": 0.02976190476190476
+          },
+          {
+            "id": "2103.11401",
+            "title": "SwissDial: Parallel Multidialectal Corpus of Spoken Swiss German",
+            "is_cited": false,
+            "chunk": "2103.11401#1",
+            "score": 0.029631255487269532
+          },
+          {
+            "id": "2203.13357",
+            "title": "One Country, 700+ Languages: NLP Challenges for Underrepresented Languages and Dialects in Indonesia",
+            "is_cited": true,
+            "chunk": "2203.13357#0",
+            "score": 0.02946912242686891
+          },
+          {
+            "id": "2310.09088",
+            "title": "Dialect Transfer for Swiss German Speech Translation",
+            "is_cited": false,
+            "chunk": "2310.09088#1",
+            "score": 0.027972027972027972
+          },
+          {
+            "id": "2010.12707",
+            "title": "Learning to Recognize Dialect Features",
+            "is_cited": true,
+            "chunk": "2010.12707#0",
+            "score": 0.027893738140417457
+          }
+        ],
+        "H4": [
+          {
+            "id": "2406.09977",
+            "title": "Disentangling Dialect from Social Bias via Multitask Learning to Improve Fairness",
+            "is_cited": false,
+            "chunk": "2406.09977#2",
+            "score": 0.03200204813108039
+          },
+          {
+            "id": "2403.11009",
+            "title": "DIALECTBENCH: A NLP Benchmark for Dialects, Varieties, and Closely-Related Languages",
+            "is_cited": true,
+            "chunk": "2403.11009#1",
+            "score": 0.0315136476426799
+          },
+          {
+            "id": "2305.14976",
+            "title": "GPTAraEval: A Comprehensive Evaluation of ChatGPT on Arabic NLP",
+            "is_cited": false,
+            "chunk": "2305.14976#1",
+            "score": 0.031099324975891997
+          },
+          {
+            "id": "2407.04010",
+            "title": "Exploring Diachronic and Diatopic Changes in Dialect Continua: Tasks, Datasets and Challenges",
+            "is_cited": false,
+            "chunk": "2407.04010#1",
+            "score": 0.030330882352941176
+          },
+          {
+            "id": "2212.08011",
+            "title": "Multi-VALUE: A Framework for Cross-Dialectal English NLP",
+            "is_cited": true,
+            "chunk": "2212.08011#0",
+            "score": 0.028283227848101264
+          }
+        ]
+      }
+    },
+    {
+      "survey_id": "2410.21306",
+      "question": "What tasks, datasets, and modeling approaches support NLP for legal texts, and what domain-specific challenges do they face?",
+      "gold_count": 68,
+      "eligible_papers": 883,
+      "query_tokens_minilm": 29,
+      "query_sparse_nnz": 15,
+      "hits20": {
+        "S1": 3,
+        "S2": 3,
+        "S3": 5,
+        "S4": 5,
+        "H1": 3,
+        "H2": 3,
+        "H3": 3,
+        "H4": 5
+      },
+      "lost_gold_from_fusion": {
+        "H1": {
+          "lost": [
+            "2004.12158",
+            "2301.13126"
+          ],
+          "gained": [
+            "2010.02559",
+            "2104.08671"
+          ],
+          "lost_details": [
+            {
+              "id": "2004.12158",
+              "title": "How Does NLP Benefit Legal System: A Summary of Legal Artificial Intelligence",
+              "dense_rank": 12,
+              "other_rank": 65
+            },
+            {
+              "id": "2301.13126",
+              "title": "LEXTREME: A Multi-Lingual and Multi-Task Benchmark for the Legal Domain",
+              "dense_rank": 13,
+              "other_rank": 95
+            }
+          ]
+        },
+        "H4": {
+          "lost": [
+            "1810.07513",
+            "2301.13126"
+          ],
+          "gained": [
+            "2105.03887",
+            "2211.00974"
+          ],
+          "lost_details": [
+            {
+              "id": "1810.07513",
+              "title": "Multi-Task Deep Learning for Legal Document Translation, Summarization and Multi-Label Classification",
+              "dense_rank": 16,
+              "other_rank": 74
+            },
+            {
+              "id": "2301.13126",
+              "title": "LEXTREME: A Multi-Lingual and Multi-Task Benchmark for the Legal Domain",
+              "dense_rank": 13,
+              "other_rank": 56
+            }
+          ]
+        }
+      },
+      "examples": {
+        "S2": [
+          {
+            "id": "2310.11878",
+            "title": "From Dissonance to Insights: Dissecting Disagreements in Rationale Construction for Case Outcome Classification",
+            "is_cited": false,
+            "chunk": "2310.11878#3",
+            "score": 0.7848646640777588
+          },
+          {
+            "id": "2506.06619",
+            "title": "BriefMe: A Legal NLP Benchmark for Assisting with Legal Briefs",
+            "is_cited": false,
+            "chunk": "2506.06619#0",
+            "score": 0.7803525328636169
+          },
+          {
+            "id": "2410.15990",
+            "title": "Augmenting Legal Decision Support Systems with LLM-based NLI for Analyzing Social Media Evidence",
+            "is_cited": false,
+            "chunk": "2410.15990#2",
+            "score": 0.7610925436019897
+          },
+          {
+            "id": "2311.08890",
+            "title": "Large Language Models are legal but they are not: Making the case for a powerful LegalLLM",
+            "is_cited": false,
+            "chunk": "2311.08890#1",
+            "score": 0.7595677375793457
+          },
+          {
+            "id": "2105.02751",
+            "title": "On the Ethical Limits of Natural Language Processing on Legal Text",
+            "is_cited": false,
+            "chunk": "2105.02751#0",
+            "score": 0.7588100433349609
+          }
+        ],
+        "S4": [
+          {
+            "id": "2212.08204",
+            "title": "LegalRelectra: Mixed-domain Language Modeling for Long-range Legal Text Comprehension",
+            "is_cited": false,
+            "chunk": "2212.08204#1",
+            "score": 0.7229635715484619
+          },
+          {
+            "id": "2306.09237",
+            "title": "One Law, Many Languages: Benchmarking Multilingual Legal Reasoning for Judicial Support",
+            "is_cited": false,
+            "chunk": "2306.09237#1",
+            "score": 0.7159539461135864
+          },
+          {
+            "id": "2311.08890",
+            "title": "Large Language Models are legal but they are not: Making the case for a powerful LegalLLM",
+            "is_cited": false,
+            "chunk": "2311.08890#1",
+            "score": 0.7146320939064026
+          },
+          {
+            "id": "2410.09527",
+            "title": "LexSumm and LexT5: Benchmarking and Modeling Legal Summarization Tasks in English",
+            "is_cited": false,
+            "chunk": "2410.09527#1",
+            "score": 0.702928900718689
+          },
+          {
+            "id": "2203.08244",
+            "title": "Toward Improving Attentive Neural Networks in Legal Text Processing",
+            "is_cited": false,
+            "chunk": "2203.08244#1",
+            "score": 0.6925880312919617
+          }
+        ],
+        "H1": [
+          {
+            "id": "2306.09237",
+            "title": "One Law, Many Languages: Benchmarking Multilingual Legal Reasoning for Judicial Support",
+            "is_cited": false,
+            "chunk": "2306.09237#1",
+            "score": 0.029709507042253523
+          },
+          {
+            "id": "2109.00993",
+            "title": "LegaLMFiT: Efficient Short Legal Text Classification with LSTM Language Model Pre-Training",
+            "is_cited": false,
+            "chunk": "2109.00993#1",
+            "score": 0.027692895339954164
+          },
+          {
+            "id": "2311.08890",
+            "title": "Large Language Models are legal but they are not: Making the case for a powerful LegalLLM",
+            "is_cited": false,
+            "chunk": "2311.08890#1",
+            "score": 0.027673192771084338
+          },
+          {
+            "id": "2402.19170",
+            "title": "Improving Legal Judgement Prediction in Romanian with Long Text Encoders",
+            "is_cited": false,
+            "chunk": "2402.19170#0",
+            "score": 0.02761904761904762
+          },
+          {
+            "id": "2304.09548",
+            "title": "SemEval 2023 Task 6: LegalEval - Understanding Legal Texts",
+            "is_cited": false,
+            "chunk": "2304.09548#0",
+            "score": 0.026687875574407917
+          }
+        ],
+        "H4": [
+          {
+            "id": "2306.09237",
+            "title": "One Law, Many Languages: Benchmarking Multilingual Legal Reasoning for Judicial Support",
+            "is_cited": false,
+            "chunk": "2306.09237#1",
+            "score": 0.03252247488101534
+          },
+          {
+            "id": "2410.09527",
+            "title": "LexSumm and LexT5: Benchmarking and Modeling Legal Summarization Tasks in English",
+            "is_cited": false,
+            "chunk": "2410.09527#1",
+            "score": 0.03055037313432836
+          },
+          {
+            "id": "2209.06049",
+            "title": "Pre-trained Language Models for the Legal Domain: A Case Study on Indian Law",
+            "is_cited": false,
+            "chunk": "2209.06049#2",
+            "score": 0.03036576949620428
+          },
+          {
+            "id": "2311.08890",
+            "title": "Large Language Models are legal but they are not: Making the case for a powerful LegalLLM",
+            "is_cited": false,
+            "chunk": "2311.08890#1",
+            "score": 0.02976190476190476
+          },
+          {
+            "id": "2109.00993",
+            "title": "LegaLMFiT: Efficient Short Legal Text Classification with LSTM Language Model Pre-Training",
+            "is_cited": false,
+            "chunk": "2109.00993#1",
+            "score": 0.02877846790890269
+          }
+        ]
+      }
+    },
+    {
+      "survey_id": "2606.08728",
+      "question": "How do language models and neuro-symbolic systems support informal mathematical reasoning, formal proof, and verified discovery, and how are these capabilities evaluated?",
+      "gold_count": 142,
+      "eligible_papers": 1012,
+      "query_tokens_minilm": 31,
+      "query_sparse_nnz": 17,
+      "hits20": {
+        "S1": 3,
+        "S2": 4,
+        "S3": 5,
+        "S4": 6,
+        "H1": 4,
+        "H2": 5,
+        "H3": 6,
+        "H4": 4
+      },
+      "lost_gold_from_fusion": {
+        "H1": {
+          "lost": [
+            "2404.12534"
+          ],
+          "gained": [
+            "2412.16075"
+          ],
+          "lost_details": [
+            {
+              "id": "2404.12534",
+              "title": "Lean Copilot: Large Language Models as Copilots for Theorem Proving in Lean",
+              "dense_rank": 17,
+              "other_rank": 95
+            }
+          ]
+        },
+        "H4": {
+          "lost": [
+            "2205.12615",
+            "2303.04910",
+            "2402.00157"
+          ],
+          "gained": [
+            "2504.21801"
+          ],
+          "lost_details": [
+            {
+              "id": "2205.12615",
+              "title": "Autoformalization with Large Language Models",
+              "dense_rank": 6,
+              "other_rank": 209
+            },
+            {
+              "id": "2303.04910",
+              "title": "Baldur: Whole-Proof Generation and Repair with Large Language Models",
+              "dense_rank": 13,
+              "other_rank": 167
+            },
+            {
+              "id": "2402.00157",
+              "title": "Large Language Models for Mathematical Reasoning: Progresses and Challenges",
+              "dense_rank": 9,
+              "other_rank": 84
+            }
+          ]
+        }
+      },
+      "examples": {
+        "S2": [
+          {
+            "id": "2502.13834",
+            "title": "Proving Olympiad Inequalities by Synergizing LLMs and Symbolic Reasoning",
+            "is_cited": false,
+            "chunk": "2502.13834#0",
+            "score": 0.663192868232727
+          },
+          {
+            "id": "2505.05758",
+            "title": "APOLLO: Automated LLM and Lean Collaboration for Advanced Formal Reasoning",
+            "is_cited": true,
+            "chunk": "2505.05758#1",
+            "score": 0.6448911428451538
+          },
+          {
+            "id": "2603.19715",
+            "title": "Neuro-Symbolic Proof Generation for Scaling Systems Software Verification",
+            "is_cited": false,
+            "chunk": "2603.19715#0",
+            "score": 0.6437554359436035
+          },
+          {
+            "id": "2508.00459",
+            "title": "Thinking Machines: Mathematical Reasoning in the Age of LLMs",
+            "is_cited": false,
+            "chunk": "2508.00459#0",
+            "score": 0.641298770904541
+          },
+          {
+            "id": "2412.04857",
+            "title": "Neuro-Symbolic Data Generation for Math Reasoning",
+            "is_cited": false,
+            "chunk": "2412.04857#0",
+            "score": 0.6375077366828918
+          }
+        ],
+        "S4": [
+          {
+            "id": "2603.19715",
+            "title": "Neuro-Symbolic Proof Generation for Scaling Systems Software Verification",
+            "is_cited": false,
+            "chunk": "2603.19715#0",
+            "score": 0.7257535457611084
+          },
+          {
+            "id": "2604.03789",
+            "title": "Automated Conjecture Resolution with Formal Verification",
+            "is_cited": false,
+            "chunk": "2604.03789#0",
+            "score": 0.7198600172996521
+          },
+          {
+            "id": "2505.05758",
+            "title": "APOLLO: Automated LLM and Lean Collaboration for Advanced Formal Reasoning",
+            "is_cited": true,
+            "chunk": "2505.05758#1",
+            "score": 0.6906633973121643
+          },
+          {
+            "id": "2511.18760",
+            "title": "HERMES: Towards Efficient and Verifiable Mathematical Reasoning in LLMs",
+            "is_cited": false,
+            "chunk": "2511.18760#0",
+            "score": 0.6853442192077637
+          },
+          {
+            "id": "2605.13171",
+            "title": "Formal Conjectures: An Open and Evolving Benchmark for Verified Discovery in Mathematics",
+            "is_cited": false,
+            "chunk": "2605.13171#0",
+            "score": 0.6797925233840942
+          }
+        ],
+        "H1": [
+          {
+            "id": "2603.19715",
+            "title": "Neuro-Symbolic Proof Generation for Scaling Systems Software Verification",
+            "is_cited": false,
+            "chunk": "2603.19715#0",
+            "score": 0.031746031746031744
+          },
+          {
+            "id": "2502.13834",
+            "title": "Proving Olympiad Inequalities by Synergizing LLMs and Symbolic Reasoning",
+            "is_cited": false,
+            "chunk": "2502.13834#0",
+            "score": 0.030886196246139225
+          },
+          {
+            "id": "2407.10040",
+            "title": "Lean-STaR: Learning to Interleave Thinking and Proving",
+            "is_cited": true,
+            "chunk": "2407.10040#1",
+            "score": 0.029631255487269532
+          },
+          {
+            "id": "2509.22819",
+            "title": "Hilbert: Recursively Building Formal Proofs with Informal Reasoning",
+            "is_cited": false,
+            "chunk": "2509.22819#0",
+            "score": 0.027809742999616416
+          },
+          {
+            "id": "2504.00063",
+            "title": "The Axiom-Based Atlas: A Structural Mapping of Theorems via Foundational Proof Vectors",
+            "is_cited": false,
+            "chunk": "2504.00063#2",
+            "score": 0.027443609022556388
+          }
+        ],
+        "H4": [
+          {
+            "id": "2604.03789",
+            "title": "Automated Conjecture Resolution with Formal Verification",
+            "is_cited": false,
+            "chunk": "2604.03789#3",
+            "score": 0.03128054740957967
+          },
+          {
+            "id": "2605.13171",
+            "title": "Formal Conjectures: An Open and Evolving Benchmark for Verified Discovery in Mathematics",
+            "is_cited": false,
+            "chunk": "2605.13171#1",
+            "score": 0.03125763125763126
+          },
+          {
+            "id": "2603.19715",
+            "title": "Neuro-Symbolic Proof Generation for Scaling Systems Software Verification",
+            "is_cited": false,
+            "chunk": "2603.19715#0",
+            "score": 0.031099324975891997
+          },
+          {
+            "id": "2412.16075",
+            "title": "Formal Mathematical Reasoning: A New Frontier in AI",
+            "is_cited": true,
+            "chunk": "2412.16075#0",
+            "score": 0.03028233151183971
+          },
+          {
+            "id": "2508.00459",
+            "title": "Thinking Machines: Mathematical Reasoning in the Age of LLMs",
+            "is_cited": false,
+            "chunk": "2508.00459#0",
+            "score": 0.029418126757516764
+          }
+        ]
+      }
+    }
+  ],
+  "leave_one_out": {
+    "2202.12205": {
+      "S1": 0.05716614870544977,
+      "S2": 0.1025012124651901,
+      "S3": 0.07177155992606582,
+      "S4": 0.0809948098735117,
+      "H1": 0.0870698944788506,
+      "H2": 0.07611859345235264,
+      "H3": 0.09059102123941398,
+      "H4": 0.09018554751972797
+    },
+    "2210.12714": {
+      "S1": 0.05733575521833986,
+      "S2": 0.09732821382204221,
+      "S3": 0.0795734595190102,
+      "S4": 0.06997038653565552,
+      "H1": 0.08172728932281262,
+      "H2": 0.06509417011449646,
+      "H3": 0.09093023426519417,
+      "H4": 0.08484294236368999
+    },
+    "2401.05632": {
+      "S1": 0.03886876811993359,
+      "S2": 0.08006284574716237,
+      "S3": 0.06483781570418601,
+      "S4": 0.06269742928799552,
+      "H1": 0.05750517953277972,
+      "H2": 0.05358392473124324,
+      "H3": 0.06670812447516129,
+      "H4": 0.06485812070925032
+    },
+    "2410.21306": {
+      "S1": 0.057500373304380244,
+      "S2": 0.11988089160957513,
+      "S3": 0.07611647971216208,
+      "S4": 0.07397609329597159,
+      "H1": 0.09308593725959927,
+      "H2": 0.07645281805128311,
+      "H3": 0.10228888220198083,
+      "H4": 0.08884864912400604
+    },
+    "2606.08728": {
+      "S1": 0.06324809492824106,
+      "S2": 0.12386804985315425,
+      "S3": 0.0856960157519301,
+      "S4": 0.08179506595545792,
+      "H1": 0.09707309550317839,
+      "H2": 0.07867941291458054,
+      "H3": 0.10275491368499658,
+      "H4": 0.10018874854405575
+    }
+  },
+  "posthoc_diagnostics_not_validation": {
+    "H1:dense_weight=0:depth=20:rrf=10": {
+      "recall@20": 0.054823828055268906,
+      "ndcg@20": 0.1753412023540904,
+      "recall@100": 0.054823828055268906,
+      "ndcg@100": 0.08167808077302455
+    },
+    "H1:dense_weight=0:depth=20:rrf=60": {
+      "recall@20": 0.054823828055268906,
+      "ndcg@20": 0.1753412023540904,
+      "recall@100": 0.054823828055268906,
+      "ndcg@100": 0.08167808077302455
+    },
+    "H1:dense_weight=0:depth=100:rrf=10": {
+      "recall@20": 0.054823828055268906,
+      "ndcg@20": 0.1753412023540904,
+      "recall@100": 0.2732060978758452,
+      "ndcg@100": 0.24487020049599062
+    },
+    "H1:dense_weight=0:depth=100:rrf=60": {
+      "recall@20": 0.054823828055268906,
+      "ndcg@20": 0.1753412023540904,
+      "recall@100": 0.2732060978758452,
+      "ndcg@100": 0.24487020049599062
+    },
+    "H1:dense_weight=0:depth=10000:rrf=10": {
+      "recall@20": 0.054823828055268906,
+      "ndcg@20": 0.1753412023540904,
+      "recall@100": 0.2732060978758452,
+      "ndcg@100": 0.24487020049599062
+    },
+    "H1:dense_weight=0:depth=10000:rrf=60": {
+      "recall@20": 0.054823828055268906,
+      "ndcg@20": 0.1753412023540904,
+      "recall@100": 0.2732060978758452,
+      "ndcg@100": 0.24487020049599062
+    },
+    "H1:dense_weight=0.25:depth=20:rrf=10": {
+      "recall@20": 0.054823828055268906,
+      "ndcg@20": 0.19274432333894526,
+      "recall@100": 0.13605007402163338,
+      "ndcg@100": 0.16106247495915116
+    },
+    "H1:dense_weight=0.25:depth=20:rrf=60": {
+      "recall@20": 0.054823828055268906,
+      "ndcg@20": 0.21006990524381197,
+      "recall@100": 0.13605007402163338,
+      "ndcg@100": 0.16874830011581662
+    },
+    "H1:dense_weight=0.25:depth=100:rrf=10": {
+      "recall@20": 0.06350449197060719,
+      "ndcg@20": 0.2024269797166544,
+      "recall@100": 0.2894976678693638,
+      "ndcg@100": 0.2627772558025629
+    },
+    "H1:dense_weight=0.25:depth=100:rrf=60": {
+      "recall@20": 0.061286529503164024,
+      "ndcg@20": 0.2327227610142497,
+      "recall@100": 0.2732060978758452,
+      "ndcg@100": 0.270712184491191
+    },
+    "H1:dense_weight=0.25:depth=10000:rrf=10": {
+      "recall@20": 0.06051941734374151,
+      "ndcg@20": 0.19595932148699044,
+      "recall@100": 0.3007951292795415,
+      "ndcg@100": 0.27008043405647053
+    },
+    "H1:dense_weight=0.25:depth=10000:rrf=60": {
+      "recall@20": 0.05830145487629834,
+      "ndcg@20": 0.22424934499038232,
+      "recall@100": 0.2936107123809834,
+      "ndcg@100": 0.28128011436466294
+    },
+    "H1:dense_weight=0.5:depth=20:rrf=10": {
+      "recall@20": 0.07919547871187592,
+      "ndcg@20": 0.25821886183008347,
+      "recall@100": 0.13605007402163338,
+      "ndcg@100": 0.16741599655156478
+    },
+    "H1:dense_weight=0.5:depth=20:rrf=60": {
+      "recall@20": 0.07919547871187592,
+      "ndcg@20": 0.25457483965079675,
+      "recall@100": 0.13605007402163338,
+      "ndcg@100": 0.16519176380880604
+    },
+    "H1:dense_weight=0.5:depth=100:rrf=10": {
+      "recall@20": 0.07919547871187592,
+      "ndcg@20": 0.2672851187361779,
+      "recall@100": 0.32310473742454865,
+      "ndcg@100": 0.3012287346616095
+    },
+    "H1:dense_weight=0.5:depth=100:rrf=60": {
+      "recall@20": 0.08329227921944413,
+      "ndcg@20": 0.26752599732290605,
+      "recall@100": 0.32310473742454865,
+      "ndcg@100": 0.297531430362865
+    },
+    "H1:dense_weight=0.5:depth=10000:rrf=10": {
+      "recall@20": 0.07919547871187592,
+      "ndcg@20": 0.2668413236671371,
+      "recall@100": 0.32496184216666035,
+      "ndcg@100": 0.30340017935655117
+    },
+    "H1:dense_weight=0.5:depth=10000:rrf=60": {
+      "recall@20": 0.08329227921944413,
+      "ndcg@20": 0.26752599732290605,
+      "recall@100": 0.32952354071616635,
+      "ndcg@100": 0.3024643176918525
+    },
+    "H1:dense_weight=0.75:depth=20:rrf=10": {
+      "recall@20": 0.1047282426994248,
+      "ndcg@20": 0.3240480888404269,
+      "recall@100": 0.13605007402163338,
+      "ndcg@100": 0.17874269389459357
+    },
+    "H1:dense_weight=0.75:depth=20:rrf=60": {
+      "recall@20": 0.1047282426994248,
+      "ndcg@20": 0.32550962621842305,
+      "recall@100": 0.13605007402163338,
+      "ndcg@100": 0.17925465496441717
+    },
+    "H1:dense_weight=0.75:depth=100:rrf=10": {
+      "recall@20": 0.10352872050616739,
+      "ndcg@20": 0.31918181212069985,
+      "recall@100": 0.37342507897790755,
+      "ndcg@100": 0.3423849558573038
+    },
+    "H1:dense_weight=0.75:depth=100:rrf=60": {
+      "recall@20": 0.08962328619850693,
+      "ndcg@20": 0.3033065625497199,
+      "recall@100": 0.40017046629904085,
+      "ndcg@100": 0.3628271051810297
+    },
+    "H1:dense_weight=0.75:depth=10000:rrf=10": {
+      "recall@20": 0.10352872050616739,
+      "ndcg@20": 0.3185809242186509,
+      "recall@100": 0.34422942306910753,
+      "ndcg@100": 0.3246294943561549
+    },
+    "H1:dense_weight=0.75:depth=10000:rrf=60": {
+      "recall@20": 0.09260836082537262,
+      "ndcg@20": 0.3082992237228819,
+      "recall@100": 0.3492674298087258,
+      "ndcg@100": 0.33109351493447026
+    },
+    "H1:dense_weight=1:depth=20:rrf=10": {
+      "recall@20": 0.1047282426994248,
+      "ndcg@20": 0.32693141546287185,
+      "recall@100": 0.1047282426994248,
+      "ndcg@100": 0.15275168630433894
+    },
+    "H1:dense_weight=1:depth=20:rrf=60": {
+      "recall@20": 0.1047282426994248,
+      "ndcg@20": 0.32693141546287185,
+      "recall@100": 0.1047282426994248,
+      "ndcg@100": 0.15275168630433894
+    },
+    "H1:dense_weight=1:depth=100:rrf=10": {
+      "recall@20": 0.1047282426994248,
+      "ndcg@20": 0.32693141546287185,
+      "recall@100": 0.40017046629904085,
+      "ndcg@100": 0.36774975862923814
+    },
+    "H1:dense_weight=1:depth=100:rrf=60": {
+      "recall@20": 0.1047282426994248,
+      "ndcg@20": 0.32693141546287185,
+      "recall@100": 0.40017046629904085,
+      "ndcg@100": 0.36774975862923814
+    },
+    "H1:dense_weight=1:depth=10000:rrf=10": {
+      "recall@20": 0.1047282426994248,
+      "ndcg@20": 0.32693141546287185,
+      "recall@100": 0.40017046629904085,
+      "ndcg@100": 0.36774975862923814
+    },
+    "H1:dense_weight=1:depth=10000:rrf=60": {
+      "recall@20": 0.1047282426994248,
+      "ndcg@20": 0.32693141546287185,
+      "recall@100": 0.40017046629904085,
+      "ndcg@100": 0.36774975862923814
+    },
+    "H4:dense_weight=0:depth=20:rrf=10": {
+      "recall@20": 0.07559906612267084,
+      "ndcg@20": 0.2790807194160818,
+      "recall@100": 0.07559906612267084,
+      "ndcg@100": 0.12825540828302193
+    },
+    "H4:dense_weight=0:depth=20:rrf=60": {
+      "recall@20": 0.07559906612267084,
+      "ndcg@20": 0.2790807194160818,
+      "recall@100": 0.07559906612267084,
+      "ndcg@100": 0.12825540828302193
+    },
+    "H4:dense_weight=0:depth=100:rrf=10": {
+      "recall@20": 0.07559906612267084,
+      "ndcg@20": 0.2790807194160818,
+      "recall@100": 0.3466338776778385,
+      "ndcg@100": 0.3317947490356012
+    },
+    "H4:dense_weight=0:depth=100:rrf=60": {
+      "recall@20": 0.07559906612267084,
+      "ndcg@20": 0.2790807194160818,
+      "recall@100": 0.3466338776778385,
+      "ndcg@100": 0.3317947490356012
+    },
+    "H4:dense_weight=0:depth=10000:rrf=10": {
+      "recall@20": 0.07559906612267084,
+      "ndcg@20": 0.2790807194160818,
+      "recall@100": 0.3466338776778385,
+      "ndcg@100": 0.3317947490356012
+    },
+    "H4:dense_weight=0:depth=10000:rrf=60": {
+      "recall@20": 0.07559906612267084,
+      "ndcg@20": 0.2790807194160818,
+      "recall@100": 0.3466338776778385,
+      "ndcg@100": 0.3317947490356012
+    },
+    "H4:dense_weight=0.25:depth=20:rrf=10": {
+      "recall@20": 0.07559906612267084,
+      "ndcg@20": 0.26687272172397614,
+      "recall@100": 0.11753739869694717,
+      "ndcg@100": 0.16124467888180055
+    },
+    "H4:dense_weight=0.25:depth=20:rrf=60": {
+      "recall@20": 0.07559906612267084,
+      "ndcg@20": 0.2579771923860136,
+      "recall@100": 0.11753739869694717,
+      "ndcg@100": 0.15589126041623214
+    },
+    "H4:dense_weight=0.25:depth=100:rrf=10": {
+      "recall@20": 0.08156921537640219,
+      "ndcg@20": 0.28743842032189215,
+      "recall@100": 0.3478057457188699,
+      "ndcg@100": 0.33264564165892785
+    },
+    "H4:dense_weight=0.25:depth=100:rrf=60": {
+      "recall@20": 0.0760200660083312,
+      "ndcg@20": 0.2659722898317381,
+      "recall@100": 0.3466338776778385,
+      "ndcg@100": 0.3268912206624275
+    },
+    "H4:dense_weight=0.25:depth=10000:rrf=10": {
+      "recall@20": 0.07858414074953651,
+      "ndcg@20": 0.2809707620922282,
+      "recall@100": 0.338445765956664,
+      "ndcg@100": 0.32607771751567693
+    },
+    "H4:dense_weight=0.25:depth=10000:rrf=60": {
+      "recall@20": 0.07444344208569087,
+      "ndcg@20": 0.26511262577720324,
+      "recall@100": 0.338445765956664,
+      "ndcg@100": 0.31975244201310904
+    },
+    "H4:dense_weight=0.5:depth=20:rrf=10": {
+      "recall@20": 0.07346575710405809,
+      "ndcg@20": 0.25856821169970123,
+      "recall@100": 0.11753739869694717,
+      "ndcg@100": 0.1558951718001234
+    },
+    "H4:dense_weight=0.5:depth=20:rrf=60": {
+      "recall@20": 0.07346575710405809,
+      "ndcg@20": 0.25540516645855244,
+      "recall@100": 0.11753739869694717,
+      "ndcg@100": 0.15438558435672506
+    },
+    "H4:dense_weight=0.5:depth=100:rrf=10": {
+      "recall@20": 0.08480711667051324,
+      "ndcg@20": 0.2796853227847938,
+      "recall@100": 0.3581896550492235,
+      "ndcg@100": 0.33079754178440807
+    },
+    "H4:dense_weight=0.5:depth=100:rrf=60": {
+      "recall@20": 0.08578480165214601,
+      "ndcg@20": 0.2682976476655537,
+      "recall@100": 0.3581896550492235,
+      "ndcg@100": 0.3287199380727286
+    },
+    "H4:dense_weight=0.5:depth=10000:rrf=10": {
+      "recall@20": 0.08480711667051324,
+      "ndcg@20": 0.279594918561262,
+      "recall@100": 0.3552484785786353,
+      "ndcg@100": 0.3280528746914154
+    },
+    "H4:dense_weight=0.5:depth=10000:rrf=60": {
+      "recall@20": 0.08578480165214601,
+      "ndcg@20": 0.2682976476655537,
+      "recall@100": 0.3518586480701607,
+      "ndcg@100": 0.32344514261463586
+    },
+    "H4:dense_weight=0.75:depth=20:rrf=10": {
+      "recall@20": 0.07388675698971844,
+      "ndcg@20": 0.2677931301794634,
+      "recall@100": 0.11753739869694717,
+      "ndcg@100": 0.16119360135231706
+    },
+    "H4:dense_weight=0.75:depth=20:rrf=60": {
+      "recall@20": 0.07388675698971844,
+      "ndcg@20": 0.2606504041884274,
+      "recall@100": 0.11753739869694717,
+      "ndcg@100": 0.15791698718996844
+    },
+    "H4:dense_weight=0.75:depth=100:rrf=10": {
+      "recall@20": 0.08617166921846114,
+      "ndcg@20": 0.2971080905391762,
+      "recall@100": 0.4193704999245389,
+      "ndcg@100": 0.37922326720421745
+    },
+    "H4:dense_weight=0.75:depth=100:rrf=60": {
+      "recall@20": 0.0804135913394222,
+      "ndcg@20": 0.26567624796921935,
+      "recall@100": 0.4316277580010556,
+      "ndcg@100": 0.38225051151979555
+    },
+    "H4:dense_weight=0.75:depth=10000:rrf=10": {
+      "recall@20": 0.07984066223939834,
+      "ndcg@20": 0.2839826816042671,
+      "recall@100": 0.38164610931476406,
+      "ndcg@100": 0.35405247606369866
+    },
+    "H4:dense_weight=0.75:depth=10000:rrf=60": {
+      "recall@20": 0.08182204204364756,
+      "ndcg@20": 0.2731128717461539,
+      "recall@100": 0.3866402178981049,
+      "ndcg@100": 0.3523316082999952
+    },
+    "H4:dense_weight=1:depth=20:rrf=10": {
+      "recall@20": 0.07388675698971844,
+      "ndcg@20": 0.2868569567255739,
+      "recall@100": 0.07388675698971844,
+      "ndcg@100": 0.1305502451919379
+    },
+    "H4:dense_weight=1:depth=20:rrf=60": {
+      "recall@20": 0.07388675698971844,
+      "ndcg@20": 0.2868569567255739,
+      "recall@100": 0.07388675698971844,
+      "ndcg@100": 0.1305502451919379
+    },
+    "H4:dense_weight=1:depth=100:rrf=10": {
+      "recall@20": 0.07388675698971844,
+      "ndcg@20": 0.2868569567255739,
+      "recall@100": 0.4316277580010556,
+      "ndcg@100": 0.39393659751181664
+    },
+    "H4:dense_weight=1:depth=100:rrf=60": {
+      "recall@20": 0.07388675698971844,
+      "ndcg@20": 0.2868569567255739,
+      "recall@100": 0.4316277580010556,
+      "ndcg@100": 0.39393659751181664
+    },
+    "H4:dense_weight=1:depth=10000:rrf=10": {
+      "recall@20": 0.07388675698971844,
+      "ndcg@20": 0.2868569567255739,
+      "recall@100": 0.4316277580010556,
+      "ndcg@100": 0.39393659751181664
+    },
+    "H4:dense_weight=1:depth=10000:rrf=60": {
+      "recall@20": 0.07388675698971844,
+      "ndcg@20": 0.2868569567255739,
+      "recall@100": 0.4316277580010556,
+      "ndcg@100": 0.39393659751181664
+    },
+    "minilm:max": {
+      "recall@20": 0.1047282426994248,
+      "ndcg@20": 0.32693141546287185,
+      "recall@100": 0.40017046629904085,
+      "ndcg@100": 0.36774975862923814
+    },
+    "minilm:mean": {
+      "recall@20": 0.09517407987782026,
+      "ndcg@20": 0.30476450555238077,
+      "recall@100": 0.40369433770658514,
+      "ndcg@100": 0.37542297435296057
+    },
+    "minilm:first_chunk": {
+      "recall@20": 0.09407859800116916,
+      "ndcg@20": 0.29843552892032077,
+      "recall@100": 0.4450387100018194,
+      "ndcg@100": 0.4084035260960596
+    },
+    "qwen_dense:max": {
+      "recall@20": 0.07388675698971844,
+      "ndcg@20": 0.2868569567255739,
+      "recall@100": 0.4316277580010556,
+      "ndcg@100": 0.39393659751181664
+    },
+    "qwen_dense:mean": {
+      "recall@20": 0.07952534698158663,
+      "ndcg@20": 0.27303354199230545,
+      "recall@100": 0.4049286152664372,
+      "ndcg@100": 0.3764878779144555
+    },
+    "qwen_dense:first_chunk": {
+      "recall@20": 0.07375271609064869,
+      "ndcg@20": 0.27767076775193283,
+      "recall@100": 0.43864042725722346,
+      "ndcg@100": 0.409457902027578
+    },
+    "eligible_idf_bm25": {
+      "recall@20": 0.05147789570307176,
+      "ndcg@20": 0.17247861269686332,
+      "recall@100": 0.26113011415807047,
+      "ndcg@100": 0.2379719396895962
+    },
+    "eligible_idf_H1": {
+      "recall@20": 0.08374093325733047,
+      "ndcg@20": 0.28377328956985326,
+      "recall@100": 0.3260898120514143,
+      "ndcg@100": 0.3072787804563834
+    }
+  },
+  "warnings": [
+    "Same five training queries: parameter sweeps are diagnostic, not unbiased improvements.",
+    "A mean/first aggregation of cached chunk vectors is not whole-document embedding.",
+    "Pool contains all gold plus FTS candidates; unlabelled papers are not confirmed negatives."
+  ]
+}

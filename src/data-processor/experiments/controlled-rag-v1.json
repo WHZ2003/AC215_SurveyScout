@@ -1,0 +1,22 @@
+{
+  "version": "controlled-rag-v1",
+  "depth": 100,
+  "top_k": 20,
+  "subqueries": 3,
+  "original_weight": 0.5,
+  "max_queries": 5,
+  "max_candidates_per_query": 600,
+  "max_inference_pairs": 18000,
+  "batch_size": 16,
+  "threads": 4,
+  "validation_queries": 3,
+  "validation_seed": "215:bounded-val:",
+  "validation_ids": ["2405.13055", "2401.02458", "2507.17731"],
+  "validation_lexical_per_query_variant": 40,
+  "validation_random_papers": 100,
+  "validation_max_papers": 1000,
+  "validation_max_chunks": 5000,
+  "network": false,
+  "paid_api": false,
+  "production_changes": false
+}

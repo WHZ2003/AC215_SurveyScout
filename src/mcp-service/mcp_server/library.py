@@ -14,6 +14,7 @@ MCP server, so a comparison between them compares the workflows and not the data
 """
 
 import math
+import os
 import re
 from collections import defaultdict
 from collections.abc import Sequence
@@ -143,6 +144,7 @@ class Library:
     index: Manifest
     _keywords: BM25 | None = field(default=None, repr=False)  # built on first use
     _papers: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
+    _experiments: dict[tuple[str, str], Any] = field(default_factory=dict, repr=False)
 
     @classmethod
     def open(
@@ -726,8 +728,47 @@ class Library:
         mode: str = "hybrid",
         expand_citations: bool = False,
         expand_graph: bool = True,
+        profile: str = "baseline",
+        cutoff_date: str | None = None,
+        excluded_ids: list[str] | None = None,
+        candidate_depth: int = 100,
     ) -> list[dict[str, Any]]:
         """One dispatch contract for HTTP, review workflows, and MCP compatibility tools."""
+        if profile != "baseline":
+            from mcp_server.experiment import ExperimentSearch
+            from surveyscout_common.retrieval import Filter
+
+            if mode != "hybrid" or expand_citations:
+                raise ValueError(
+                    "Experiment profiles require mode=hybrid without citation expansion"
+                )
+            folder = os.getenv("RETRIEVAL_EXPERIMENT_DIR")
+            if not folder:
+                raise LibraryNotReadyError(
+                    "Set RETRIEVAL_EXPERIMENT_DIR to a separate experiment bundle"
+                )
+            cache = Path(
+                os.getenv("RETRIEVAL_CACHE_DIR", str(Path(folder).parent / "embedding-cache"))
+            )
+            key = (str(Path(folder).resolve()), str(cache.resolve()))
+            if key not in self._experiments:
+                self._experiments[key] = ExperimentSearch(Path(folder), cache)
+            experiment = self._experiments[key]
+            return experiment.search(
+                query,
+                profile,
+                Filter(
+                    cutoff_date,
+                    frozenset(excluded_ids or []),
+                    year_min,
+                    year_max,
+                    tuple(categories or []),
+                ),
+                k,
+                candidate_depth,
+            )
+        if cutoff_date is not None or excluded_ids:
+            raise ValueError("Strict date/exclusion filters require an experiment profile")
         mode = "semantic" if mode == "vector" else mode
         args = (query, k, year_min, year_max, categories)
         if mode == "semantic":

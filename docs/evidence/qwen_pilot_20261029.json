@@ -1,0 +1,258 @@
+{
+  "date": "2026-10-29",
+  "status": "completed",
+  "model": "text-embedding-v4",
+  "dimension": 1024,
+  "scope": {
+    "kind": "pooled-train-pilot",
+    "seed": 215,
+    "queries": 5,
+    "gold_union": 373,
+    "additional_lexical": 451,
+    "random_requested": 200,
+    "lexical_per_query": 100,
+    "source_dataset_sha256": "60ddf4b2478feeeeb554883410ea67b4e840ffc406f605c68c95c7c094c727ab",
+    "limitation": "Pool includes gold and FTS-selected papers; metrics are not full-corpus results."
+  },
+  "papers": 1024,
+  "chunks": 3232,
+  "characters": 1304974,
+  "bundle_version": "retrieval-9d30fced7e10fde5",
+  "dataset_manifest_sha256": "3b81e5167f826d9aeba32dd0bcc34874e83a99ca00e67adfac87de75996ef6cc",
+  "candidate_depth": 100,
+  "rrf_k": 60,
+  "summary": {
+    "S1": {
+      "recall@10": 0.02684792908525746,
+      "ndcg@10": 0.17619363297271487,
+      "zero_hit@10": 0.0,
+      "recall@20": 0.054823828055268906,
+      "ndcg@20": 0.1753412023540904,
+      "zero_hit@20": 0.0,
+      "recall@50": 0.13200693750727482,
+      "ndcg@50": 0.17643682378153278,
+      "zero_hit@50": 0.0,
+      "recall@100": 0.27320609787584516,
+      "ndcg@100": 0.24487020049599056,
+      "zero_hit@100": 0.0
+    },
+    "S2": {
+      "recall@10": 0.05234754962661845,
+      "ndcg@10": 0.3283643753373751,
+      "zero_hit@10": 0.0,
+      "recall@20": 0.1047282426994248,
+      "ndcg@20": 0.32693141546287185,
+      "zero_hit@20": 0.0,
+      "recall@50": 0.21459196092613478,
+      "ndcg@50": 0.2848342573364166,
+      "zero_hit@50": 0.0,
+      "recall@100": 0.40017046629904085,
+      "ndcg@100": 0.3677497586292381,
+      "zero_hit@100": 0.0
+    },
+    "S3": {
+      "recall@10": 0.03981215716086781,
+      "ndcg@10": 0.29905833013571365,
+      "zero_hit@10": 0.0,
+      "recall@20": 0.07559906612267084,
+      "ndcg@20": 0.2790807194160818,
+      "zero_hit@20": 0.0,
+      "recall@50": 0.15665713887062033,
+      "ndcg@50": 0.23457531816319271,
+      "zero_hit@50": 0.0,
+      "recall@100": 0.3466338776778385,
+      "ndcg@100": 0.33179474903560124,
+      "zero_hit@100": 0.0
+    },
+    "S4": {
+      "recall@10": 0.03721160367007983,
+      "ndcg@10": 0.3036254849298962,
+      "zero_hit@10": 0.0,
+      "recall@20": 0.07388675698971844,
+      "ndcg@20": 0.28685695672557393,
+      "zero_hit@20": 0.0,
+      "recall@50": 0.17485374918491797,
+      "ndcg@50": 0.25809501078355257,
+      "zero_hit@50": 0.0,
+      "recall@100": 0.43162775800105563,
+      "ndcg@100": 0.3939365975118167,
+      "zero_hit@100": 0.0
+    },
+    "H1": {
+      "recall@10": 0.03959773935593796,
+      "ndcg@10": 0.2561266886374244,
+      "zero_hit@10": 0.0,
+      "recall@20": 0.08329227921944413,
+      "ndcg@20": 0.2675259973229061,
+      "zero_hit@20": 0.0,
+      "recall@50": 0.15769182314885755,
+      "ndcg@50": 0.22400293267687116,
+      "zero_hit@50": 0.0,
+      "recall@100": 0.32310473742454865,
+      "ndcg@100": 0.297531430362865,
+      "zero_hit@100": 0.0
+    },
+    "H2": {
+      "recall@10": 0.03256525167174342,
+      "ndcg@10": 0.16749421475896792,
+      "zero_hit@10": 0.0,
+      "recall@20": 0.0699857838527912,
+      "ndcg@20": 0.20717500431386338,
+      "zero_hit@20": 0.0,
+      "recall@50": 0.14777515829067922,
+      "ndcg@50": 0.19290626132283092,
+      "zero_hit@50": 0.0,
+      "recall@100": 0.31814091522516175,
+      "ndcg@100": 0.27803323453432427,
+      "zero_hit@100": 0.0
+    },
+    "H3": {
+      "recall@10": 0.05416624550641461,
+      "ndcg@10": 0.3292356047760318,
+      "zero_hit@10": 0.0,
+      "recall@20": 0.09065463517334937,
+      "ndcg@20": 0.30592806212498147,
+      "zero_hit@20": 0.0,
+      "recall@50": 0.18388216968526072,
+      "ndcg@50": 0.2627372337851092,
+      "zero_hit@50": 0.0,
+      "recall@100": 0.3516764324718432,
+      "ndcg@100": 0.33641265543904786,
+      "zero_hit@100": 0.0
+    },
+    "H4": {
+      "recall@10": 0.03847525876514588,
+      "ndcg@10": 0.2366424374115974,
+      "zero_hit@10": 0.0,
+      "recall@20": 0.08578480165214601,
+      "ndcg@20": 0.26829764766555364,
+      "zero_hit@20": 0.0,
+      "recall@50": 0.16988729475380307,
+      "ndcg@50": 0.23811905227537608,
+      "zero_hit@50": 0.0,
+      "recall@100": 0.3581896550492235,
+      "ndcg@100": 0.3287199380727286,
+      "zero_hit@100": 0.0
+    },
+    "A0_exact_reference": {
+      "recall@10": 0.025287549166668588,
+      "ndcg@10": 0.20188941700833274,
+      "zero_hit@10": 0.2,
+      "recall@20": 0.07610950663212838,
+      "ndcg@20": 0.2429697218416087,
+      "zero_hit@20": 0.0,
+      "recall@50": 0.16061989847911878,
+      "ndcg@50": 0.22164155333035834,
+      "zero_hit@50": 0.0,
+      "recall@100": 0.3090636179065761,
+      "ndcg@100": 0.2901322685537252,
+      "zero_hit@100": 0.0
+    }
+  },
+  "paired_comparisons": {
+    "H4-H1": {
+      "recall@20": {
+        "mean_delta": 0.002492522432701892,
+        "ci95": [
+          -0.010169491525423735,
+          0.01764705882352941
+        ],
+        "surveys": 5,
+        "samples": 10000,
+        "seed": 215
+      },
+      "ndcg@20": {
+        "mean_delta": 0.0007716503426475702,
+        "ci95": [
+          -0.07250584129333584,
+          0.061295068062766855
+        ],
+        "surveys": 5,
+        "samples": 10000,
+        "seed": 215
+      }
+    },
+    "H2-H1": {
+      "recall@20": {
+        "mean_delta": -0.013306495366652921,
+        "ci95": [
+          -0.03364547841750039,
+          0.002816901408450705
+        ],
+        "surveys": 5,
+        "samples": 10000,
+        "seed": 215
+      },
+      "ndcg@20": {
+        "mean_delta": -0.060350993009042696,
+        "ci95": [
+          -0.1628507014882293,
+          -0.0014990382042456396
+        ],
+        "surveys": 5,
+        "samples": 10000,
+        "seed": 215
+      }
+    },
+    "H4-H2": {
+      "recall@20": {
+        "mean_delta": 0.01579901779935481,
+        "ci95": [
+          0.0016570008285004135,
+          0.029869482461705787
+        ],
+        "surveys": 5,
+        "samples": 10000,
+        "seed": 215
+      },
+      "ndcg@20": {
+        "mean_delta": 0.061122643351690265,
+        "ci95": [
+          0.014396287737828303,
+          0.09995072289624772
+        ],
+        "surveys": 5,
+        "samples": 10000,
+        "seed": 215
+      }
+    },
+    "H4-A0_exact_reference": {
+      "recall@20": {
+        "mean_delta": 0.009675295020017629,
+        "ci95": [
+          -0.013053668699407545,
+          0.032404258739442804
+        ],
+        "surveys": 5,
+        "samples": 10000,
+        "seed": 215
+      },
+      "ndcg@20": {
+        "mean_delta": 0.025327925823944976,
+        "ci95": [
+          -0.06571614429620323,
+          0.08983626175140141
+        ],
+        "surveys": 5,
+        "samples": 10000,
+        "seed": 215
+      }
+    }
+  },
+  "saved_successful_requests": 326,
+  "reported_tokens_in_saved_responses": 247809,
+  "billing_note": "Includes smoke request. One incomplete HTTP response was retried; unobserved usage is not accounted for. Provider billing is authoritative.",
+  "interpretation": "H4-H1 Recall@20 delta is +0.249 percentage points; paired 95% CI includes zero. MiniLM alone has the highest Recall@20 in this pilot. No evidence to replace the default baseline.",
+  "limitations": [
+    "Gold means survey citation, not exhaustive human relevance.",
+    "A0_exact_reference uses exact dense search, not the unchanged production ANN path.",
+    "Cached-query exact-search timings are not online service latency or API cost.",
+    "Pool includes gold and FTS-selected papers; metrics are not full-corpus results.",
+    "Only five training queries; validation/test and full-corpus experiments were not run."
+  ],
+  "artifacts": {
+    "report": "data/experiments/qwen-pilot-v1/results/report.json",
+    "bundle": "data/experiments/qwen-pilot-v1/bundle",
+    "usage": "data/experiments/qwen-pilot-v1/usage.json"
+  }
+}

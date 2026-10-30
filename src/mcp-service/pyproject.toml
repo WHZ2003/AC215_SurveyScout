@@ -9,7 +9,7 @@ dependencies = [
     "fastmcp>=2.12",
     "psycopg[binary]>=3.2",
     "sqlalchemy>=2.0.40",
-    "surveyscout-common[db,embeddings]",
+    "surveyscout-common[db,embeddings,retrieval]",
 ]
 
 [dependency-groups]

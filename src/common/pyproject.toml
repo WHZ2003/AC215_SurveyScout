@@ -14,9 +14,10 @@ dependencies = ["pydantic>=2.11"]
 db = ["sqlalchemy>=2.0.40"]
 # The embedding models: a local ONNX model through chromadb, OpenAI, or Gemini on Vertex AI
 embeddings = ["chromadb>=1.1", "google-genai>=1.30", "openai>=1.100"]
+retrieval = ["numpy>=2.0", "scipy>=1.14"]
 
 [dependency-groups]
-test = ["pytest>=8.4", "pytest-cov>=6.2", "sqlalchemy>=2.0.40"]
+test = ["pytest>=8.4", "pytest-cov>=6.2", "sqlalchemy>=2.0.40", "numpy>=2.0", "scipy>=1.14"]
 dev = [{ include-group = "test" }]
 
 [build-system]

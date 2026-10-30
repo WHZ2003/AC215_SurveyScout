@@ -87,11 +87,28 @@ def search_papers(
         ),
     ] = False,
     expand_graph: Annotated[bool, Field(description="graph only: expand one graph hop")] = True,
+    profile: Literal["baseline", "S1", "S2", "S3", "S4", "H1", "H2", "H3", "H4"] = "baseline",
+    cutoff_date: Annotated[
+        str | None, Field(description="Experiment only: strict published/updated cutoff YYYY-MM-DD")
+    ] = None,
+    excluded_ids: list[str] | None = None,
+    candidate_depth: Annotated[int, Field(ge=1, le=1000)] = 100,
 ) -> list[dict[str, Any]]:
     """Search with semantic, keyword, hybrid or graph retrieval. Scores retain their own
     meaning: cosine similarity, BM25 and fused rank score are not probabilities."""
     return get_library().retrieve(
-        query, k, year_min, year_max, categories, mode, expand_citations, expand_graph
+        query,
+        k,
+        year_min,
+        year_max,
+        categories,
+        mode,
+        expand_citations,
+        expand_graph,
+        profile,
+        cutoff_date,
+        excluded_ids,
+        candidate_depth,
     )
 
 

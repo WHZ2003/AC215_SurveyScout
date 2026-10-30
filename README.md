@@ -14,6 +14,10 @@ thin, and writes a report in which every citation is checked against the papers 
 
 AC215 Fall 2026 · Yuhui Liu, Ziheng Qi, Wenhao Zhang
 
+Optional [retrieval and reranking experiments](#retrieval-experiments) compare Qwen dense+sparse,
+local Cross-Encoder reranking, and query variants. **BM25 + MiniLM remains the default.**
+The bounded reranking experiments run locally without paid API calls.
+
 ## Milestone 2 deliverables
 
 Verified on 2026-10-20 from a fresh clone with no API keys: `make run` reached a healthy stack in
@@ -108,6 +112,48 @@ bucket ([docs/data_versioning.md](docs/data_versioning.md)).
     concepts or citations.
 - **Other tools**: `grep_papers`, `filter_papers`, `get_neighbors`, `read_paper`,
   `list_communities`, `library_stats`, `graph_search`.
+
+### Retrieval experiments
+
+The experiment tools run separately from the default retrieval workflow. They provide:
+
+- Eight BM25, MiniLM and Qwen dense/sparse profiles over shared, immutable candidate bundles.
+- Conservative citation-to-gold mapping repair, preserving original gold for comparison.
+- Three primary controls: original MiniLM Top20; local Cross-Encoder reranking of MiniLM
+  Top100; and the same reranker over the complete MiniLM Top100 / cached Qwen dense Top100 union.
+- Separate scope-rewrite and original-question-plus-three-subquery ablations, with no keyword
+  bonuses or retrieval priors that suppress dense-only candidates before reranking.
+- Input/window coverage checks, candidate recall, Recall@20, nDCG@20, per-question changes,
+  latency, new-candidate contributions, and anonymized review packets.
+- A training selection lock followed by a bounded, group-disjoint validation run. Queries and
+  candidate construction do not use gold labels.
+
+The [bounded configuration](src/data-processor/experiments/controlled-rag-v1.json) is used by
+`python -m processor.controlled_rag` and `python -m processor.controlled_validation` from the
+data-processor environment. These commands require prepared datasets/caches and local MiniLM
+and Cross-Encoder weights; they do not download models or call paid APIs. Follow the
+[setup, complete commands and experiment report](docs/retrieval_experiments.md#controlled-cross-encoder-and-query-experiments-2026-10-29).
+Raw corpora, model weights, credentials and embedding caches remain outside Git; compact
+[experiment evidence](docs/evidence/controlled_rag_20261029.json) is checked in.
+
+The five-question training exploration, using frozen corrected citation gold, found:
+
+| Configuration | Recall@20 | nDCG@20 | Candidate recall |
+|---|---:|---:|---:|
+| Original MiniLM | **10.68%** | 0.3340 | 40.50% |
+| MiniLM Top100 + original-question Cross-Encoder | 6.37% | 0.2025 | 40.50% |
+| MiniLM/Qwen Top100 union + same Cross-Encoder | 6.37% | 0.2047 | 50.01% |
+| MiniLM Top100 + scope-rewritten Cross-Encoder | 9.79% | 0.3344 | 40.50% |
+| Subquery-expanded candidates + original-question Cross-Encoder | 6.37% | 0.2047 | 64.10% |
+
+These training pools include the original gold papers and are not full-corpus benchmarks.
+On three held-out questions, original MiniLM, original-question reranking and the locked local
+rewrite configuration all achieved 5.45% Recall@20. The gold-blind validation pool covered only
+7.21% of corrected gold; the Qwen union lacked held-out query caches and was not independently
+validated. Human relevance judgments remain pending. These limits do not support replacing
+the default baseline. Improving task-aware reranking, especially negation and graph-construction
+direction, is the next research task; additional search and generation changes remain deferred.
+Track that work in [issue #3: Improve reranking quality and task-scope fidelity](https://github.com/WHZ2003/AC215_SurveyScout/issues/3).
 
 ### Review workflow
 

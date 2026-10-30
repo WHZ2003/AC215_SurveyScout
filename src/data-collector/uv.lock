@@ -281,21 +281,27 @@ dependencies = [
 requires-dist = [
     { name = "chromadb", marker = "extra == 'embeddings'", specifier = ">=1.1" },
     { name = "google-genai", marker = "extra == 'embeddings'", specifier = ">=1.30" },
+    { name = "numpy", marker = "extra == 'retrieval'", specifier = ">=2.0" },
     { name = "openai", marker = "extra == 'embeddings'", specifier = ">=1.100" },
     { name = "pydantic", specifier = ">=2.11" },
+    { name = "scipy", marker = "extra == 'retrieval'", specifier = ">=1.14" },
     { name = "sqlalchemy", marker = "extra == 'db'", specifier = ">=2.0.40" },
 ]
-provides-extras = ["db", "embeddings"]
+provides-extras = ["db", "embeddings", "retrieval"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "numpy", specifier = ">=2.0" },
     { name = "pytest", specifier = ">=8.4" },
     { name = "pytest-cov", specifier = ">=6.2" },
+    { name = "scipy", specifier = ">=1.14" },
     { name = "sqlalchemy", specifier = ">=2.0.40" },
 ]
 test = [
+    { name = "numpy", specifier = ">=2.0" },
     { name = "pytest", specifier = ">=8.4" },
     { name = "pytest-cov", specifier = ">=6.2" },
+    { name = "scipy", specifier = ">=1.14" },
     { name = "sqlalchemy", specifier = ">=2.0.40" },
 ]
 
