@@ -10,8 +10,8 @@ The container holds no model. Each request is forwarded to the tuned model's end
 AI, and the answer is checked (valid JSON, five fields, none empty) before it is returned.
 
 ```text
-client --HTTPS + identity token--> Cloud Run: surveyscout-cards --service account--> Vertex AI endpoint
-                                   (FastAPI, checks the card)                        (tuned gemini-3.5-flash-lite)
+client --HTTPS--> Cloud Run: surveyscout-cards --service account--> Vertex AI endpoint
+                  (FastAPI, checks the card)                        (tuned gemini-3.5-flash-lite)
 ```
 
 | Endpoint | What it returns |
@@ -39,32 +39,35 @@ cannot drift apart: both import one definition from `surveyscout_common.cards`.
 |---|---|
 | Project, region, service | `surveyscout-ac215`, `us-central1`, `surveyscout-cards` |
 | URL | https://surveyscout-cards-699068972939.us-central1.run.app |
-| Access | private: Cloud Run answers only callers that hold `roles/run.invoker` and send an identity token. A call without a token gets 403 from Cloud Run before it reaches the container. |
+| Access | public since 2026-11-12, so that the teaching staff can call it without a Google account: `allUsers` holds `roles/run.invoker`. Until then the service was private and a call without an identity token got 403. Public access is for the grading period only ([how it is switched](#public-access)). |
 | Model | `gemini-3.5-flash-lite-cards-e3-r8`, the model tuned by the [recorded pipeline run](../ml-workflow/README.md#a-recorded-run): endpoint `projects/699068972939/locations/us/endpoints/2239731574058778624` |
 | Revision | `surveyscout-cards-00001-jc8`, image digest `sha256:b387e4a56925be5b1e8b2b2daaf700679b774bd947289342fdb898e6977607ff` |
 | Build | on a laptop with `docker buildx --platform linux/amd64`, pushed to Artifact Registry (`surveyscout/card-service`) |
 | Scaling | 1 CPU, 512 MiB memory, concurrency 8, timeout 120 seconds; minimum instances 0, maximum 1. With no traffic there is no instance and no cost. |
 | Runs as | `surveyscout-cards@surveyscout-ac215.iam.gserviceaccount.com`, whose only role is Vertex AI User. No key is in the image or in an environment variable. |
 
-Call it from the repository root with your own Google identity (the token is passed to `curl`
-and never printed; [`example.json`](example.json) holds one paper):
+Call it from the repository root; no login and no token are needed
+([`example.json`](example.json) holds one paper):
 
 ```bash
 URL=https://surveyscout-cards-699068972939.us-central1.run.app
-TOKEN=$(gcloud auth print-identity-token)
 
-curl -s -H "Authorization: Bearer $TOKEN" $URL/health
+curl -s $URL/health
 
-curl -s -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d @src/card-service/example.json $URL/card
+curl -s -H "Content-Type: application/json" -d @src/card-service/example.json $URL/card
 ```
 
-The deployed service answering `curl` on 2026-11-12. In the screenshot `$U` is the URL above,
-`$H` is the `Authorization` header with the identity token and `$J` is `src/card-service/example.json`:
+`$URL/docs` opens the interactive API documentation in a browser. Each `POST /card` is one paid
+call of the tuned model (about 500 tokens), so please do not send requests in a loop.
+
+The deployed service answering `curl` on 2026-11-12. The screenshot was taken while the service
+was still private: `$U` is the URL above, `$H` is an `Authorization` header with an identity
+token, which is no longer needed, and `$J` is `src/card-service/example.json`:
 
 <img src="../../docs/images/ms3_card_service_curl.png" alt="curl of POST /card on the deployed Cloud Run service returns the card written by the tuned model, its version and the token counts" width="720">
 
-The same answers as text, from an earlier call (the second one took 2.6 seconds):
+The same answers as text, from an earlier call (the second one took 2.6 seconds). After public
+access was switched on, both calls were repeated without a token and returned 200:
 
 ```json
 {"status":"ok","model_version":"gemini-3.5-flash-lite-cards-e3-r8"}
@@ -88,12 +91,15 @@ The same answers as text, from an earlier call (the second one took 2.6 seconds)
 
 ## Credentials
 
-Two different identities are involved, and neither is an API key:
+Two steps are authorised separately, and neither uses an API key:
 
 | Step | Who is authenticated | How |
 |---|---|---|
-| caller to Cloud Run | the person or service that calls the API | a Google identity token in the `Authorization` header; Cloud Run checks `roles/run.invoker` |
+| caller to Cloud Run | while the service is public: nobody. While it is private: the person or service that calls the API | Cloud Run checks `roles/run.invoker`. Public: `allUsers` holds the role, so no token is sent. Private: a Google identity token in the `Authorization` header (`curl -H "Authorization: Bearer $(gcloud auth print-identity-token)"`) |
 | Cloud Run to Vertex AI | the service account `surveyscout-cards` | Application Default Credentials from the Cloud Run metadata server; Vertex AI checks `roles/aiplatform.user` |
+
+A caller never receives a Google credential: the model is called by the service account, and the
+only thing a public caller can do is ask this API for a card.
 
 ## Run locally
 
@@ -144,6 +150,30 @@ resolves the image digest and deploys that digest as a private service. To serve
 model, pass its endpoint: `CARD_MODEL=projects/.../endpoints/... MODEL_VERSION=... ./src/card-service/deploy.sh`
 creates a new revision; the previous revision stays available for a rollback.
 
+### Public access
+
+Who may call the service is one IAM binding on the service, separate from the image and the
+revision. It was added on 2026-11-12 for grading:
+
+```bash
+gcloud run services add-iam-policy-binding surveyscout-cards \
+  --project surveyscout-ac215 --region us-central1 \
+  --member=allUsers --role=roles/run.invoker
+```
+
+To make the service private again (planned when grading ends), remove it:
+
+```bash
+gcloud run services remove-iam-policy-binding surveyscout-cards \
+  --project surveyscout-ac215 --region us-central1 \
+  --member=allUsers --role=roles/run.invoker
+```
+
+`deploy.sh` deploys with `--no-allow-unauthenticated`, and `gcloud run deploy` then removes this
+binding, so a deploy also makes the service private: add the binding again if public access is
+still wanted. While the service is public, the only limit on its use is the scaling limit above
+(at most one instance, eight requests at a time); there is no rate limit per caller.
+
 A new role binding takes a few minutes to reach Vertex AI: the first `POST /card` after the
 setup above returned 502, with `PERMISSION_DENIED` on `aiplatform.endpoints.predict` in the log,
 and the same request succeeded 41 seconds later with no change.
@@ -189,12 +219,13 @@ docker build --target dev -t surveyscout-card-service-dev -f src/card-service/Do
 docker run --rm surveyscout-card-service-dev
 ```
 
-The integrated branch includes these tests in version control; `uv run pytest` also runs them.
+`uv run pytest` in `src/card-service` runs the same tests without Docker.
 
 ## Status and limits
 
 - Implemented and verified on the deployed service: `/health`, `/model-info`, `/card` with the
-  tuned model, private access, request logs in Cloud Logging.
+  tuned model, request logs in Cloud Logging, and both kinds of access: private (403 without an
+  identity token) and, since 2026-11-12, public for grading.
 - Serving the tuned model is not a claim that it is better. In the
   [evaluation](../model-training/README.md#results) the tuned models match the base model and do
   not beat it. `CARD_MODEL` can name either, so the choice is one deployment setting.

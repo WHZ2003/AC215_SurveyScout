@@ -6,7 +6,9 @@
 # the Artifact Registry repository `surveyscout`, and the runtime service account
 # `surveyscout-cards` with the role Vertex AI User.
 #
-# The service is private: Cloud Run answers only callers with the role Cloud Run Invoker.
+# The deploy makes the service private: Cloud Run answers only callers with the role Cloud Run
+# Invoker, and --no-allow-unauthenticated removes a public (allUsers) binding. Public access is
+# a separate command, in the README under "Public access".
 set -euo pipefail
 
 PROJECT="${GCP_PROJECT:-surveyscout-ac215}"

@@ -18,18 +18,24 @@ Optional [retrieval and reranking experiments](#retrieval-experiments) compare Q
 local Cross-Encoder reranking, and query variants. **BM25 + MiniLM remains the default.**
 The bounded reranking experiments run locally without paid API calls.
 
-## Integrated local development branch
+## Changes since Milestone 2
 
-This branch combines milestone3 training and deployment with scoped planning, persistent
-memory controls and retrieval experiments from wenhaozhang. Existing regression tests and
-checked-in evidence are retained. The original source-only milestone3 branch omitted its
-new service tests; integration tests in this branch cover the imported service boundaries.
-The `.gitignore` also excludes runtime secrets, local SDKs, database files and migration backups.
+`milestone3` is the submitted branch and holds the work of all three members. Milestone 2 is
+the commit `d7ed2d4` on the `milestone2` branch.
 
-The local merge and memory ablation are recorded in
-measurement results (`../AC215_SurveyScout_private/results/merge-memory-20261112/summary.json`, local archive) and
-verification checks (`../AC215_SurveyScout_private/results/merge-memory-20261112/verification.json`, local archive).
-The experiment compares memory off, legacy and improved on the same merged code and library.
+| Area | What is new | Where it is |
+|---|---|---|
+| Model training | the paper-card writer is fine-tuned on Vertex AI, tracked in W&B | [model-training](src/model-training/README.md) |
+| ML pipeline | preprocessing, training and evaluation as one Vertex AI pipeline | [ml-workflow](src/ml-workflow/README.md) |
+| Serverless deployment | three Cloud Run services: the application, the relevance API and the card API | [application](src/deployment/CLOUD_RUN.md), [model-deploy](src/model-deploy/README.md), [card-service](src/card-service/README.md) |
+| Review workflow | scoped planning, and project memory with three modes per review: improved (default), off, and the Milestone 2 behaviour for comparison | [planning](docs/planner-scope-skills.md), [memory](docs/memory.md) |
+| Retrieval | offline experiments with Qwen embeddings, reranking and query variants; the default is unchanged | [retrieval experiments](#retrieval-experiments) |
+| Tests | new suites for model-training, ml-workflow, model-deploy and card-service | [Development](#development) |
+
+The two sections below give the details. The scripts that compare the three memory modes are in
+`scripts/` (`merge_memory_benchmark.py`, `summarize_merge_memory.py`); their result files are not
+part of this repository, so this README reports no numbers from them. The `.gitignore` excludes
+runtime secrets, local SDKs, database files and migration backups.
 
 ## Milestone 3 deployment additions
 
@@ -61,7 +67,7 @@ deployment of the model they produce.
 | Serverless training on Vertex AI | done: a managed supervised tuning job of `gemini-3.5-flash-lite`, started with one command | [model-training](src/model-training/README.md#how-the-training-job-works) |
 | Automated ML pipeline on Vertex AI Pipelines | done: preprocessing (`label`, `build`), training (`tune`) and evaluation (`evaluate`) in one run | [ml-workflow](src/ml-workflow/README.md), [recorded run](src/ml-workflow/README.md#a-recorded-run); [screenshot of the run](docs/images/ms3_vertex_pipeline.png) |
 | Logs of the training workflow in Cloud Logging | done for the pipeline steps; the commands were checked against the recorded run | [ml-workflow: logs](src/ml-workflow/README.md#logs) |
-| Deployment of the trained model on Cloud Run | done: a private FastAPI service that calls the tuned model's endpoint; checked with `curl` on the deployed service | [card-service](src/card-service/README.md), [logs](src/card-service/README.md#logs); [screenshot of the service answering `curl`](docs/images/ms3_card_service_curl.png) |
+| Deployment of the trained model on Cloud Run | done: a FastAPI service that calls the tuned model's endpoint, public for grading (no login needed); checked with `curl` on the deployed service | [card-service](src/card-service/README.md), [logs](src/card-service/README.md#logs); [screenshot of the service answering `curl`](docs/images/ms3_card_service_curl.png) |
 
 What was trained: a small Gemini model that writes the five-sentence paper cards, by
 distillation from a larger teacher model. What came out: the tuned models match the base model
@@ -71,10 +77,13 @@ data-processor's card writer is unchanged
 
 The tuned model is deployed behind its own Cloud Run API, the
 [card-service](src/card-service/README.md): `POST /card` takes a title and an abstract and returns
-the card written by the model that the pipeline run tuned. The service is private (callers need
-an identity token), runs as a service account whose only role is Vertex AI User, and writes one
-structured log line per request to Cloud Logging. This closes the loop of this section: data,
-training job, evaluation, deployed API.
+the card written by the model that the pipeline run tuned. The service is public for the grading
+period, so the teaching staff can call it with `curl` and no Google account
+([commands](src/card-service/README.md#the-deployed-service)); it was private before, and public
+access will be removed afterwards. It runs as a service account whose only role is Vertex AI User, and
+writes one structured log line per request to Cloud Logging. This closes the loop of this
+section: data, training job, evaluation, deployed API. The review application above does not
+call this service yet: it uses DeepSeek, and connecting the two is planned, not done.
 
 Changes since MS2 in this part: `src/model-training` and `src/ml-workflow` are services with
 their own lockfile and Dockerfile instead of placeholders; `src/card-service` is new; the card
@@ -247,9 +256,10 @@ make check                           # lint, config files, Dockerfiles, then eve
 ```
 
 Each Python Dockerfile has three stages: `build` (uv installs the locked environment), `dev`
-(adds the tests) and `run`. The 246 tests need no network, keys or running services, with an
-85% coverage floor per suite. Keys live in `.env`, which git ignores, and each container receives
-only the variables it lists in `docker-compose.yml`
+(adds the tests) and `run`. The tests need no network, keys or running services, with an 85%
+coverage floor per suite. On 2026-11-12, from a clean checkout, the nine service suites passed
+476 tests (4 skipped) and the repository checks in `tests/` passed 11. Keys live in `.env`,
+which git ignores, and each container receives only the variables it lists in `docker-compose.yml`
 ([secrets and the GCP service account](docs/environment.md#secrets)).
 
 ## Repository layout

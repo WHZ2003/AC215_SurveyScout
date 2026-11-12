@@ -239,7 +239,7 @@ The four commands also run in order as one Vertex AI pipeline: see
 
 ## Tests
 
-The integrated branch includes offline regression tests for reproducible dataset splits,
+The suite holds offline regression tests for reproducible dataset splits,
 model calls and token accounting, tuning job recovery, failure handling and evaluation.
 Cloud clients and tracking runs are mocked; no test needs credentials or a cloud project.
 Run `uv run pytest`, or use the `dev` image. The configured coverage floor remains 85%.

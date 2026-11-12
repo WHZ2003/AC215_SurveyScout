@@ -166,7 +166,7 @@ stderr, and Vertex AI marks everything from stderr as an error. Read the message
 
 ## Tests
 
-The integrated branch includes tests that compile the real pipeline and check step ordering,
+The tests compile the real pipeline and check step ordering,
 disabled caching, environment settings and submission parameters. Submission uses a fake
 `PipelineJob`; no cloud job is launched. Run `uv run pytest` to run the checked-in suite.
 
