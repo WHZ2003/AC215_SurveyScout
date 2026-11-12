@@ -1,0 +1,14 @@
+logging:
+  receivers:
+    surveyscout_docker:
+      type: files
+      include_paths:
+        - /srv/surveyscout/docker/containers/*/*-json.log
+  processors:
+    docker_json:
+      type: parse_json
+  service:
+    pipelines:
+      surveyscout:
+        receivers: [surveyscout_docker]
+        processors: [docker_json]

@@ -38,15 +38,20 @@ def main() -> None:
     """Write case labels, actual selections, errors and aggregate retrieval metrics."""
     parser = argparse.ArgumentParser()
     parser.add_argument("variant", choices=["baseline", "off", "improved"])
-    variant = parser.parse_args().variant
-    source = ROOT / ".local/issue4-baseline/source" if variant == "baseline" else ROOT
+    parser.add_argument("--source", type=Path, help="Baseline source checkout")
+    parser.add_argument("--output", type=Path, default=ROOT / "results/issue4/golden")
+    args = parser.parse_args()
+    variant = args.variant
+    source = (
+        (args.source or ROOT / ".local/issue4-baseline/source") if variant == "baseline" else ROOT
+    )
     sys.path.insert(0, str(source / "src/api-service"))
     from api.harness.context import ContextBuilder
     from api.harness.contracts import RunConfig, RunState
     from api.memory import Memory, digest, evidence
     from api.storage import Storage
 
-    output = ROOT / "results/issue4/golden"
+    output = args.output
     output.mkdir(parents=True, exist_ok=True)
     (output / "cases.json").write_text(json.dumps(CASES, indent=2))
     records = []

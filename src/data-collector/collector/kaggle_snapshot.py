@@ -38,7 +38,7 @@ def read_snapshot(
     """Stream the snapshot and yield the papers that match the filters."""
     wanted = set(categories)
     count = 0
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         for line in handle:
             row = json.loads(line)
             row_categories = (row.get("categories") or "").split()

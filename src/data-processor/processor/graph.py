@@ -154,7 +154,7 @@ def extract_stage(
         )
         if done % 200 == 0:
             log.info("Concepts: %d chunks", done)
-    out.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    out.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8", newline="\n")
     digest = sha256_file(out)
     manifest = Manifest(
         kind="concepts",

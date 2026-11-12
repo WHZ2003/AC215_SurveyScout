@@ -1,0 +1,17 @@
+[Unit]
+Description=SurveyScout Docker Compose application
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv/surveyscout
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/srv/surveyscout/app
+ExecStart=/bin/bash /srv/surveyscout/app/src/deployment/start-app.sh
+ExecStop=/usr/bin/docker compose -f docker-compose.yml -f src/deployment/compose.vm.yml stop
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+.venv
+.pytest_cache
+.ruff_cache
+.coverage
+__pycache__
+.git
+.local
+.env
+.env.*
+secrets
+*.pem
+*.key
+*.ppk
+*service-account*.json
+*service_account*.json
+*.log

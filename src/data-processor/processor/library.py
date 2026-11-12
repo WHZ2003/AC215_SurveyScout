@@ -31,13 +31,13 @@ CARDS_FILE = "cards.jsonl"
 
 def read_jsonl_records(path: Path) -> list[PaperRecord]:
     """Read paper records, one JSON object per line."""
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         return [PaperRecord.model_validate_json(line) for line in handle if line.strip()]
 
 
 def read_edges(path: Path) -> list[CitationEdge]:
     """Read citation edges, one JSON object per line."""
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         return [CitationEdge.model_validate_json(line) for line in handle if line.strip()]
 
 
@@ -46,7 +46,7 @@ def read_cards(library_dir: Path) -> dict[str, PaperCard]:
     path = library_dir / CARDS_FILE
     if not path.exists():
         return {}
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         cards = [PaperCard.model_validate_json(line) for line in handle if line.strip()]
     return {card.arxiv_id: card for card in cards}
 
@@ -55,7 +55,7 @@ def write_cards(library_dir: Path, cards: dict[str, PaperCard]) -> None:
     """Write every card, sorted by arXiv id so the file only changes when a card does."""
     library_dir.mkdir(parents=True, exist_ok=True)
     lines = [cards[key].model_dump_json() + "\n" for key in sorted(cards)]
-    (library_dir / CARDS_FILE).write_text("".join(lines))
+    (library_dir / CARDS_FILE).write_text("".join(lines), encoding="utf-8", newline="\n")
 
 
 def find_citations(raw_dir: Path, arxiv_version: str) -> tuple[str | None, list[CitationEdge]]:
@@ -142,7 +142,7 @@ def write_paper_files(library_dir: Path, texts: dict[str, str]) -> int:  # files
         shutil.rmtree(papers_dir)
     papers_dir.mkdir(parents=True)
     for name, text in texts.items():
-        (papers_dir / name).write_text(text)
+        (papers_dir / name).write_text(text, encoding="utf-8", newline="\n")
     return len(texts)
 
 

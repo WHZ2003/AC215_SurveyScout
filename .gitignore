@@ -1,41 +1,93 @@
-# Secrets and machine-specific settings never enter git (L04, L10). Keys live in ../secrets/
+# Local settings and credentials. Commit only the root, secret-free example.
+/.env
 .env
 .env.*
-!.env.example
+.envrc
+!/.env.example
 secrets/
-*.pem
+.secrets/
+credentials/
+.gcloud/
+.config/gcloud/
+application_default_credentials.json
+credentials.json
 *service-account*.json
+*service_account*.json
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+google_compute_engine*
 
-# Python
+# Machine-local SDKs, migration archives, backups and publication worktrees.
+/.local/
+.venv/
+venv/
+env/
 __pycache__/
 *.py[cod]
-.venv/
-.local/
+*.egg-info/
+build/
+dist/
+
+# Keep regression tests trackable in the integrated development branch.
+/src/model-deploy/smoke.ps1
+/src/model-deploy/verify_backend.py
+/src/deployment/verify-app.ps1
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.tox/
+.nox/
 .coverage
 .coverage.*
+coverage/
 htmlcov/
-*.egg-info/
-dist/
-build/
+junit*.xml
+coverage*.xml
 
-# Node / Next.js
+# Logs and generated execution results; logging source modules remain trackable.
+logs/
+*.log
+*.log.*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+outputs/
+wandb/
+artifacts/
+backups/
+*.dump
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+
+# Node / Next.js (dependency lockfiles remain tracked).
 node_modules/
 .next/
 out/
-npm-debug.log*
+.turbo/
+*.tsbuildinfo
 
-# Data: DVC tracks it (see docs/data_versioning.md). Only the .dvc pointer files and the README are in git
+# DVC data: keep metadata and documentation, never the local corpus or cache.
 /data/*
 !/data/README.md
 !/data/*.dvc
 !/data/.gitignore
+.dvc/cache/
+.dvc/tmp/
 
-# Outputs of runs and evaluations
-outputs/
-
-# OS and editors
+# OS and editor state.
 .DS_Store
+Thumbs.db
+Desktop.ini
 .idea/
 .vscode/
+*.swp
+*.swo
+*~

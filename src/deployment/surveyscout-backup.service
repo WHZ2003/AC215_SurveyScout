@@ -1,0 +1,8 @@
+[Unit]
+Description=SurveyScout PostgreSQL and paper data backup to GCS
+After=docker.service surveyscout.service
+RequiresMountsFor=/srv/surveyscout
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /srv/surveyscout/app/src/deployment/backup.sh

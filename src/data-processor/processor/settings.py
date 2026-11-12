@@ -19,7 +19,9 @@ class Settings:
     chunk_overlap: int
     card_provider: str
     card_limit: int | None
+    card_workers: int
     openai_model: str
+    deepseek_model: str
     graph_extractor: str
     graph_max_df_ratio: float
     graph_neighbors: int
@@ -42,7 +44,9 @@ class Settings:
             chunk_overlap=int(os.environ.get("CHUNK_OVERLAP", "100")),
             card_provider=os.environ.get("CARD_PROVIDER", "heuristic"),
             card_limit=int(limit) if limit else None,
+            card_workers=int(os.environ.get("CARD_WORKERS", "8")),
             openai_model=os.environ.get("OPENAI_MODEL", "gpt-5.6-luna"),
+            deepseek_model=os.environ.get("DEEPSEEK_MODEL", "deepseek-flash"),
             graph_extractor=os.environ.get("GRAPH_EXTRACTOR", "heuristic"),
             graph_max_df_ratio=float(os.environ.get("GRAPH_MAX_DF_RATIO", "0.1")),
             graph_neighbors=int(os.environ.get("GRAPH_NEIGHBORS", "10")),

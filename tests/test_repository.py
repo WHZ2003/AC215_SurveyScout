@@ -8,7 +8,17 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
-PYTHON_SERVICES = ["common", "data-collector", "data-processor", "mcp-service", "api-service"]
+PYTHON_SERVICES = [
+    "common",
+    "data-collector",
+    "data-processor",
+    "mcp-service",
+    "api-service",
+    "card-service",
+    "model-deploy",
+    "model-training",
+    "ml-workflow",
+]
 
 
 def locked_version(service: str, package: str) -> str:

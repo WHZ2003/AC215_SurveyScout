@@ -55,19 +55,19 @@ def write_manifest(folder: Path, manifest: Manifest) -> Path:
     """Write manifest.json into an output folder."""
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / MANIFEST_NAME
-    path.write_text(manifest.model_dump_json(indent=2) + "\n")
+    path.write_text(manifest.model_dump_json(indent=2) + "\n", encoding="utf-8", newline="\n")
     return path
 
 
 def read_manifest(folder: Path) -> Manifest:
     """Read the manifest.json of an output folder."""
-    return Manifest.model_validate_json((folder / MANIFEST_NAME).read_text())
+    return Manifest.model_validate_json((folder / MANIFEST_NAME).read_text(encoding="utf-8"))
 
 
 def set_latest(parent: Path, version_id: str) -> None:
     """Point parent/LATEST at a version folder, so the next step finds it without arguments."""
     parent.mkdir(parents=True, exist_ok=True)
-    (parent / LATEST_NAME).write_text(version_id + "\n")
+    (parent / LATEST_NAME).write_text(version_id + "\n", encoding="utf-8", newline="\n")
 
 
 def resolve_version(parent: Path, version: str = "latest") -> Path:
@@ -76,7 +76,7 @@ def resolve_version(parent: Path, version: str = "latest") -> Path:
         latest = parent / LATEST_NAME
         if not latest.exists():
             raise FileNotFoundError(f"No {LATEST_NAME} in {parent}; run the step that writes it")
-        version = latest.read_text().strip()
+        version = latest.read_text(encoding="utf-8").strip()
     folder = parent / version
     if not folder.is_dir():
         raise FileNotFoundError(f"No version folder {folder}")

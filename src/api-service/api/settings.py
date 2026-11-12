@@ -4,7 +4,8 @@ Providers are chosen automatically from the keys that are present, and can be fo
 
     LLM_PROVIDER        auto | deepseek | gemini | openai | offline
                         auto prefers DeepSeek, then Gemini, then OpenAI
-    RELEVANCE_PROVIDER  auto | jev | llm | offline  auto: jev when TYPESAFE_API_KEY is set
+    RELEVANCE_PROVIDER  auto | trained | jev | llm | offline
+                        auto: trained when RELEVANCE_MODEL_URL is set, then jev/llm/offline
 """
 
 import os
@@ -24,6 +25,7 @@ class Settings:
     gemini_model: str = "gemini-3.5-flash"
     deepseek_model: str = "deepseek-flash"
     database_url: str = "sqlite://"
+    relevance_model_url: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -32,6 +34,7 @@ class Settings:
         has_gemini = bool(os.environ.get("GEMINI_API_KEY"))
         has_deepseek = bool(os.environ.get("DEEPSEEK_API_KEY"))
         has_jev = bool(os.environ.get("TYPESAFE_API_KEY"))
+        relevance_model_url = os.environ.get("RELEVANCE_MODEL_URL", "").rstrip("/")
         llm = os.environ.get("LLM_PROVIDER", "auto")
         if llm == "auto":
             llm = (
@@ -42,9 +45,13 @@ class Settings:
         relevance = os.environ.get("RELEVANCE_PROVIDER", "auto")
         if relevance == "auto":
             relevance = (
-                "jev"
-                if has_jev
-                else ("llm" if llm in {"openai", "gemini", "deepseek"} else "offline")
+                "trained"
+                if relevance_model_url
+                else (
+                    "jev"
+                    if has_jev
+                    else ("llm" if llm in {"openai", "gemini", "deepseek"} else "offline")
+                )
             )
         origins = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
         return cls(
@@ -60,4 +67,5 @@ class Settings:
                 "MEMORY_DATABASE_URL",
                 os.environ.get("DATABASE_URL", "sqlite:///surveyscout-memory.sqlite"),
             ),
+            relevance_model_url=relevance_model_url,
         )

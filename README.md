@@ -4,7 +4,7 @@
 
 **A coverage-tracked literature-review harness over a versioned arXiv library**
 
-[Quick start](#quick-start) | [MS2 deliverables](#milestone-2-deliverables) | [Architecture](docs/architecture.md) | [Evidence](docs/evidence/README.md)
+[Quick start](#quick-start) | [MS2 deliverables](#milestone-2-deliverables) | [MS3 training and pipeline](#milestone-3-model-training-and-pipeline) | [Architecture](docs/architecture.md) | [Evidence](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/README.md)
 
 </div>
 
@@ -18,10 +18,68 @@ Optional [retrieval and reranking experiments](#retrieval-experiments) compare Q
 local Cross-Encoder reranking, and query variants. **BM25 + MiniLM remains the default.**
 The bounded reranking experiments run locally without paid API calls.
 
+## Integrated local development branch
+
+This branch combines milestone3 training and deployment with scoped planning, persistent
+memory controls and retrieval experiments from wenhaozhang. Existing regression tests and
+checked-in evidence are retained. The original source-only milestone3 branch omitted its
+new service tests; integration tests in this branch cover the imported service boundaries.
+The `.gitignore` also excludes runtime secrets, local SDKs, database files and migration backups.
+
+## Milestone 3 deployment additions
+
+The full application and existing data now run on a [GCP VM](src/deployment/README.md) using
+Docker Compose, persistent disk, Secret Manager and private IAP SSH access. The migration
+preserved 500 papers, 1138 vector chunks and existing review history. Migration evidence is
+retained locally and is intentionally excluded from version control.
+
+The [Cloud Run relevance API](src/model-deploy/README.md) adds containerized inference,
+versioned artifacts, request logging and a deployment script. The API backend can
+select it with `RELEVANCE_PROVIDER=trained` and `RELEVANCE_MODEL_URL`; Compose forwards both.
+Cloud Run is deployed in `jovial-root-508703-n0/us-central1`; access instructions and the current
+authentication policy are in the service README
+([screenshot of the service answering `curl`](docs/images/ms3_cloud_run_curl.png)). The model behind that API is a manually
+specified baseline; the model tuned in the next section is served by a second Cloud Run
+service, the [card-service](src/card-service/README.md).
+
+## Milestone 3: model training and pipeline
+
+Run on 2026-11-12 in the Google Cloud project `surveyscout-ac215` (a different project from the
+deployment above). This section covers the training and pipeline objectives of MS3, and the
+deployment of the model they produce.
+
+| MS3 objective | Status | Where it is |
+|---|---|---|
+| Experiment tracking with W&B | done: two logged runs with configuration, loss curves and test scores | [model-training: experiment tracking](src/model-training/README.md#experiment-tracking), [results](src/model-training/README.md#results); [screenshot of a W&B run](docs/images/ms3_wandb_run.png) |
+| Serverless training on Vertex AI | done: a managed supervised tuning job of `gemini-3.5-flash-lite`, started with one command | [model-training](src/model-training/README.md#how-the-training-job-works) |
+| Automated ML pipeline on Vertex AI Pipelines | done: preprocessing (`label`, `build`), training (`tune`) and evaluation (`evaluate`) in one run | [ml-workflow](src/ml-workflow/README.md), [recorded run](src/ml-workflow/README.md#a-recorded-run); [screenshot of the run](docs/images/ms3_vertex_pipeline.png) |
+| Logs of the training workflow in Cloud Logging | done for the pipeline steps; the commands were checked against the recorded run | [ml-workflow: logs](src/ml-workflow/README.md#logs) |
+| Deployment of the trained model on Cloud Run | done: a private FastAPI service that calls the tuned model's endpoint; checked with `curl` on the deployed service | [card-service](src/card-service/README.md), [logs](src/card-service/README.md#logs); [screenshot of the service answering `curl`](docs/images/ms3_card_service_curl.png) |
+
+What was trained: a small Gemini model that writes the five-sentence paper cards, by
+distillation from a larger teacher model. What came out: the tuned models match the base model
+on the test papers and do not beat it, so the tuned endpoints stay experiments and the
+data-processor's card writer is unchanged
+([numbers and reading](src/model-training/README.md#results)).
+
+The tuned model is deployed behind its own Cloud Run API, the
+[card-service](src/card-service/README.md): `POST /card` takes a title and an abstract and returns
+the card written by the model that the pipeline run tuned. The service is private (callers need
+an identity token), runs as a service account whose only role is Vertex AI User, and writes one
+structured log line per request to Cloud Logging. This closes the loop of this section: data,
+training job, evaluation, deployed API.
+
+Changes since MS2 in this part: `src/model-training` and `src/ml-workflow` are services with
+their own lockfile and Dockerfile instead of placeholders; `src/card-service` is new; the card
+prompt moved to
+`src/common/surveyscout_common/cards.py` so the data-processor and the tuning examples use the
+same text; the documents no longer say "no fine-tuning": the review workflow still uses API
+models only, and one model, the card writer, is tuned.
+
 ## Milestone 2 deliverables
 
 Verified on 2026-10-20 from a fresh clone with no API keys: `make run` reached a healthy stack in
-about three minutes ([log](docs/evidence/pipeline_run.log)), and the 246 tests pass.
+about three minutes ([log](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/pipeline_run.log)), and the 246 tests pass.
 
 | MS2 deliverable | Where it is |
 |---|---|
@@ -33,11 +91,11 @@ about three minutes ([log](docs/evidence/pipeline_run.log)), and the 246 tests p
 | `pyproject.toml` (using uv) for each container | [data-collector](src/data-collector/pyproject.toml), [data-processor](src/data-processor/pyproject.toml), [mcp-service](src/mcp-service/pyproject.toml), [api-service](src/api-service/pyproject.toml), [data-versioning](src/data-versioning/pyproject.toml), each with its `uv.lock`; the Next.js frontend uses [package.json](src/frontend-app/package.json) |
 | Scripts or `docker-compose.yml` | [docker-compose.yml](docker-compose.yml), [Makefile](Makefile) |
 | Documentation explaining the pipeline and exact run instructions | [Quick start](#quick-start), [Data pipeline](#data-pipeline), [data versions](docs/data_versioning.md) |
-| Evidence it works end-to-end (logs + a small sample input → output artifact) | [pipeline log](docs/evidence/pipeline_run.log); [one paper from arXiv record to model context](docs/evidence/sample/README.md) |
+| Evidence it works end-to-end (logs + a small sample input → output artifact) | [pipeline log](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/pipeline_run.log); [one paper from arXiv record to model context](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/sample/README.md) |
 | **3. Teams using LLMs** | |
 | Containerized RAG pipeline with scripts for chunking, vectorization, and DB integration | [chunking.py](src/data-processor/processor/chunking.py), [indexing.py](src/data-processor/processor/indexing.py) (embeddings, Chroma), [database.py](src/data-processor/processor/database.py) (PostgreSQL) |
 | Documentation of the pipeline design and usage | [Retrieval](#retrieval), [docs/architecture.md](docs/architecture.md) |
-| Logs showing pipeline runs with sample data | [pipeline log](docs/evidence/pipeline_run.log); [all evidence](docs/evidence/README.md) |
+| Logs showing pipeline runs with sample data | [pipeline log](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/pipeline_run.log); [all evidence](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/README.md) |
 | Evidence of one end-to-end retrieval example | [docs/retrieval_example.md](docs/retrieval_example.md) |
 | **5. Application mock-up** | |
 | Mock-up/wireframe plus a minimal working app skeleton | [MS1 wireframe](docs/images/wireframe_ms1.png); [src/frontend-app](src/frontend-app) ([home](docs/images/frontend_home.png), [run](docs/images/frontend_run.png)) |
@@ -47,7 +105,7 @@ about three minutes ([log](docs/evidence/pipeline_run.log)), and the 246 tests p
 Prerequisites: Docker Desktop with Compose v2, and `make`.
 
 ```bash
-git clone --branch milestone2 https://github.com/WHZ2003/AC215_SurveyScout.git
+git clone --branch milestone3 https://github.com/WHZ2003/AC215_SurveyScout.git
 cd AC215_SurveyScout
 cp .env.example .env    # optional: model keys; with none, every step runs offline
 make run                # collect, process, then serve the app
@@ -89,7 +147,7 @@ flowchart LR
 
 ### Data pipeline
 
-| Stage | Container | Writes | Version in the [fresh-clone run](docs/evidence/pipeline_run.log) |
+| Stage | Container | Writes | Version in the [fresh-clone run](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/pipeline_run.log) |
 |---|---|---|---|
 | collect papers | data-collector | `data/raw/arxiv/<version>/papers.jsonl` | `arxiv-20261020-471b9b36` |
 | collect citations | data-collector | `data/raw/s2/<version>/citations.jsonl` | `s2-20261020-0def2902` |
@@ -198,7 +256,11 @@ src/
   api-service/       FastAPI: the review workflow and its memory
   frontend-app/      Next.js app
   data-versioning/   DVC with a GCS remote
-  model-training/ ml-workflow/ model-deploy/ deployment/   placeholders for MS3 to MS5
+  model-training/    fine-tunes the card writer on Vertex AI, tracked in W&B
+  ml-workflow/       the training steps as a Vertex AI pipeline
+  model-deploy/      Cloud Run relevance API, deployment and verification scripts
+  card-service/      Cloud Run card API: serves the tuned card writer
+  deployment/        scripts for the GCP VM deployment
 docker-compose.yml   the full pipeline and app (make run)
 setup.md             setup step by step in PowerShell
 docs/                design, setup, data versions, memory, evidence

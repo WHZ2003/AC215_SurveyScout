@@ -60,7 +60,7 @@ def read_index(data_dir: Path) -> Manifest:
     path = data_dir / "processed" / INDEX_FILE
     if not path.exists():
         raise LibraryNotReadyError(f"{path} is missing: run the data pipeline (make pipeline)")
-    return Manifest.model_validate_json(path.read_text())
+    return Manifest.model_validate_json(path.read_text(encoding="utf-8"))
 
 
 def _where(
@@ -403,7 +403,7 @@ class Library:
             regex = re.compile(re.escape(pattern), flags)  # a plain keyword, not a regex
         hits: list[dict[str, Any]] = []
         for path in sorted((self.library_dir / "papers").glob("*.md")):
-            text = path.read_text()
+            text = path.read_text(encoding="utf-8")
             lines = [
                 {"line_number": number, "line": line.strip()}
                 for number, line in enumerate(text.splitlines(), start=1)
@@ -429,7 +429,7 @@ class Library:
         path = self.library_dir / "papers" / paper_file_name(arxiv_id)
         if not path.exists():
             raise KeyError(f"No paper {arxiv_id} in the library")
-        return path.read_text()
+        return path.read_text(encoding="utf-8")
 
     def filter_papers(
         self,
@@ -550,7 +550,9 @@ class Library:
         library = read_manifest(self.library_dir)
         graph_file = self.library_dir.parent / "processed" / GRAPH_FILE
         graph = (
-            Manifest.model_validate_json(graph_file.read_text()) if graph_file.exists() else None
+            Manifest.model_validate_json(graph_file.read_text(encoding="utf-8"))
+            if graph_file.exists()
+            else None
         )
         return {
             "library_version": library.version_id,
