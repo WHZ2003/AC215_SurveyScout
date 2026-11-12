@@ -90,6 +90,18 @@ def main(output: Path) -> None:
             "Token counts measure usage, not billed currency; cache hits are separate.",
         ],
     }
+    if protocol.get("manifest_hash"):
+        result["manifest_hash"] = protocol["manifest_hash"]
+        result["all_candidates_screened"] = all(r.get("all_candidates_screened") for r in rows)
+        result["limitations"] = [
+            "Fixed candidates, order, abstracts and subtopics; planning/retrieval excluded.",
+            "Production screening/carding/synthesis with a full-batch experiment scheduler.",
+            "Same-model blinded abstract-only assessment against identical candidate evidence.",
+            "Small sample; model outputs and provider cache/latency vary.",
+            "Historical selection counts must be checked before attributing differences to memory.",
+            "Shared budget includes the separately archived pilot; paired metrics exclude it.",
+            "Token counts measure usage, not billed currency.",
+        ]
     (output / "summary.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
 
