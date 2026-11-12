@@ -14,14 +14,12 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Protocol
 
-from pydantic import BaseModel, Field
-
+from surveyscout_common.cards import CARD_INSTRUCTIONS, NOT_STATED, CardDraft, card_input
 from surveyscout_common.records import PaperCard, PaperRecord
 
 log = logging.getLogger(__name__)
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
-NOT_STATED = "Not stated in the abstract."
 _CUES = {
     "method": ("we propose", "we introduce", "we present", "we develop", "approach", "framework"),
     "setting": ("dataset", "benchmark", "task", "domain", "corpus", "evaluate", "experiments"),
@@ -75,23 +73,6 @@ class HeuristicCardWriter:
         )
 
 
-class CardDraft(BaseModel):
-    """What the model is asked to fill: one sentence per field, from the abstract only."""
-
-    contribution: str = Field(description="What the paper contributes")
-    method: str = Field(description="How it does it")
-    setting: str = Field(description="Data, task or domain it is evaluated on")
-    key_result: str = Field(description="The main reported result")
-    limitation: str = Field(description="A limitation the abstract states or implies")
-
-
-CARD_INSTRUCTIONS = (
-    "You summarize research papers into a fixed schema from the title and abstract only. "
-    "Write one short sentence per field. Use only what the abstract says, and write "
-    f"'{NOT_STATED}' for a field it does not support. Never add outside knowledge."
-)
-
-
 class OpenAICardWriter:
     """Ask an OpenAI model for a structured card (Responses API with a Pydantic schema)."""
 
@@ -109,7 +90,7 @@ class OpenAICardWriter:
         response = self._client.responses.parse(  # type: ignore[attr-defined]
             model=self.name,
             instructions=CARD_INSTRUCTIONS,
-            input=f"Title: {record.title}\n\nAbstract: {record.abstract}",
+            input=card_input(record),
             text_format=CardDraft,
         )
         draft: CardDraft = response.output_parsed
@@ -159,10 +140,7 @@ class DeepSeekCardWriter:
             model=self.name,
             messages=[
                 {"role": "system", "content": self._instructions},
-                {
-                    "role": "user",
-                    "content": f"Title: {record.title}\n\nAbstract: {record.abstract}",
-                },
+                {"role": "user", "content": card_input(record)},
             ],
             response_format={"type": "json_object"},
             max_tokens=1024,
