@@ -18,7 +18,7 @@ from pathlib import Path
 from api_cost_quality import CASES, save
 from merge_memory_benchmark import Meter, totals
 
-from api.harness.contracts import RunConfig, RunState, Subtopic
+from api.harness.contracts import Paper, RunConfig, RunState, Subtopic
 from api.harness.relevance import LLMDecider
 from api.harness.workflow import Harness, entry_fields
 from api.library_client import MCPLibraryClient
@@ -37,6 +37,24 @@ CONFIG = dict(
     screen_batch=6,
     distillation_enabled=False,
 )
+
+
+class FixedCandidateHarness(Harness):
+    """Feed full unseen batches from the frozen queue; retain production screen/card logic."""
+
+    async def screen_batch(self, sub: Subtopic, papers: list[Paper]) -> None:
+        """Avoid sliding a mostly already-decided window across a large fixed pool."""
+        queue = [Paper.model_validate(p) for p in self.state.pending.get("papers", [])]
+        fresh = [
+            p
+            for p in (queue or papers)
+            if any(
+                canonical([t.id, p.arxiv_id]) not in self.state.decisions
+                for t in self.state.subtopics
+            )
+        ]
+        if fresh:
+            await super().screen_batch(sub, fresh[: self.config.screen_batch])
 
 
 class FrozenLibrary:
@@ -133,7 +151,8 @@ async def main(args: argparse.Namespace) -> None:
         "repeats": 2,
         "design": (
             "Fixed union candidates, order, complete abstracts and subtopics; reused common seeds; "
-            "balanced arm order. Planning/retrieval quality excluded."
+            "balanced arm order; full unseen screening batches. "
+            "Planning/retrieval quality excluded."
         ),
     }
     old = output / "protocol.json"
@@ -142,7 +161,7 @@ async def main(args: argparse.Namespace) -> None:
     save(old, protocol)
     meter = Meter(llm, output)
     # A smaller hard cap than the previously approved experiment ceiling.
-    meter.ledger.update(max_attempts=240, max_input_tokens=1_500_000, max_output_tokens=180_000)
+    meter.ledger.update(max_attempts=280, max_input_tokens=1_500_000, max_output_tokens=180_000)
     save(meter.path, meter.ledger)
     for repeat in range(1, 3):
         for ti, (topic, questions) in enumerate(CASES.items()):
@@ -194,7 +213,7 @@ async def main(args: argparse.Namespace) -> None:
                 storage.create(state)
                 meter.sample, meter.events = block + "/" + mode, []
                 started = time.perf_counter()
-                await Harness(state, library, llm, LLMDecider(llm), storage).run()
+                await FixedCandidateHarness(state, library, llm, LLMDecider(llm), storage).run()
                 elapsed = time.perf_counter() - started
                 contexts = [storage.artifact(i) for i in state.context_ids]
                 memories = {m.memory_id: m for m in storage.list_memories(seed.project_id)}

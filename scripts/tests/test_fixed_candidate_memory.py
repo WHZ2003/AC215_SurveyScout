@@ -68,3 +68,46 @@ def test_prepare_preserves_seeds_and_freezes_union(monkeypatch, tmp_path):
         assert first == second
     assert "seed-only" in manifest["entries"]
     assert asyncio.run(module.prepare(previous, output)) == manifest
+
+
+def test_queue_uses_full_unseen_batches(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    monkeypatch.setenv("SURVEYSCOUT_BENCHMARK_MCP_URL", "http://fake/mcp")
+    module = importlib.import_module("fixed_candidate_memory")
+    from api.harness.relevance import OfflineDecider
+    from api.storage import Storage
+
+    sub = module.Subtopic(id="s1", name="Evaluation")
+    state = module.RunState(
+        run_id="batch-regression",
+        subtopics=[sub],
+        config=module.RunConfig(question="Which retrieval benchmarks exist?", screen_batch=6),
+        pending={
+            "subtopic": "s1",
+            "papers": [
+                module.Paper(
+                    arxiv_id=f"p{i}", title="Paper", found_by="fixed", subtopic_id="s1"
+                ).model_dump()
+                for i in range(13)
+            ]
+        },
+    )
+    batches = []
+
+    async def screened(self, topic, papers):
+        batches.append([p.arxiv_id for p in papers])
+        for paper in papers:
+            state.decisions[module.canonical([topic.id, paper.arxiv_id])] = {"include": False}
+
+    monkeypatch.setattr(module.Harness, "screen_batch", screened)
+    harness = module.FixedCandidateHarness(state, None, None, OfflineDecider(), Storage())
+
+    async def work():
+        while state.pending["papers"]:
+            window = [module.Paper.model_validate(p) for p in state.pending["papers"][:6]]
+            await harness.screen_batch(sub, window)
+            state.pending["papers"].pop(0)
+
+    asyncio.run(work())
+    assert [len(batch) for batch in batches] == [6, 6, 1]
+    assert [pid for batch in batches for pid in batch] == [f"p{i}" for i in range(13)]
