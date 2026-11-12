@@ -10,9 +10,11 @@ from planner_scope_followup import OUT, ROOT, save
 
 def main():
     previous = json.loads(
-        (ROOT / "results/planner-scope-skills-20261111/provisional-abstract-labels.json").read_text(
-            encoding="utf-8"
-        )
+        (
+            ROOT.parent
+            / f"{ROOT.name}_private/results/planner-scope-skills-20261111"
+            / "provisional-abstract-labels.json"
+        ).read_text(encoding="utf-8")
     )
     audits = {
         a["source_run"]: a

@@ -16,7 +16,11 @@ from api_cost_quality import ROOT, usage
 def main() -> None:
     """Produce CSV, machine-readable aggregates, and a Chinese cost/quality report."""
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output", type=Path, default=ROOT / "results/api-cost-quality-20261111")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=ROOT.parent / f"{ROOT.name}_private/results/api-cost-quality-20261111",
+    )
     root = parser.parse_args().output.resolve()
     rows, summaries = [], []
     for arm in ["baseline", "off", "improved"]:

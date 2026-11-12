@@ -40,7 +40,7 @@ async def main() -> None:
     from api.settings import Settings
 
     llm = make_llm(Settings.from_env())
-    output = ROOT / "results/issue4/quality"
+    output = ROOT.parent / f"{ROOT.name}_private/results/issue4/quality"
     output.mkdir(parents=True, exist_ok=True)
     instructions = (
         "Assess only whether the supplied original abstracts support the report sections. "
@@ -57,7 +57,7 @@ async def main() -> None:
         target = output / f"sample-{index + 1}.json"
         if target.exists():
             continue
-        folder = ROOT / "results/issue4/live" / variant
+        folder = ROOT.parent / f"{ROOT.name}_private/results/issue4/live" / variant
         run = json.loads((folder / f"run-{number}.json").read_text(encoding="utf-8"))
         with sqlite3.connect(folder / "memory.sqlite") as db:
             originals = [json.loads(v) for (v,) in db.execute("select value from review_sources")]

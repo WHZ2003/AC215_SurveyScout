@@ -3,7 +3,6 @@
 Application: https://surveyscout-6diii3o43q-uc.a.run.app
 
 Verified revision: `surveyscout-00001-ct7`. See the
-[deployment checks](../../results/cloudrun-deploy-20261112/verification.json) and
 [public homepage screenshot](../../docs/images/cloudrun_app_20261112.jpg).
 
 The `surveyscout` service in `jovial-root-508703-n0`, `us-central1`, runs the Next.js

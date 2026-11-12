@@ -22,7 +22,7 @@ async def main() -> None:
     from api.settings import Settings
     from api.storage import Storage
 
-    folder = ROOT / "results/issue4/live/improved-final"
+    folder = ROOT.parent / f"{ROOT.name}_private/results/issue4/live/improved-final"
     store = Storage("sqlite:///" + str(folder / "memory.sqlite"))
     state = RunState.model_validate_json((folder / "run-1.json").read_text(encoding="utf-8"))
     state.run_id = "maintenance-final-smoke"
@@ -44,7 +44,7 @@ async def main() -> None:
         "memories": [m.model_dump(mode="json") for m in store.list_memories(state.project_id)],
         "report_status_unchanged": store.get(state.run_id).status == "done",
     }
-    (ROOT / "results/issue4/maintenance-final-live.json").write_text(
+    (ROOT.parent / f"{ROOT.name}_private/results/issue4/maintenance-final-live.json").write_text(
         json.dumps(report, indent=2), encoding="utf-8"
     )
     print(

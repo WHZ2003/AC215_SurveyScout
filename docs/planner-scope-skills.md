@@ -5,7 +5,7 @@ load as `legacy`, retaining the previous planner, screening and completed operat
 policy is a run-state field, not a request option for disabling admission. `scope-v1` and
 `constrained-v1` are internal ablation policies. Never relabel an old task as a new-policy task.
 
-## Follow-up release (2026-11-11)
+## Planning and scope configuration
 
 New reviews use `scope_revision="v1.3"` and `output_policy="bounded-v2"`. Scope v1.3 keeps
 the v1.2 prompts and output schema unchanged, adding literal CJK source spans of at least
@@ -48,10 +48,6 @@ their observed requests. Maintenance outside the harness keeps its separate exis
 Older runs with no `output_policy` load as `legacy`; no existing checkpoint is migrated.
 Scope diagnosis distinguishes a passed scope with no supported topic from unverifiable topic
 quotes. A scope pass is a model judgment with source provenance, not proof of semantic truth.
-
-See [follow-up results](../results/planner-scope-followup-20261111-01/analysis.md). The complete
-flow comparison uses scope v1.2 identically in every arm; the final v1.3 CJK-only fix has a
-separate controlled test and is not credited with full-flow quality improvements.
 
 ## Admission
 
@@ -107,8 +103,7 @@ constraints retain their attribution. Later roles may use the existing scoped me
 `question_expansion` and `plan_result` are advisory artifacts, never writes to user constraint
 memory. The run page displays the brief, ambiguities, provenance, topic answer goals and scope
 checks. Per-topic queries drive retrieval; the whole brief is not used as a retrieval query.
-Priority is recorded for inspection; scheduling/priority experiments (plan arm E) are not
-silently bundled into the C/D comparison.
+Priority is recorded for inspection and does not change the current scheduling policy.
 
 ## Persistence and errors
 
@@ -124,13 +119,10 @@ use existing bounded provider retries; source-anchor validation failures are exp
 not mutate the user's config. Completed external requests interrupted before durable result
 commit can still repeat and incur another charge; exactly-once billing is not guaranteed.
 
-## Evaluation
+## Limits
 
-Reproduction scripts and staged data live in `results/planner-scope-skills-20261111/`.
-Read its `analysis.md` before inferring effectiveness. Fixed-candidate checks establish
-admission behavior, not retrieval coverage. The full comparison uses the existing 1000-paper
-corpus/index, identical model/budgets and isolated empty memories. Broader retrieval recall,
-full-text evidence verification and production-scale reliability remain outside this sample.
+Fixed-candidate checks establish admission behavior, not retrieval coverage. Source-span
+validation establishes text presence, not semantic relevance or full-text verification.
 
 The pre-existing report-budget rule can still discard pending accepted candidates before
 card creation. This separate issue was preserved for comparability and must not be mistaken

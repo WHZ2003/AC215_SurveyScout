@@ -24,6 +24,12 @@ google_compute_engine*
 
 # Machine-local SDKs, migration archives, backups and publication worktrees.
 /.local/
+/plan/
+/plans/
+/results/
+/docs/evidence/dense_sparse_relevance_audit_20261029.json
+/docs/evidence/relevance_audit_20261029.json
+/docs/evidence/task_scope_stage1_20261029.json
 .venv/
 venv/
 env/

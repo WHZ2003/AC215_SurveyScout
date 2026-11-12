@@ -1,43 +1,13 @@
 # SurveyScout memory and recovery
 
-Implemented locally on 2026-10-17. This is an application-level memory system, not model
-fine-tuning, hybrid search, GraphRAG, PDF parsing, or a new multi-agent framework.
-
-## Summary of the October 17 update
-
-- Four logical memory layers: versioned evidence, durable task checkpoints, scoped project
-  memory, and a unified context builder used by the workflow's actual LLM calls.
-- DeepSeek JSON responses validated with Pydantic, bounded retries, request/usage accounting,
-  explicit provider/model reporting, and no silent cloud-provider fallback.
-- Docker-only application runtime with uv-locked Python environments. The local Compose stack
-  reuses SQLite research history, paper files, and the embedded Chroma index.
-- Oversized synthesis contexts split into checkpointed whole-paper batches without cutting
-  evidence or silently increasing the input budget.
-- Topic-scoped screening and coverage: one paper can support several topics while retaining
-  one card. Historical reports remain preserved and are labeled as legacy coverage.
-
-**Current limits:** sources are abstract-level; citation checks validate IDs, not factual
-entailment. The latest same-question rerun fixed the all-papers-in-one-topic distribution,
-but exhausted its original 80-call budget and produced a partial extractive report. Topic
-classification remains permissive. See the verification and limitations sections below.
-
-Later changes (2026-10-18 and 19): with an LLM decider, screening judges up to six queued papers
-against their open subtopics in one call (`RunConfig.screen_batch`, at most 40 pairs per call)
-and adjudicates a batch's uncertain pairs in one more call; searching stops when the calls left
-are only enough for the report's sections; DeepSeek can be reached through OpenRouter
-(`DEEPSEEK_BASE_URL=https://openrouter.ai/api/v1`, model `deepseek/deepseek-v4.1-flash`). A real
-rerun of the same question on the 500-paper library went from 80 calls without finishing round
-one to two rounds and a model-written report in 42 calls (evidence/deepseek_batch_screening.json).
-Before that, screening judged a paper against every open subtopic in one call
-(see the coverage rules below), the synthesizer receives each card's original abstract instead
-of the abstract plus the mixed library entry, a source whose text the prompt already quotes is
-not repeated as evidence, and the library's search tool became hybrid (BM25 and vectors fused;
-src/mcp-service/README.md).
+The application stores versioned evidence, task checkpoints and scoped project memory,
+and assembles bounded context for each model call. Memory persistence is separate from
+model training and from the paper retrieval index.
 
 ## Storage and boundaries
 
-All four layers reuse SQLAlchemy Core. The local Compose stack mounts `data/library.sqlite`;
-Compose uses the existing PostgreSQL database via `MEMORY_DATABASE_URL`. Tables are created
+All four layers reuse SQLAlchemy Core. Compose uses the existing PostgreSQL database
+via `MEMORY_DATABASE_URL`. Tables are created
 additively on startup and are separate from the processor's replaceable library tables.
 `MEMORY_DATABASE_URL` overrides `DATABASE_URL`. Direct non-launcher API startup defaults to
 `sqlite:///surveyscout-memory.sqlite`; set a persistent path explicitly in production.
@@ -229,43 +199,6 @@ parameters and insufficient balance stop immediately. There is no cloud-provider
 - [Model metadata endpoint](https://api-docs.deepseek.com/api/list-models/)
 - [Model details](https://api-docs.deepseek.com/quick_start/pricing/)
 
-## Verified behavior and remaining limits
-
-The original native run of the memory verifier (`scripts/verify_memory.py`, since removed with
-the local stack) used real DeepSeek and local MCP with explicit cost limits.
-It records a budget stop with zero API attempts, successful resume, concurrent-resume 409,
-three generated reports, nine actual requests, process restart retention, same-project reuse,
-and different-project isolation. Evidence: `docs/evidence/memory_deepseek_verification.json`.
-Automated tests separately cover interruption during screening, durable result reuse, lease
-fencing, invalidation, conflicts, schema errors, timeout/retry behavior and role selection.
-
-Limits: abstract-level sources; no semantic claim verifier; conservative token estimates;
-exact question/snapshot matching can miss useful memory; no automatic semantic conflict
-resolution; no retention/compaction job for accumulated history. APIs are local
-project tools without a new authentication layer. SQLite/native behavior is exercised;
-PostgreSQL schema/SQL compatibility is implemented but container/PostgreSQL runtime is not
-validated by the native verification. Hard-kill recovery waits for lease expiry.
-
-## Container-only runtime update
-
-All computation runs in containers from `docker-compose.yml`, with PostgreSQL for the memory.
-API memory, ContextBuilder and DeepSeek ship in the API runtime image with uv-locked
-dependencies, and the tests run in its `dev` stage from the same lock. The verifications below
-were recorded with a local SQLite stack that has since been removed.
-
-The subsequent 2026-10-17 container verification passed with three real DeepSeek reviews
-(nine API attempts), including checkpoint resume, restart persistence and scoped memory reuse.
-In run `3305c6f198d5`, the user constraint "Describe abstract-level evidence only; do not invent
-full-text results." became project memory `fd8ff153837d49e2b1f3419760b7d428`. That memory ID
-appears in the selected contexts for same-project run `c3f7d9c13056`, and does not appear in
-different-project run `a03e0d3e5ccd`. The verification also restarted the actual serving API
-and confirmed that all three original and three new reports remained available and unchanged.
-See [container memory evidence](evidence/container_memory_verification.json) for selected
-contexts, evidence references, budgets and persisted results, and
-[stack verification](evidence/container_stack_verification.json) for the serving restart.
-This verifies the abstract-level memory workflow, not semantic factual entailment or a full
-corpus rebuild. The limitations described above still apply.
-
 ## New review versus search the library
 
 **Search the library** performs one retrieval operation: hybrid search over the library (BM25 and
@@ -321,76 +254,19 @@ run resumes with `{"max_llm_calls": 120}` (budgets may only grow). Creating a ne
 run is a separate operation. Memory schemas, lifecycle, provider retries, and further examples
 are above.
 
-## Verification and observed results
+## Validation and limitations
 
-Automated tests run without paid model calls: `make check`, or `make test-images` inside each
-service's dev image. The table records earlier verifications.
+Run `make check` for offline regression checks or `make test-images` for checks inside
+service development images. Production deployment and access are documented in
+[Cloud Run operations](../src/deployment/CLOUD_RUN.md).
 
-| Verification | Recorded result | Evidence |
-|---|---|---|
-| API suite after coverage fixes | 72 passed; 90% coverage | [Test log](evidence/topic_coverage_tests.txt) |
-| Repository checks at container verification | 11 passed | [Test log](evidence/container_repository_tests.txt) |
-| Local Docker/uv | Serving stack, one-shot images, uv environments checked | [Stack](evidence/container_stack_verification.json), [uv](evidence/container_uv_runtime.json) |
-| Real RAG/MCP smoke test | HTTP retrieval and six MCP tools passed on 15-paper corpus | [Results](evidence/container_retrieval_verification.json) |
-| Real DeepSeek memory test | Three reviews, nine API attempts; reuse, isolation, resume, restart retention | [Results](evidence/container_memory_verification.json) |
-| Synthesis overflow recovery | Two bounded synthesis calls; original six papers retained | [Results](evidence/synthesis_budget_recovery.json) |
-| Same-question rerun | 28 consistency checks passed; partial report after 80 calls | [Comparison](evidence/review_coverage_comparison.json) |
-
-Observed memory example: constraint memory `fd8ff153837d49e2b1f3419760b7d428` originated in run
-`3305c6f198d5`, entered selected contexts for same-project run `c3f7d9c13056`, and was absent
-from different-project run `a03e0d3e5ccd`. These are local verification IDs, not records seeded
-into a fresh clone.
-
-The latest same-question comparison used the same configuration, source version, provider,
-and six-paper set:
-
-| Measure | Old run `97c3d158b9bd` | New run `a2344245207b` |
-|---|---|---|
-| Topics with papers | 1 of 5 | 5 of 5 |
-| Accepted counts in topic order | 6, 0, 0, 0, 0 | 3, 2, 6, 4, 2 |
-| Actual API attempts | 26 | 80 |
-| Report | One model-written section | Five extractive sections; `partial=true` |
-
-The planner generated different scopes, so identical topic IDs are not a fixed-plan A/B
-comparison. The new run completed 69 of 70 candidate-pair decisions and retained 17 memberships
-across six cards. Counts, memberships, and section citation sets agreed; the old task was
-unchanged. RULER's inclusion in the RAG topic illustrates remaining permissiveness. These
-checks validate bookkeeping, not semantic relevance or factual entailment.
-
-## Known limitations and next work
-
-1. **Classification precision:** tighten direct-topic support and evaluate against labeled
-   topic-paper pairs; balanced counts alone are not a quality metric.
-2. **Call allocation:** per-topic screening increases model use. Reserve synthesis budget and
-   clarify partial completion; the current budget-stop `done` fallback cannot be resumed as
-   a completed model-written review.
-3. **Evidence:** abstracts/snippets do not establish full-text verification. Citation-ID
-   validation is distinct from semantic/factual verification, which is not implemented.
-4. **Memory:** exact scope/snapshot matching limits recall; conflict detection is conservative;
-   there is no semantic conflict resolution or automatic retention/compaction policy.
-5. **Context:** estimates are conservative; split synthesis lacks cross-batch comparison.
-   Separating instructions and data is not a formal prompt-injection defense.
-6. **Recovery:** uncertain external calls can be billed twice; hard-kill recovery waits for
-   lease expiry. Alternate PostgreSQL runtime and cloud deployment need separate validation.
-7. **Evaluation:** the latest local corpus has 15 papers. Earlier larger-corpus evidence is
-   historical. Gold-set evaluation, CI, semantic claim verification, and cloud deployment
-   remain future work.
-
-Update (2026-10-19), items 1 and 2:
-
-- **Precision**: an LLM decider may accept a (paper, subtopic) pair only with evidence, 5 to 25
-  consecutive words of the paper's title or snippet, which code finds in them (case and
-  punctuation ignored). A confident pair without such words drops to the uncertain band; the
-  adjudicator includes it only under the same rule. Included pairs keep their quote (the
-  "why included" of the MS1 report). In the real rerun, the off-topic memberships of the
-  previous run (a planning dataset under RAG, a video model under needle-in-a-haystack tasks)
-  were gone, and every one of the 7 included pairs carries a quote from its paper
-  (`evidence/deepseek_batch_screening.json`). Jev gives no quotes; its probabilities stand.
-- **Calls and partial runs**: screening runs in batches and keeps calls for the report, so a
-  review of the 500-paper library finishes in about 40 of 80 calls. When a budget does run out
-  the run is `partial` and resumable, not `done`.
-
-Update (2026-10-18): item 2's per-topic cost is reduced by judging every open subtopic of a
-paper in one call (the topic tests need 4 screening calls instead of 8 for the same coverage),
-and item 5's synthesis splits are rarer now that a paper's abstract is no longer sent twice
-(about 1.3 kB of evidence per paper instead of 3.8 kB on the 500-paper library).
+- Source text is abstract-level. Citation IDs and literal evidence spans do not prove
+  semantic entailment or full-text verification.
+- Memory selection depends on project scope, source freshness, question and role. A saved
+  memory is not guaranteed to be selected for a later request.
+- Context sizes are conservative estimates. Required material that exceeds the budget must
+  be split or resumed with an explicitly increased budget; evidence is not silently cut.
+- Interrupted external calls may repeat before their result is durably checkpointed and can
+  incur another charge. Hard-kill recovery waits for lease expiry.
+- Project IDs scope memory; they are not authentication or per-user access controls.
+- Successful persistence and recovery checks do not establish a memory quality or latency gain.

@@ -52,7 +52,7 @@ TOPICS = [
 def main() -> None:
     """Keep the original 500 intact and checkpoint every thematic query."""
     logging.basicConfig(level=logging.INFO)
-    output = ROOT / "results/issue4/corpus"
+    output = ROOT.parent / f"{ROOT.name}_private/results/issue4/corpus"
     output.mkdir(parents=True, exist_ok=True)
     raw = ROOT / "data/raw/arxiv"
     baseline = output / "baseline.json"

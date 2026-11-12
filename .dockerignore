@@ -3,6 +3,9 @@
 .env
 .env.*
 .local
+plan
+plans
+results
 .venv
 data
 secrets

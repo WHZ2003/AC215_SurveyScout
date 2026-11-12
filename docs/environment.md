@@ -65,8 +65,6 @@ The same `make run` works on a Compute Engine VM (L01, L02 tutorials):
 - [the pipeline's log](evidence/pipeline_run.log) of a run from a fresh clone
 - the app, from a local run: [home](images/frontend_home.png), [a finished review](images/frontend_run.png)
 - the MS1 [wireframe](images/wireframe_ms1.png) the app follows
-- TODO before submission: a screenshot of the containers in Docker Desktop
-  (`docs/images/docker_desktop.png`), and of the VM if one is used (`docs/images/vm_instance.png`)
 
 For development, each service has `docker-shell.sh`: it builds the service's `dev` image and
 opens it with the code mounted, so edits are live while the environment stays in `/opt/venv`.

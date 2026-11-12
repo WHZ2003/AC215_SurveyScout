@@ -44,7 +44,9 @@ def main() -> None:
     if current_citations and current_citations.inputs.get("arxiv") != raw_version:
         edges, missing = read_citations(data / "raw/s2" / current_citations.version_id)
         collection_info = json.loads(
-            (ROOT / "results/issue4/corpus/collection.json").read_text(encoding="utf-8")
+            (ROOT.parent / f"{ROOT.name}_private/results/issue4/corpus/collection.json").read_text(
+                encoding="utf-8"
+            )
         )
         pending = sorted(set(missing or []) | set(collection_info["new_paper_topics"]))
         preserved = write_citations(
@@ -58,12 +60,12 @@ def main() -> None:
             raw_version,
             pending,
         )
-        (ROOT / "results/issue4/corpus/citation-preservation.json").write_text(
-            preserved.model_dump_json(indent=2), encoding="utf-8"
-        )
+        (
+            ROOT.parent / f"{ROOT.name}_private/results/issue4/corpus/citation-preservation.json"
+        ).write_text(preserved.model_dump_json(indent=2), encoding="utf-8")
     logging.basicConfig(level=logging.INFO)
     pipeline(["all"])
-    output = ROOT / "results/issue4/corpus"
+    output = ROOT.parent / f"{ROOT.name}_private/results/issue4/corpus"
     info = json.loads((output / "collection.json").read_text(encoding="utf-8"))
     chunks = [
         json.loads(line)

@@ -13,7 +13,7 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "results/planner-scope-skills-20261111"
+OUT = ROOT.parent / f"{ROOT.name}_private/results/planner-scope-skills-20261111"
 sys.path.insert(0, str(ROOT / "scripts"))
 from api_cost_quality import configure, save, usage
 
@@ -140,9 +140,11 @@ class Meter:
 def fixtures() -> tuple[list[Subtopic], list[dict]]:
     """Real regression plus clearly labeled synthetic boundary controls, never corpus additions."""
     old = json.loads(
-        (ROOT / "results/api-cost-quality-20261111/improved/long_context-2-run.json").read_text(
-            encoding="utf-8"
-        )
+        (
+            ROOT.parent
+            / f"{ROOT.name}_private/results/api-cost-quality-20261111"
+            / "improved/long_context-2-run.json"
+        ).read_text(encoding="utf-8")
     )
     topics = [
         Subtopic(id=s["id"], name=s["name"], description=s["description"]) for s in old["subtopics"]

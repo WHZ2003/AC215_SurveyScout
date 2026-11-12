@@ -39,7 +39,9 @@ def main() -> None:
     from mcp_server.library import Library
     from mcp_server.settings import Settings as LibrarySettings
 
-    output = ROOT / "results/issue4/live" / (args.output_tag or args.variant)
+    output = (
+        ROOT.parent / f"{ROOT.name}_private/results/issue4/live" / (args.output_tag or args.variant)
+    )
     output.mkdir(parents=True, exist_ok=True)
     store = Storage("sqlite:///" + str(output / "memory.sqlite"))
     library = Library.from_settings(LibrarySettings.from_env())

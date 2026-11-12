@@ -18,19 +18,6 @@ Optional [retrieval and reranking experiments](#retrieval-experiments) compare Q
 local Cross-Encoder reranking, and query variants. **BM25 + MiniLM remains the default.**
 The bounded reranking experiments run locally without paid API calls.
 
-## Integrated local development branch
-
-This branch combines milestone3 training and deployment with scoped planning, persistent
-memory controls and retrieval experiments from wenhaozhang. Existing regression tests and
-checked-in evidence are retained. The original source-only milestone3 branch omitted its
-new service tests; integration tests in this branch cover the imported service boundaries.
-The `.gitignore` also excludes runtime secrets, local SDKs, database files and migration backups.
-
-The local merge and memory ablation are recorded in
-[measurement results](results/merge-memory-20261112/summary.json) and
-[verification checks](results/merge-memory-20261112/verification.json).
-The experiment compares memory off, legacy and improved on the same merged code and library.
-
 ## Milestone 3 deployment additions
 
 The [public application](https://surveyscout-6diii3o43q-uc.a.run.app) runs its frontend and
@@ -197,28 +184,12 @@ The [bounded configuration](src/data-processor/experiments/controlled-rag-v1.jso
 `python -m processor.controlled_rag` and `python -m processor.controlled_validation` from the
 data-processor environment. These commands require prepared datasets/caches and local MiniLM
 and Cross-Encoder weights; they do not download models or call paid APIs. Follow the
-[setup, complete commands and experiment report](docs/retrieval_experiments.md#controlled-cross-encoder-and-query-experiments-2026-10-29).
+[retrieval configuration and command reference](docs/retrieval_experiments.md#controlled-cross-encoder-and-query-experiments).
 Raw corpora, model weights, credentials and embedding caches remain outside Git; compact
 [experiment evidence](docs/evidence/controlled_rag_20261029.json) is checked in.
 
-The five-question training exploration, using frozen corrected citation gold, found:
-
-| Configuration | Recall@20 | nDCG@20 | Candidate recall |
-|---|---:|---:|---:|
-| Original MiniLM | **10.68%** | 0.3340 | 40.50% |
-| MiniLM Top100 + original-question Cross-Encoder | 6.37% | 0.2025 | 40.50% |
-| MiniLM/Qwen Top100 union + same Cross-Encoder | 6.37% | 0.2047 | 50.01% |
-| MiniLM Top100 + scope-rewritten Cross-Encoder | 9.79% | 0.3344 | 40.50% |
-| Subquery-expanded candidates + original-question Cross-Encoder | 6.37% | 0.2047 | 64.10% |
-
-These training pools include the original gold papers and are not full-corpus benchmarks.
-On three held-out questions, original MiniLM, original-question reranking and the locked local
-rewrite configuration all achieved 5.45% Recall@20. The gold-blind validation pool covered only
-7.21% of corrected gold; the Qwen union lacked held-out query caches and was not independently
-validated. Human relevance judgments remain pending. These limits do not support replacing
-the default baseline. Improving task-aware reranking, especially negation and graph-construction
-direction, is the next research task; additional search and generation changes remain deferred.
-Track that work in [issue #3: Improve reranking quality and task-scope fidelity](https://github.com/WHZ2003/AC215_SurveyScout/issues/3).
+These optional comparisons do not change the production retrieval defaults. Candidate-pool
+coverage and incomplete citation labels limit conclusions about full-corpus relevance.
 
 ### Review workflow
 
@@ -237,6 +208,10 @@ project's runs share their memory ([docs/memory.md](docs/memory.md)). With no ke
 has an offline version.
 
 ## Development
+
+Keep private development notes and experiment outputs outside the checkout. Evaluation
+scripts default to the adjacent `<checkout-name>_private/results/` directory. Repository-root
+`plan/`, `plans/`, and `results/` are excluded from Git and Docker build contexts.
 
 ```bash
 docker compose build <service>       # build one image, e.g. api-service

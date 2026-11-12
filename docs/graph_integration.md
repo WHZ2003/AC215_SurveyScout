@@ -1,25 +1,8 @@
-# Graph retrieval integrated with persistent research memory
+# Graph retrieval and persistent research memory
 
-This integration uses `origin/ziheng` at
-`98609db92670878306ed3abe4a143a776ffc3b1a` as its application baseline and imports the
-graph indexing and retrieval components from `origin/yuhui` at
-`3bbcf37a9f2a9b286048b6d1be1662dcea8eff5f`. The integration targets `wenhaozhang`.
-Its original base commit is
-`452261cf7461a7b1f0a385045ca137bcdbd4cd96`.
-
-## What is combined
-
-- Ziheng's batch relevance screening across all subtopics, quotation matching,
-  synthesis budget reservation, `partial` recovery, BM25/hybrid retrieval, semantic
-  chunking option, citation collection improvements, and uv multi-stage images.
-- The existing four memory layers, ContextBuilder, persistent checkpoints, leases,
-  project isolation, constraint history, source freshness checks and DeepSeek provider.
-- Yuhui's normalized concepts, concept and citation edges, deterministic communities,
-  cached extraction, graph search, community filtering and related-paper traversal.
-
-Yuhui's older in-memory run store and review loop are not used. Graph neighborhoods
-generate candidates; the existing relevance classifier still judges their fit to each
-subtopic. A graph connection never automatically accepts a paper or verifies a claim.
+Graph-assisted retrieval shares the review workflow, persistent memory and evidence checks
+with the other retrieval modes. Graph links generate candidates; they do not automatically
+accept a paper or verify a claim.
 
 ## One retrieval interface
 
@@ -119,67 +102,6 @@ Automated tests use temporary data and provider fakes; `make check` runs every s
 `make test-images` runs them inside each service's dev image. With the stack running,
 `make retrieval-example` records one retrieval, and a request to `POST /api/v1/search` with
 `"mode": "graph"` checks the graph path.
-
-## Validation results, 2026-10-20
-
-These results were recorded on Wenhao's 15-paper corpus with a local SQLite stack that has since
-been removed; the submitted pipeline is verified from a fresh clone in
-[evidence/pipeline_run.log](evidence/pipeline_run.log).
-
-All automated suites ran in Docker environments installed with the existing uv locks:
-
-| Suite | Passed | Coverage |
-|---|---:|---:|
-| API, memory, providers and review workflow | 99 | 91.88% |
-| MCP and unified graph retrieval | 31 | 96.02% |
-| Processor, graph construction and data preservation | 43 | 98.25% |
-| Common schemas, concepts and embeddings | 35 | 99.65% |
-| Collector | 27 | 98.48% |
-| Repository configuration | 13 | n/a |
-| **Total** | **248** | |
-
-Ruff lint/format, strict YAML lint, pyproject validation, all seven uv lock checks and
-Hadolint passed. The production frontend built successfully. MCP, API and frontend
-are healthy; graph-index exits successfully and reuses its cache on subsequent startup.
-
-The existing corpus has 15 papers, 32 chunks and 1,048 citation rows. The added graph has
-655 concepts, 682 paper/concept memberships, 120 directed edge rows (60 undirected
-relation pairs), and three communities. Live HTTP checks exercised every mode and the
-`vector` alias; all eight actual MCP tools returned results.
-
-Three real official-API `deepseek-flash` reviews completed with model-written reports:
-
-| Run | Project relationship | API attempts | Accepted papers | Report sections |
-|---|---|---:|---:|---:|
-| `2e0f8a0785e6` | first run | 7 | 1 | 4 |
-| `208f33a4b932` | same project | 6 | 1 | 3 |
-| `5c52aafe46ce` | different project | 6 | 1 | 3 |
-
-The total was 19 attempts, 38,394 input tokens and 5,837 output tokens as reported by
-the provider. The first run initially stopped at `needs_split` with zero paid attempts,
-then resumed with a larger context budget. Concurrent resume returned HTTP 409.
-Restarting its owned API process preserved the report exactly.
-
-The first run recorded the user constraint “Describe abstract-level evidence only; do not
-invent full-text results.” as memory `60e668baa35f4fe9b0fe0339a89b3d09`.
-The second run inherited it and included its ID in all six actual context selections.
-The isolated project's six selections included it zero times.
-
-The post-run audit caught the pre-existing snippet invalidation bug described above.
-Its 11 accidental status changes were restored from the pre-integration backup with guards
-requiring that only `status`/`updated_at` had changed. The fixed production image then
-replayed all 29 stored snippet versions without changing any of the 143 memory rows.
-This final regression required no further model calls.
-
-Every original SQL row is retained: nine old runs, 123 old memories, 376 old artifacts,
-42 old source versions and the complete paper library. Verification added three runs,
-20 memories, 94 artifacts and one snippet source. The exact original vector IDs, text,
-metadata and values also match; Chroma rewrote an internal HNSW length file on opening,
-so internal index-file bytes are not used as proof of corpus equality.
-
-See the `graph_*` files in [evidence](evidence/README.md) for actual outputs, the final
-data comparison, the snippet regression and the vector comparison. Earlier branch
-evidence is labeled separately. The private `.env` remains unchanged and ignored.
 
 ## Limits
 

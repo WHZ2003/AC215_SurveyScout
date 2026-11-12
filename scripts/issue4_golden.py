@@ -40,7 +40,9 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("variant", choices=["baseline", "off", "improved"])
     parser.add_argument("--source", type=Path, help="Baseline source checkout")
-    parser.add_argument("--output", type=Path, default=ROOT / "results/issue4/golden")
+    parser.add_argument(
+        "--output", type=Path, default=ROOT.parent / f"{ROOT.name}_private/results/issue4/golden"
+    )
     parser.add_argument("--timing-repeats", type=int, default=0)
     args = parser.parse_args()
     variant = args.variant

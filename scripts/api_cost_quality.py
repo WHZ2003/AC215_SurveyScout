@@ -465,7 +465,11 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["research", "judge"])
     parser.add_argument("--variant", choices=["baseline", "off", "improved"], default="improved")
-    parser.add_argument("--output", type=Path, default=ROOT / "results/api-cost-quality-20261111")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=ROOT.parent / f"{ROOT.name}_private/results/api-cost-quality-20261111",
+    )
     args = parser.parse_args()
     args.output = args.output.resolve()
     asyncio.run(research(args) if args.mode == "research" else judge(args))

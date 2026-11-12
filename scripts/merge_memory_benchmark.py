@@ -316,7 +316,11 @@ async def main(args: argparse.Namespace) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "results/merge-memory-20261112")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=ROOT.parent / f"{ROOT.name}_private/results/merge-memory-20261112",
+    )
     parser.add_argument("--repeats", type=int, default=2, choices=[1, 2, 3])
     parser.add_argument("--modes", nargs="+", choices=MODES, default=MODES)
     asyncio.run(main(parser.parse_args()))

@@ -33,7 +33,7 @@ async def run(cap, resume=False):
     if not resume and folder.exists():
         raise RuntimeError("Interrupted diagnostic exists; inspect rather than overwrite")
     folder.mkdir(parents=True, exist_ok=True)
-    old = ROOT / "results/planner-scope-skills-20261111/full-long-D-4"
+    old = ROOT.parent / f"{ROOT.name}_private/results/planner-scope-skills-20261111/full-long-D-4"
     calls = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(old.glob("call-*.json"))]
     original = next(c for c in calls if c["schema"] == "ScopedBatchAdjudication")
     store = Storage("sqlite:///" + str(folder / "memory.sqlite"))

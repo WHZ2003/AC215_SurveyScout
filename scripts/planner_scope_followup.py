@@ -21,7 +21,7 @@ from api.settings import Settings
 from api.storage import Storage
 
 ROOT = prior.ROOT
-OUT = ROOT / "results/planner-scope-followup-20261111-01"
+OUT = ROOT.parent / f"{ROOT.name}_private/results/planner-scope-followup-20261111-01"
 LIMITS = {"fixed": 240, "planner": 120, "full": 600, "reliability": 40}
 SOURCE_HASHES = {
     str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()

@@ -8,7 +8,7 @@ from pathlib import Path
 from api_cost_quality import save, usage
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "results/planner-scope-skills-20261111"
+OUT = ROOT.parent / f"{ROOT.name}_private/results/planner-scope-skills-20261111"
 # Post-hoc, nonblind assistant abstract review. NOT independent human gold labels.
 LABELS = {
     "2412.12075": (
