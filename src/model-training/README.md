@@ -113,12 +113,53 @@ What this shows, and what it does not:
 - **Tuning did not beat the base model.** The base model alone moved by 0.007 in `rouge_l`
   between two evaluations of the same papers, and both tuned models are within 0.02 of it: the
   differences are noise on 46 papers. The base model with the full card prompt is already a
-  strong card writer, so there was little left to learn from 409 examples.
+  strong card writer, so there was little quality left to gain from 409 examples (what the
+  tuned model did learn is in the next section).
 - Both tuned models wrote no number that is not in the abstract (`invented` 0.000 against 0.022,
   which is one number in 46 cards). One number is not enough to call this an improvement.
 - The loss curves show the jobs themselves worked: the model learned the training cards and the
   validation loss followed. A lower loss did not turn into better cards on the measures above.
 - A larger adapter changed nothing we can measure.
+
+### What the tuned model learned: the output format
+
+A second experiment on the same 46 test papers asks what the request can leave out. A request
+has three parts besides the paper: the system instruction (three sentences, about 50 tokens),
+the response schema (`CardDraft`, about 220 tokens) and the JSON answer type. The training
+examples hold the instruction but no schema, so the tuned model saw the five fields only in the
+answers. Each row is one run with the adapter-size-8 model or the base model, minimal thinking:
+
+| Model | Request | `valid` | `rouge_l` | `support` | `invented` | Input tokens per card |
+|---|---|---|---|---|---|---|
+| base | instruction and schema (what every run above uses) | 1.00 | 0.634 | 0.883 | 0.022 | 510 |
+| tuned | instruction and schema | 1.00 | 0.637 | 0.878 | 0.000 | 510 |
+| base | instruction, no schema | 0.00 | 0.000 | 0.000 | 0.000 | 292 |
+| **tuned** | **instruction, no schema** | **1.00** | **0.672** | 0.863 | 0.022 | **292** |
+| base | instruction that also names the five fields, no schema | 1.00 | 0.613 | 0.888 | 0.000 | 314 |
+| base | schema, no instruction | 1.00 | 0.504 | 0.868 | 0.022 | 459 |
+| tuned | schema, no instruction | 1.00 | 0.543 | 0.849 | 0.000 | 459 |
+| base | neither | 0.00 | 0.000 | 0.000 | 0.000 | 241 |
+| tuned | neither | 0.15 | 0.075 | 0.133 | 0.000 | 241 |
+
+- **The tuned model learned the card format.** Without the schema it returned the five fields
+  for 46 of 46 papers. The base model returned valid JSON for all 46 but with its own keys
+  (`motivation`, `conclusion`, `results`; 4 answers were lists), so no answer was a card.
+- **That removes 43% of the input tokens** (510 to 292 per card). `rouge_l` did not fall;
+  `support` (0.863 against 0.878) and one invented number are within the noise of 46 papers.
+- **The saving over a fair base prompt is small.** One more sentence in the instruction, naming
+  the five fields, also makes the base model valid, at 314 tokens: the tuned model saves 22
+  tokens a card (7%) against that prompt, not 43%.
+- The tuned model's `rouge_l` without the schema (0.672) is the highest in the table, 0.06 above
+  the base model with the field names. This is one run on 46 papers, and scores in the table
+  above differ by up to 0.02 with nothing changed, so it is a result to repeat, not a claim.
+- **The instruction is still needed.** Without it both models write longer cards and abstain
+  less (`rouge_l` falls to about 0.5), and the tuned model alone, with no instruction and no
+  schema, returns a card for only 7 of 46 papers. Three epochs on 409 examples did not make the
+  prompt unnecessary.
+
+The experiment used the tuned endpoint that already exists (no new tuning job; 9 requests per
+test paper, a few cents). It was run with a one-off script that is not part of `trainer.cli`,
+so `evaluate` does not reproduce this table yet.
 
 Cost, kept apart from quality (Vertex AI prices at the time of the runs, paid from the trial credit):
 
@@ -132,9 +173,10 @@ Cost, kept apart from quality (Vertex AI prices at the time of the runs, paid fr
 high side. The billed amount follows the job's own token count.
 
 So the decision for now is not to switch the data-processor to a tuned endpoint; the tuned
-endpoints stay as experiments. What would change it: a larger test set, human-checked reference cards, or a
-shorter prompt for the tuned model (a tuned model does not need the long instructions, which
-would make each card cheaper).
+endpoints stay as experiments. What would change it: a larger test set, human-checked reference
+cards, or a repeat of the no-schema result above on more papers. The
+[card-service](../card-service/README.md) still sends the schema; dropping it there is planned,
+not done.
 
 During labelling the teacher returned 4 cards whose fields were only "..."; `label` does not
 keep incomplete cards (`is_complete`), so the next run wrote them again and no placeholder card
