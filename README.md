@@ -44,9 +44,9 @@ deployment above). This section covers the training and pipeline objectives of M
 
 | MS3 objective | Status | Where it is |
 |---|---|---|
-| Experiment tracking with W&B | done: two logged runs with configuration, loss curves and test scores | [model-training: experiment tracking](src/model-training/README.md#experiment-tracking), [results](src/model-training/README.md#results) |
+| Experiment tracking with W&B | done: two logged runs with configuration, loss curves and test scores | [model-training: experiment tracking](src/model-training/README.md#experiment-tracking), [results](src/model-training/README.md#results); [screenshot of a W&B run](docs/images/ms3_wandb_run.png) |
 | Serverless training on Vertex AI | done: a managed supervised tuning job of `gemini-3.5-flash-lite`, started with one command | [model-training](src/model-training/README.md#how-the-training-job-works) |
-| Automated ML pipeline on Vertex AI Pipelines | done: preprocessing (`label`, `build`), training (`tune`) and evaluation (`evaluate`) in one run | [ml-workflow](src/ml-workflow/README.md), [recorded run](src/ml-workflow/README.md#a-recorded-run) |
+| Automated ML pipeline on Vertex AI Pipelines | done: preprocessing (`label`, `build`), training (`tune`) and evaluation (`evaluate`) in one run | [ml-workflow](src/ml-workflow/README.md), [recorded run](src/ml-workflow/README.md#a-recorded-run); [screenshot of the run](docs/images/ms3_vertex_pipeline.png) |
 | Logs of the training workflow in Cloud Logging | done for the pipeline steps; the commands were checked against the recorded run | [ml-workflow: logs](src/ml-workflow/README.md#logs) |
 
 What was trained: a small Gemini model that writes the five-sentence paper cards, by

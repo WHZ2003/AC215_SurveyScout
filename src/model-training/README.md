@@ -60,6 +60,11 @@ example `gemini-3.5-flash-lite-cards-e3-r4`). The run holds:
 `evaluate` resumes the run `tune` started, so one page shows the whole experiment. The same
 information is written to `job.json` and `evaluation.json` next to the dataset.
 
+The run `gemini-3.5-flash-lite-cards-e3-r8` in W&B, with the training loss (`train_total_loss`)
+and the validation loss (`eval_total_loss`) over the 77 tuning steps:
+
+<img src="../../docs/images/ms3_wandb_run.png" alt="The W&B run gemini-3.5-flash-lite-cards-e3-r8: finished, with the loss curves" width="560">
+
 ## Evaluation
 
 The test split (10% of the papers, never seen in training) is scored for three systems: the

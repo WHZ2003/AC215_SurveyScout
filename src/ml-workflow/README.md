@@ -125,6 +125,11 @@ under [Logs](#logs)); saved copies are not in this source-only branch.
 | `tune` | 26 min | submitted the tuning job with adapter size 8, waited 23 minutes for it, started the W&B run [`gemini-3.5-flash-lite-cards-e3-r8`](https://forge.coreweave.com/wandb/zihengqi-harvard-university/surveyscout/runs/2b1fbxdl) |
 | `evaluate` | 1 min | scored the 46 test papers and wrote `evaluation.json`; scores in [model-training](../model-training/README.md#results) |
 
+The run in the Vertex AI console: four of four steps completed, with the run's duration, region,
+service account and parameters on the right.
+
+<img src="../../docs/images/ms3_vertex_pipeline.png" alt="The Vertex AI pipeline run: label, build, tune and evaluate all completed" width="720">
+
 ## Logs
 
 Everything a step prints goes to Cloud Logging; nothing has to be configured. Each step is a
