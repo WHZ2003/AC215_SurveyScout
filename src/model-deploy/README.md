@@ -1,14 +1,24 @@
 # model-deploy
 
-The serverless relevance-model API used by SurveyScout. It is a small FastAPI service designed
-for Cloud Run: the container listens on `$PORT`, writes structured request logs to stdout, and
-loads a versioned logistic-regression artifact from `MODEL_PATH`.
+The serverless relevance-model API of SurveyScout: a small FastAPI service on **Cloud Run** that
+returns, for a paper and a subtopic, the probability that the paper is relevant. The container
+listens on `$PORT`, writes structured request logs to stdout, and loads a versioned
+logistic-regression artifact from `MODEL_PATH`.
 
-The checked-in `model/model.json` is a deterministic baseline so the deployment can be exercised
-before the Vertex AI training workflow publishes its first artifact. MS3 training should replace
-the coefficients and version while preserving the feature names and API contract.
+**The model it serves is a manually specified baseline.** The coefficients in
+[`model/model.json`](model/model.json) (`baseline-20261111-v1`) were set by hand; no training run
+produced them. The model that MS3 trains, the paper-card writer in
+[model-training](../model-training/README.md), is a different model for a different task and is
+not served by this API.
 
-## Local verification
+| Endpoint | What it returns |
+|---|---|
+| `GET /health` | readiness and the active model version |
+| `GET /model-info` | model version, features and decision threshold |
+| `POST /predict` | probabilities for one to 64 paper/subtopic instances, in the same order |
+| `GET /docs` | interactive API documentation (OpenAPI) |
+
+## Run locally
 
 ```bash
 cd src/model-deploy
@@ -25,42 +35,24 @@ curl -X POST http://localhost:8080/predict \
   -d '{"instances":[{"question":"How are long-context models evaluated?","subtopic":"benchmark design","paper":{"arxiv_id":"2308.14508","title":"LongBench","snippet":"A bilingual multitask benchmark for long context understanding.","year":2023,"similarity":0.82}}]}'
 ```
 
-## Cloud Run
+## The deployed service
 
-Build from this directory or deploy it with `gcloud run deploy --source`. Recommended MS3
-settings are 1 CPU, 1 GiB memory, concurrency 4, timeout 120 seconds, zero minimum instances and
-two maximum instances. Set `MODEL_PATH=/app/model/model.json` for the image-bundled artifact.
+| | |
+|---|---|
+| Project, region, service | `jovial-root-508703-n0`, `us-central1`, `surveyscout-relevance` |
+| URL | https://surveyscout-relevance-152050839370.us-central1.run.app |
+| API documentation | [/docs](https://surveyscout-relevance-152050839370.us-central1.run.app/docs); readiness at [/health](https://surveyscout-relevance-152050839370.us-central1.run.app/health). The root path `/` does not provide a page. |
+| Access | public as of 2026-11-12, following explicit owner approval: the service-level IAM policy grants `roles/run.invoker` to `allUsers`, so no token or API key is needed |
+| Revision | `surveyscout-relevance-00001-lhm`, image digest `sha256:9f7029d1c36d5b2d1a0e940bb4322ba83d871c894ca7c716b543a90ba955bb62` |
+| Build | Cloud Build `c9db46f0-b109-423e-aa97-e316046c8e63`, succeeded on 2026-11-12 UTC |
+| Scaling | 1 CPU, 1 GiB memory, concurrency 4, timeout 120 seconds; minimum instances 0, maximum 2 for the service and the revision. This is not a hard billing cap. |
+| Runs as | `surveyscout-run@jovial-root-508703-n0.iam.gserviceaccount.com`, with no project-level role bindings. No service-account key is embedded in the image. |
 
-The serving API is intentionally separate from `api-service`. Configure the application backend
-with:
+The deployed service answering `curl` on 2026-11-12:
 
-```text
-RELEVANCE_PROVIDER=trained
-RELEVANCE_MODEL_URL=https://<cloud-run-service-url>
-```
+<img src="../../docs/images/ms3_cloud_run_curl.png" alt="curl of /health on the deployed Cloud Run service returns status ok and the model version" width="720">
 
-Endpoints:
-
-- `GET /health`: readiness and active model version.
-- `GET /model-info`: model version, features and decision threshold.
-- `POST /predict`: one to 64 paper/subtopic instances; returns ordered probabilities.
-
-## Deployed service and reproduction
-
-Project: `jovial-root-508703-n0`; region: `us-central1`; service: `surveyscout-relevance`.
-URL: https://surveyscout-relevance-152050839370.us-central1.run.app
-The service is public as of 2026-11-12, following explicit owner approval. The service-level
-IAM policy grants `roles/run.invoker` to `allUsers`; no token or API key is needed.
-Open [/docs](https://surveyscout-relevance-152050839370.us-central1.run.app/docs) for interactive
-API documentation or [/health](https://surveyscout-relevance-152050839370.us-central1.run.app/health)
-for readiness. The root path `/` does not provide a page.
-
-The deployed baseline revision is `surveyscout-relevance-00001-lhm`, image digest
-`sha256:9f7029d1c36d5b2d1a0e940bb4322ba83d871c894ca7c716b543a90ba955bb62`.
-Cloud Build `c9db46f0-b109-423e-aa97-e316046c8e63` succeeded on 2026-11-12 UTC.
-Both service and revision instance maxima are 2. Minimum instances are 0; this is not a hard
-billing cap. The runtime uses `surveyscout-run@jovial-root-508703-n0.iam.gserviceaccount.com`
-with no project-level role bindings. No service-account key is embedded in the image.
+## Deploy
 
 Run these PowerShell commands from the repository root, using an installed gcloud CLI:
 
@@ -72,20 +64,28 @@ Invoke-RestMethod https://surveyscout-relevance-152050839370.us-central1.run.app
 ```
 
 The deploy script builds only `src/model-deploy`, resolves the image digest, and deploys that
-immutable digest. It expects enabled Cloud Run, Cloud Build, Artifact Registry and logging APIs,
-an Artifact Registry Docker repository named `surveyscout`, and the runtime service account.
-Pass `-Gcloud <path-to-gcloud.cmd>` when using the local portable SDK. To deliberately permit
-anonymous callers, deploy with `-Public`; this grants service-level invocation to `allUsers`.
-The script defaults to private if `-Public` is omitted. Anonymous smoke tests passed for health,
-prediction, OpenAPI and validation (422), and the backend adapter passed a 65-paper batch test.
-Private deployment requires caller authentication and `run.routes.invoke`, for example through
-`roles/run.invoker` on this service. The production backend adapter currently has no automatic
-ID-token provider: use public access or add workload-identity authentication before configuring
-a private service as its production URL. The test's injected authenticated client does not
-constitute production authentication integration. Tests, verification scripts and their output
-are retained locally and intentionally excluded from the source-only `milestone3` branch.
+immutable digest. The image sets `MODEL_PATH=/app/model/model.json`, the artifact bundled in it.
+The script expects enabled Cloud Run, Cloud Build, Artifact Registry and logging APIs, an
+Artifact Registry Docker repository named `surveyscout`, and the runtime service account. Pass
+`-Gcloud <path-to-gcloud.cmd>` when using the local portable SDK.
 
-## Monitoring
+Access is private unless `-Public` is given: `-Public` grants service-level invocation to
+`allUsers`. A private deployment requires caller authentication and `run.routes.invoke`, for
+example through `roles/run.invoker` on this service.
+
+## Use from the application backend
+
+The serving API is intentionally separate from `api-service`. The backend selects it with:
+
+```text
+RELEVANCE_PROVIDER=trained
+RELEVANCE_MODEL_URL=https://<cloud-run-service-url>
+```
+
+The backend adapter currently has no automatic ID-token provider: use public access, or add
+workload-identity authentication before configuring a private service as its production URL.
+
+## Logs and monitoring
 
 Cloud Run captures request logs and stdout automatically. Each application log contains path,
 status, latency in milliseconds, request ID and model version, but not the paper content or tokens.
@@ -105,10 +105,21 @@ latency, instance count, CPU and memory charts. No custom alert notification cha
 Viewers need `roles/logging.viewer` to read ordinary logs; this deployment reused the operator's
 existing project Owner access without creating a new viewer binding.
 
-## MS3 scope
+## Verification
 
-Deployment, API verification and basic logging are implemented. The artifact is still a manually
-specified baseline, not a completed Vertex training run. `model-training` and `ml-workflow` still
-need the team's reproducible training, experiment tracking and Vertex pipeline. A successful API
-call does not establish model quality or complete all MS3 objectives. Capture the live smoke-test
-response and training run as screenshots for the course submission once both are available.
+Anonymous smoke tests passed for health, prediction, OpenAPI and validation (422), and the backend
+adapter passed a 65-paper batch test. The test's injected authenticated client does not constitute
+production authentication integration. Tests, verification scripts and their output are retained
+locally and intentionally excluded from the source-only `milestone3` branch.
+
+## Status and limits
+
+- Implemented: the deployment on Cloud Run, the documented API, request logging in Cloud Logging.
+- The artifact is a manually specified baseline, not the output of a training run. A successful
+  API call does not establish model quality.
+- The team's training, experiment tracking and Vertex AI pipeline are implemented for another
+  model, the card writer ([model-training](../model-training/README.md),
+  [ml-workflow](../ml-workflow/README.md)). Its tuned endpoints are on Vertex AI and are not
+  behind this API.
+- Planned: a relevance artifact produced by a training run, published with a new version while
+  keeping the feature names and the API contract.
