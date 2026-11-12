@@ -1,0 +1,101 @@
+{
+  "questions": {
+    "long_context": [
+      "How do long-context language models evaluate retrieval accuracy and context length?",
+      "Which benchmarks measure retrieval accuracy as language-model context length grows?"
+    ],
+    "rag": [
+      "How is retrieval-augmented generation evaluated for factual accuracy and faithfulness?",
+      "Which evaluation methods test whether retrieval-augmented answers are grounded in evidence?"
+    ],
+    "graph_learning": [
+      "How do graph neural networks improve node classification and address oversmoothing?",
+      "Which graph neural network techniques mitigate oversmoothing in node classification?"
+    ]
+  },
+  "repeats": 2,
+  "config": {
+    "max_rounds": 2,
+    "k_per_query": 3,
+    "max_cards": 6,
+    "max_llm_calls": 24,
+    "max_api_attempts": 36,
+    "input_token_budget": 24000,
+    "screen_batch": 3,
+    "distillation_enabled": false
+  },
+  "model": "deepseek-flash",
+  "provider": "deepseek",
+  "library": {
+    "library_version": "library-20261111-63b7d3a5",
+    "index_version": "index-20261111-29f430b3",
+    "graph_version": "graph-20261111-e0319199",
+    "graph_available": true,
+    "collection": "papers-recursive-minilm",
+    "embedder": "minilm",
+    "chunks": 2287,
+    "papers": 1000,
+    "citations": 15903,
+    "concepts": 51097,
+    "graph_links": 7236,
+    "communities": 16
+  },
+  "source_hashes": {
+    "src\\api-service\\api\\library_client.py": "036950684ee2c84edc11fc7aacb484e7d105bed4314336df9eb24103f4205eaa",
+    "src\\api-service\\api\\memory.py": "dc8d39fb37eb168ce84fb048387c22b8e0ffbb6f8dbd2b9a9ddc1f24f09208a2",
+    "src\\api-service\\api\\memory_compaction.py": "51886f44178005db1f06424f7b3b2e1f5b73793dd49d17e309d90a52f7bcb0b3",
+    "src\\api-service\\api\\memory_maintenance.py": "56b792f501ad9e8fd1448b62510fde6563bb58bdbbe16e2ef018855a526a2d41",
+    "src\\api-service\\api\\memory_retrieval.py": "7e1f96df73c1b4f5709ed30262d338e318a585dcc27cc069407f0b4a1ce69fa6",
+    "src\\api-service\\api\\memory_store.py": "61d96d27219d4997e24c12cd5c184e0c86a993eb6488bead7850885531d5660f",
+    "src\\api-service\\api\\runs.py": "21700fc507b448aacbc72644ff000e0f6e586f096d1ac954f2d53fb94c03cf12",
+    "src\\api-service\\api\\service.py": "75b4dc489f3c46c69766cb6b7f8c9e6365136f9c8ceb6c16da75d099ded82f87",
+    "src\\api-service\\api\\settings.py": "b7654fb0cc6cd5382ca8e778cc910f77467cf51a9a055e838c37bba6ff774141",
+    "src\\api-service\\api\\storage.py": "40d19000f38963fa93234e1903266e0e158296f32cdb9accbc97ae23ab152f06",
+    "src\\api-service\\api\\__init__.py": "6e66f97cbc1d3a2c7cf1fa9c701d4822d8a8b786a472a03bc139561ecdcb381e",
+    "src\\api-service\\api\\harness\\carder.py": "543699f2816cb421652f25c063fe68aa47128c4e11235fb07746eaa558b4561b",
+    "src\\api-service\\api\\harness\\context.py": "81b6f98d2eae438498d9986d42f6af47a118edb6099518c48d57905c281e7067",
+    "src\\api-service\\api\\harness\\contracts.py": "54e1304eeabefa16851eaef368aad07a37985eec7438fa70c39e9c3a7e8312e3",
+    "src\\api-service\\api\\harness\\llm.py": "e2914bf6f4b76e68d6a94ac9295d21a7ec73fa37daa02c41f9ae38ed085ca726",
+    "src\\api-service\\api\\harness\\loop.py": "50180de993773a5ff405b498832df07cc0d2b8b1cc7ab2f0a323c74c58777af9",
+    "src\\api-service\\api\\harness\\planner.py": "f221324a3d486015ecf2432eec112780eb9a3c38e0094bab16a44f86e5f36362",
+    "src\\api-service\\api\\harness\\relevance.py": "cf4e5f141037e5dcc6811f4455d22f07eff8f3f1f622cd0796ed3f60bead0765",
+    "src\\api-service\\api\\harness\\scope.py": "d784c90b44e77621fbad89ce1f27ac18f6d594b5681245022a14986f3ecd8e54",
+    "src\\api-service\\api\\harness\\synthesizer.py": "2d1b817eff1b6b4bbff4be2f728cf8eeeb8a708667e554bcd76cf2fc4effc801",
+    "src\\api-service\\api\\harness\\workflow.py": "82aa23a91d19649bc18f1d5a2a7f33233fdd53d19447e78cb1bf08e846274820",
+    "src\\api-service\\api\\harness\\__init__.py": "7a787c56ff749d092824cb0c7241d5e3f1e09b4b0d9ced63ce31936f9a98a373",
+    "src\\api-service\\api\\routers\\dependencies.py": "f5716eedfe753f627d74ead1ab55bc452676fae7df6c0250c5a90cd3054ba002",
+    "src\\api-service\\api\\routers\\health.py": "f55527b81a97822057c74eee09527c6972039a9c6c8f3254869d10918bf29f19",
+    "src\\api-service\\api\\routers\\memory.py": "703dfadd946439231b37ce6b8a9ae0aede0835c36f46a00dd42b743b91d79d61",
+    "src\\api-service\\api\\routers\\papers.py": "897d150059e1e3e1387956fa33ea0cebcaa9d7a4189250cd4d667300e8bf58ce",
+    "src\\api-service\\api\\routers\\reviews.py": "596a9b3226591155d7cd97aa5fd292dd03813934b859e3ff3bb944506ab2db11",
+    "src\\api-service\\api\\routers\\search.py": "4cf74fa5d9e3db9000dca5be82f5c0d187bf72ba7b2ea639f9f1da838f78baf2",
+    "src\\api-service\\api\\routers\\__init__.py": "bb16c7d3bb6764f1780c40910f5db810376e108b0039f9a3fdaa358325a41049",
+    "src\\api-service\\api\\harness\\skills\\registry.py": "2df27c450ac63c8c43c2710e2f291637dcccd409b3ab313ff119046253b9c865",
+    "src\\api-service\\api\\harness\\skills\\__init__.py": "0160fb5593281fc313127b9455b548467f64f1eaf63e530b1db2b01b1eabdd0c",
+    "src\\mcp-service\\mcp_server\\experiment.py": "9c207fc9d638934267bcaa211fe2619a64954e43c33ced804bdfe1a54f2de1f8",
+    "src\\mcp-service\\mcp_server\\keyword.py": "7b86e3565189ae38a45194e0e40ff6c9c7ffbc2d65de31d23fc17cc55e360900",
+    "src\\mcp-service\\mcp_server\\library.py": "dbd7cb9c21ce9cb50542e255902ebd87c05f10a3a6f9751494bbc70dc1d7a7de",
+    "src\\mcp-service\\mcp_server\\server.py": "881707deab087693ee1bcc44091e5fe76e7829012a49e57f56ada982e6080ea9",
+    "src\\mcp-service\\mcp_server\\settings.py": "605b2198d240afa1d392f6383e1e730d89b0c131f71d486b785d293ec030b343",
+    "src\\mcp-service\\mcp_server\\__init__.py": "b619b6b6ae500154992d561cd456bc0824d200c68082f5480e4445cf00a1e9d8",
+    "src\\common\\surveyscout_common\\cards.py": "ff3339d688a9189c90c2158928c77d2b71567edb8201bedc113721b321a131c3",
+    "src\\common\\surveyscout_common\\concepts.py": "06e9ed59c1104f668dd1d7b67184c9de229f230a15b351fb501fcfbbcb429a80",
+    "src\\common\\surveyscout_common\\embeddings.py": "f07d3fda45792ee62350520fbc855228927a69d70c7be11c26fcc6156fcaa5e7",
+    "src\\common\\surveyscout_common\\evaluation.py": "9f481d4a00dfb58b06925929f5f19a7ac4e34327939160eb51a25fb3b4b2578f",
+    "src\\common\\surveyscout_common\\experiment.py": "01f6ba1860063c40986bbc0c4d70a8040a5adbc49c8ff093866198b85829645b",
+    "src\\common\\surveyscout_common\\lexical.py": "faf625ee82424c632bec911a03e169c4389b7694242267b42d71b07e693a9cbf",
+    "src\\common\\surveyscout_common\\library_schema.py": "bbe9cd10dc10fc63dac8bb1b5364c4bbf08fa3cb33b32672f93e5c8679a3b802",
+    "src\\common\\surveyscout_common\\manifest.py": "a8686e368cf6a30075dd7a4ff860efb432ca1f1437d54cfcdccdde9d8a03ce63",
+    "src\\common\\surveyscout_common\\qwen.py": "3816cff55851b369c05998d7d3f3639f35770d67eabff6254eb92e7486ae09bc",
+    "src\\common\\surveyscout_common\\records.py": "d1ee5efe406357a7d8884dd479f4dc3527b407db384b34d78653fdf7662a745a",
+    "src\\common\\surveyscout_common\\retrieval.py": "a6f20d6bf659e3ddd3d48b828fd177f732535a12fbbe3f1086e964271606c97a",
+    "src\\common\\surveyscout_common\\__init__.py": "6e36e97aed303f9f0e0462abb26a44ca4cb9c20566eab4ab1e0f67359c0f6868"
+  },
+  "policies": {
+    "research_policy": "expansion-v1",
+    "scope_revision": "v1.3",
+    "output_policy": "bounded-v2"
+  },
+  "design": "Common real seed review per topic/repeat; identical cards/sources copied to each arm. Production record_finding creates legacy versus improved memories. No maintenance calls. Follow-up order rotates; all samples retained, including failures.",
+  "limits": "Small paired observational model experiment, abstract evidence only; not independent human quality labels. Legacy is the merged legacy memory policy, not all of MS3. Same-machine latency includes provider variance/cache effects."
+}

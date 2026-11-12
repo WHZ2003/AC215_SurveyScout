@@ -1,8 +1,9 @@
-"""Deterministic labeled memory retrieval comparison against the archived milestone2 code."""
+"""Deterministic labeled memory retrieval comparison against a selected baseline checkout."""
 
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +41,7 @@ def main() -> None:
     parser.add_argument("variant", choices=["baseline", "off", "improved"])
     parser.add_argument("--source", type=Path, help="Baseline source checkout")
     parser.add_argument("--output", type=Path, default=ROOT / "results/issue4/golden")
+    parser.add_argument("--timing-repeats", type=int, default=0)
     args = parser.parse_args()
     variant = args.variant
     source = (
@@ -169,9 +171,14 @@ def main() -> None:
                 memory_revision=db.memory_revision("p"),
                 invalid_memory_ids=[m.memory_id for m in candidates if not db.evidence_valid(m)],
             )
-        bundle = ContextBuilder([] if variant == "off" else candidates).build_context(
-            "synthesizer", s, task, 24000
-        )
+        builder = ContextBuilder([] if variant == "off" else candidates)
+        bundle = builder.build_context("synthesizer", s, task, 24000)
+        timing = None
+        if args.timing_repeats > 0:
+            started = time.perf_counter()
+            for _ in range(args.timing_repeats):
+                builder.build_context("synthesizer", s, task, 24000)
+            timing = (time.perf_counter() - started) * 1000 / args.timing_repeats
         selected = set(bundle.memory_ids)
         wanted = set(expected)
         tp += len(selected & wanted)
@@ -192,6 +199,7 @@ def main() -> None:
                 "expected": expected,
                 "selected": sorted(selected),
                 "exact_match": selected == wanted,
+                "selection_mean_ms": timing,
                 "context": bundle.model_dump(mode="json"),
             }
         )
@@ -207,6 +215,12 @@ def main() -> None:
         "unsafe_inclusions": unsafe,
         "exact_matches": sum(r["exact_match"] for r in records),
         "estimated_prompt_total": sum(r["context"]["estimated_tokens"] for r in records),
+        "timing_repeats_per_case": args.timing_repeats,
+        "selection_mean_ms": (
+            sum(r["selection_mean_ms"] for r in records) / len(records)
+            if args.timing_repeats > 0
+            else None
+        ),
         "limitations": (
             "Synthetic 16-case regression set, not a representative scientific benchmark. "
             "Zero-overlap paraphrase exposes lexical BM25 limitations. Restart durability "

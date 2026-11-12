@@ -2,6 +2,13 @@
 /*
 !/.gitignore
 !/README.md
+!/merge-memory-20261112/
+/merge-memory-20261112/*
+!/merge-memory-20261112/summary.json
+!/merge-memory-20261112/protocol.json
+!/merge-memory-20261112/per-run.csv
+!/merge-memory-20261112/verification.json
+!/merge-memory-20261112/budget.json
 !/api-cost-quality-20261111/
 /api-cost-quality-20261111/*
 !/api-cost-quality-20261111/analysis.md

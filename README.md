@@ -26,6 +26,11 @@ checked-in evidence are retained. The original source-only milestone3 branch omi
 new service tests; integration tests in this branch cover the imported service boundaries.
 The `.gitignore` also excludes runtime secrets, local SDKs, database files and migration backups.
 
+The local merge and memory ablation are recorded in
+[measurement results](results/merge-memory-20261112/summary.json) and
+[verification checks](results/merge-memory-20261112/verification.json).
+The experiment compares memory off, legacy and improved on the same merged code and library.
+
 ## Milestone 3 deployment additions
 
 The full application and existing data now run on a [GCP VM](src/deployment/README.md) using

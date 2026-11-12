@@ -1,0 +1,813 @@
+{
+  "merge_commit": "d9153f0",
+  "milestone3_commit": "75bdedc678bc30c29f98b3745fe4561695477c0e",
+  "local_parent": "bc790ba36e6cdd60bec6b7c84df96d4072b3ff6f",
+  "source_hashes_still_match": true,
+  "golden": {
+    "baseline": {
+      "variant": "baseline",
+      "precision": 0.5,
+      "recall": 0.4444444444444444,
+      "true_positives": 4,
+      "false_positives": 4,
+      "false_negatives": 5,
+      "unsafe_inclusions": 2,
+      "exact_matches": 7,
+      "estimated_prompt_total": 19104,
+      "timing_repeats_per_case": 200,
+      "selection_mean_ms": 0.028699375016003614
+    },
+    "off": {
+      "variant": "off",
+      "precision": null,
+      "recall": 0.0,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 9,
+      "unsafe_inclusions": 0,
+      "exact_matches": 8,
+      "estimated_prompt_total": 13139,
+      "timing_repeats_per_case": 200,
+      "selection_mean_ms": 0.01357196875687805
+    },
+    "improved": {
+      "variant": "improved",
+      "precision": 1.0,
+      "recall": 0.8888888888888888,
+      "true_positives": 8,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "unsafe_inclusions": 0,
+      "exact_matches": 15,
+      "estimated_prompt_total": 15755,
+      "timing_repeats_per_case": 200,
+      "selection_mean_ms": 0.04037475002405699
+    }
+  },
+  "seed_runs": [
+    {
+      "sample": "r1-graph_learning/seed",
+      "mode": "off",
+      "run_id": "a391188c7ad2",
+      "status": "done",
+      "error": null,
+      "elapsed_seconds": 60.484396999992896,
+      "budget": {
+        "llm_calls": 21,
+        "relevance_calls": 104,
+        "tool_calls": 35,
+        "rounds": 2,
+        "api_attempts": 21,
+        "input_tokens": 63450,
+        "output_tokens": 7173
+      },
+      "cards": 3,
+      "citations": 3,
+      "invalid_citation_ids": [],
+      "sections": 2,
+      "history_selections": 0,
+      "all_memory_selections": 0,
+      "scope_pass": 3,
+      "usage": {
+        "attempts": 21,
+        "usage_records": 21,
+        "input_tokens": 63450,
+        "output_tokens": 7173,
+        "cache_hit_tokens": 18560,
+        "cache_miss_tokens": 44890
+      }
+    },
+    {
+      "sample": "r1-long_context/seed",
+      "mode": "off",
+      "run_id": "b998d4e8bbbc",
+      "status": "failed",
+      "error": "DeepSeek schema_validation; HTTP 200; attempts 2",
+      "elapsed_seconds": 14.645122299989453,
+      "budget": {
+        "llm_calls": 1,
+        "relevance_calls": 0,
+        "tool_calls": 1,
+        "rounds": 0,
+        "api_attempts": 2,
+        "input_tokens": 3820,
+        "output_tokens": 2115
+      },
+      "cards": 0,
+      "citations": 0,
+      "invalid_citation_ids": [],
+      "sections": 0,
+      "history_selections": 0,
+      "all_memory_selections": 0,
+      "scope_pass": 0,
+      "usage": {
+        "attempts": 2,
+        "usage_records": 2,
+        "input_tokens": 3820,
+        "output_tokens": 2115,
+        "cache_hit_tokens": 3456,
+        "cache_miss_tokens": 364
+      }
+    },
+    {
+      "sample": "r1-rag/seed",
+      "mode": "off",
+      "run_id": "99a1e6b25f00",
+      "status": "done",
+      "error": null,
+      "elapsed_seconds": 79.83468430000357,
+      "budget": {
+        "llm_calls": 21,
+        "relevance_calls": 48,
+        "tool_calls": 23,
+        "rounds": 2,
+        "api_attempts": 22,
+        "input_tokens": 61214,
+        "output_tokens": 7015
+      },
+      "cards": 3,
+      "citations": 3,
+      "invalid_citation_ids": [],
+      "sections": 3,
+      "history_selections": 0,
+      "all_memory_selections": 0,
+      "scope_pass": 3,
+      "usage": {
+        "attempts": 22,
+        "usage_records": 22,
+        "input_tokens": 61214,
+        "output_tokens": 7015,
+        "cache_hit_tokens": 20864,
+        "cache_miss_tokens": 40350
+      }
+    },
+    {
+      "sample": "r2-graph_learning/seed",
+      "mode": "off",
+      "run_id": "55874e4ac91e",
+      "status": "done",
+      "error": null,
+      "elapsed_seconds": 59.80711110000266,
+      "budget": {
+        "llm_calls": 20,
+        "relevance_calls": 51,
+        "tool_calls": 25,
+        "rounds": 2,
+        "api_attempts": 21,
+        "input_tokens": 57555,
+        "output_tokens": 6524
+      },
+      "cards": 4,
+      "citations": 4,
+      "invalid_citation_ids": [],
+      "sections": 2,
+      "history_selections": 0,
+      "all_memory_selections": 0,
+      "scope_pass": 4,
+      "usage": {
+        "attempts": 21,
+        "usage_records": 21,
+        "input_tokens": 57555,
+        "output_tokens": 6524,
+        "cache_hit_tokens": 23552,
+        "cache_miss_tokens": 34003
+      }
+    },
+    {
+      "sample": "r2-long_context/seed",
+      "mode": "off",
+      "run_id": "25c981c96164",
+      "status": "done",
+      "error": null,
+      "elapsed_seconds": 55.423316200001864,
+      "budget": {
+        "llm_calls": 18,
+        "relevance_calls": 48,
+        "tool_calls": 24,
+        "rounds": 2,
+        "api_attempts": 19,
+        "input_tokens": 49674,
+        "output_tokens": 6215
+      },
+      "cards": 4,
+      "citations": 4,
+      "invalid_citation_ids": [],
+      "sections": 4,
+      "history_selections": 0,
+      "all_memory_selections": 0,
+      "scope_pass": 4,
+      "usage": {
+        "attempts": 19,
+        "usage_records": 19,
+        "input_tokens": 49674,
+        "output_tokens": 6215,
+        "cache_hit_tokens": 20224,
+        "cache_miss_tokens": 29450
+      }
+    },
+    {
+      "sample": "r2-rag/seed",
+      "mode": "off",
+      "run_id": "153a3b08def2",
+      "status": "done",
+      "error": null,
+      "elapsed_seconds": 58.91605229998822,
+      "budget": {
+        "llm_calls": 22,
+        "relevance_calls": 88,
+        "tool_calls": 26,
+        "rounds": 2,
+        "api_attempts": 22,
+        "input_tokens": 63466,
+        "output_tokens": 7144
+      },
+      "cards": 1,
+      "citations": 1,
+      "invalid_citation_ids": [],
+      "sections": 1,
+      "history_selections": 0,
+      "all_memory_selections": 0,
+      "scope_pass": 1,
+      "usage": {
+        "attempts": 22,
+        "usage_records": 22,
+        "input_tokens": 63466,
+        "output_tokens": 7144,
+        "cache_hit_tokens": 22656,
+        "cache_miss_tokens": 40810
+      }
+    }
+  ],
+  "seed_totals": {
+    "runs": 6,
+    "completed": 5,
+    "completed_with_evidence": 5,
+    "evidence_gap_reports": 0,
+    "statuses": {
+      "done": 5,
+      "failed": 1
+    },
+    "elapsed_seconds": 329.11068319997867,
+    "mean_completed_seconds": 62.89311217999784,
+    "cards": 15,
+    "citations": 15,
+    "history_selections": 0,
+    "invalid_citations": 0,
+    "attempts": 107,
+    "input_tokens": 299179,
+    "output_tokens": 36186,
+    "cache_hit_tokens": 109312,
+    "cache_miss_tokens": 189867
+  },
+  "followup_per_mode": {
+    "off": {
+      "runs": 5,
+      "completed": 4,
+      "completed_with_evidence": 4,
+      "evidence_gap_reports": 0,
+      "statuses": {
+        "done": 4,
+        "failed": 1
+      },
+      "elapsed_seconds": 226.1792126999935,
+      "mean_completed_seconds": 53.019228549994295,
+      "cards": 4,
+      "citations": 4,
+      "history_selections": 0,
+      "invalid_citations": 0,
+      "attempts": 75,
+      "input_tokens": 204699,
+      "output_tokens": 25964,
+      "cache_hit_tokens": 87424,
+      "cache_miss_tokens": 117275,
+      "history_selections_by_role": {
+        "planner": 0,
+        "relevance": 0,
+        "replanner": 0,
+        "synthesizer": 0
+      },
+      "quality": {
+        "audits": 5,
+        "valid_audits": 4,
+        "claim_labels": {
+          "not_verifiable": 6,
+          "supported": 12,
+          "partly_supported": 2
+        },
+        "sampled_claims": 20,
+        "supported_with_literal_quote": 12,
+        "mean_scores": {
+          "relevance": 2.5,
+          "evidence_discipline": 4.0,
+          "coverage": 2.25
+        }
+      }
+    },
+    "legacy": {
+      "runs": 5,
+      "completed": 5,
+      "completed_with_evidence": 4,
+      "evidence_gap_reports": 1,
+      "statuses": {
+        "done": 5
+      },
+      "elapsed_seconds": 284.9591159999836,
+      "mean_completed_seconds": 56.99182319999672,
+      "cards": 6,
+      "citations": 6,
+      "history_selections": 0,
+      "invalid_citations": 0,
+      "attempts": 101,
+      "input_tokens": 285408,
+      "output_tokens": 32702,
+      "cache_hit_tokens": 104448,
+      "cache_miss_tokens": 180960,
+      "history_selections_by_role": {
+        "planner": 0,
+        "relevance": 0,
+        "replanner": 0,
+        "synthesizer": 0
+      },
+      "quality": {
+        "audits": 5,
+        "valid_audits": 5,
+        "claim_labels": {
+          "not_verifiable": 3,
+          "supported": 15,
+          "partly_supported": 5
+        },
+        "sampled_claims": 23,
+        "supported_with_literal_quote": 15,
+        "mean_scores": {
+          "relevance": 2.8,
+          "evidence_discipline": 4.4,
+          "coverage": 2.2
+        }
+      }
+    },
+    "improved": {
+      "runs": 5,
+      "completed": 5,
+      "completed_with_evidence": 4,
+      "evidence_gap_reports": 1,
+      "statuses": {
+        "done": 5
+      },
+      "elapsed_seconds": 305.4203916999686,
+      "mean_completed_seconds": 61.084078339993724,
+      "cards": 6,
+      "citations": 6,
+      "history_selections": 15,
+      "invalid_citations": 0,
+      "attempts": 106,
+      "input_tokens": 309791,
+      "output_tokens": 34583,
+      "cache_hit_tokens": 100352,
+      "cache_miss_tokens": 209439,
+      "history_selections_by_role": {
+        "planner": 0,
+        "relevance": 0,
+        "replanner": 15,
+        "synthesizer": 0
+      },
+      "quality": {
+        "audits": 5,
+        "valid_audits": 5,
+        "claim_labels": {
+          "not_verifiable": 3,
+          "supported": 18,
+          "unsupported": 1,
+          "partly_supported": 1
+        },
+        "sampled_claims": 23,
+        "supported_with_literal_quote": 18,
+        "mean_scores": {
+          "relevance": 3.0,
+          "evidence_discipline": 4.4,
+          "coverage": 2.8
+        }
+      }
+    }
+  },
+  "complete_triplets": [
+    {
+      "block": "r1-graph_learning",
+      "input_tokens": {
+        "improved": 60536,
+        "legacy": 42302,
+        "off": 42243
+      },
+      "output_tokens": {
+        "improved": 6657,
+        "legacy": 4405,
+        "off": 5879
+      },
+      "attempts": {
+        "improved": 22,
+        "legacy": 16,
+        "off": 16
+      },
+      "elapsed_seconds": {
+        "improved": 59.45312339998782,
+        "legacy": 40.09515869998722,
+        "off": 51.33050330000697
+      },
+      "cards": {
+        "improved": 0,
+        "legacy": 0,
+        "off": 1
+      },
+      "citations": {
+        "improved": 0,
+        "legacy": 0,
+        "off": 1
+      },
+      "history_selections": {
+        "improved": 3,
+        "legacy": 0,
+        "off": 0
+      }
+    },
+    {
+      "block": "r2-graph_learning",
+      "input_tokens": {
+        "improved": 50922,
+        "legacy": 51941,
+        "off": 47546
+      },
+      "output_tokens": {
+        "improved": 5397,
+        "legacy": 5590,
+        "off": 5345
+      },
+      "attempts": {
+        "improved": 18,
+        "legacy": 19,
+        "off": 17
+      },
+      "elapsed_seconds": {
+        "improved": 51.071411399985664,
+        "legacy": 51.626694000005955,
+        "off": 46.80301840000902
+      },
+      "cards": {
+        "improved": 1,
+        "legacy": 1,
+        "off": 1
+      },
+      "citations": {
+        "improved": 1,
+        "legacy": 1,
+        "off": 1
+      },
+      "history_selections": {
+        "improved": 4,
+        "legacy": 0,
+        "off": 0
+      }
+    },
+    {
+      "block": "r2-long_context",
+      "input_tokens": {
+        "improved": 59575,
+        "legacy": 47066,
+        "off": 46878
+      },
+      "output_tokens": {
+        "improved": 6656,
+        "legacy": 5387,
+        "off": 4993
+      },
+      "attempts": {
+        "improved": 20,
+        "legacy": 18,
+        "off": 17
+      },
+      "elapsed_seconds": {
+        "improved": 57.032129400002304,
+        "legacy": 47.90178269997705,
+        "off": 47.1004328999843
+      },
+      "cards": {
+        "improved": 2,
+        "legacy": 2,
+        "off": 1
+      },
+      "citations": {
+        "improved": 2,
+        "legacy": 2,
+        "off": 1
+      },
+      "history_selections": {
+        "improved": 4,
+        "legacy": 0,
+        "off": 0
+      }
+    },
+    {
+      "block": "r2-rag",
+      "input_tokens": {
+        "improved": 66824,
+        "legacy": 73468,
+        "off": 64208
+      },
+      "output_tokens": {
+        "improved": 7475,
+        "legacy": 9414,
+        "off": 7639
+      },
+      "attempts": {
+        "improved": 23,
+        "legacy": 25,
+        "off": 23
+      },
+      "elapsed_seconds": {
+        "improved": 69.71469749999233,
+        "legacy": 80.81923280001502,
+        "off": 66.8429595999769
+      },
+      "cards": {
+        "improved": 1,
+        "legacy": 1,
+        "off": 1
+      },
+      "citations": {
+        "improved": 1,
+        "legacy": 1,
+        "off": 1
+      },
+      "history_selections": {
+        "improved": 1,
+        "legacy": 0,
+        "off": 0
+      }
+    }
+  ],
+  "complete_triplet_totals": {
+    "off": {
+      "runs": 4,
+      "completed": 4,
+      "completed_with_evidence": 4,
+      "evidence_gap_reports": 0,
+      "statuses": {
+        "done": 4
+      },
+      "elapsed_seconds": 212.07691419997718,
+      "mean_completed_seconds": 53.019228549994295,
+      "cards": 4,
+      "citations": 4,
+      "history_selections": 0,
+      "invalid_citations": 0,
+      "attempts": 73,
+      "input_tokens": 200875,
+      "output_tokens": 23856,
+      "cache_hit_tokens": 83968,
+      "cache_miss_tokens": 116907,
+      "quality": {
+        "audits": 4,
+        "valid_audits": 4,
+        "claim_labels": {
+          "not_verifiable": 6,
+          "supported": 12,
+          "partly_supported": 2
+        },
+        "sampled_claims": 20,
+        "supported_with_literal_quote": 12,
+        "mean_scores": {
+          "relevance": 2.5,
+          "evidence_discipline": 4.0,
+          "coverage": 2.25
+        }
+      }
+    },
+    "legacy": {
+      "runs": 4,
+      "completed": 4,
+      "completed_with_evidence": 3,
+      "evidence_gap_reports": 1,
+      "statuses": {
+        "done": 4
+      },
+      "elapsed_seconds": 220.44286819998524,
+      "mean_completed_seconds": 55.11071704999631,
+      "cards": 4,
+      "citations": 4,
+      "history_selections": 0,
+      "invalid_citations": 0,
+      "attempts": 78,
+      "input_tokens": 214777,
+      "output_tokens": 24796,
+      "cache_hit_tokens": 83200,
+      "cache_miss_tokens": 131577,
+      "quality": {
+        "audits": 4,
+        "valid_audits": 4,
+        "claim_labels": {
+          "not_verifiable": 3,
+          "supported": 12,
+          "partly_supported": 3
+        },
+        "sampled_claims": 18,
+        "supported_with_literal_quote": 12,
+        "mean_scores": {
+          "relevance": 2.5,
+          "evidence_discipline": 4.25,
+          "coverage": 2.0
+        }
+      }
+    },
+    "improved": {
+      "runs": 4,
+      "completed": 4,
+      "completed_with_evidence": 3,
+      "evidence_gap_reports": 1,
+      "statuses": {
+        "done": 4
+      },
+      "elapsed_seconds": 237.2713616999681,
+      "mean_completed_seconds": 59.31784042499203,
+      "cards": 4,
+      "citations": 4,
+      "history_selections": 12,
+      "invalid_citations": 0,
+      "attempts": 83,
+      "input_tokens": 237857,
+      "output_tokens": 26185,
+      "cache_hit_tokens": 79872,
+      "cache_miss_tokens": 157985,
+      "quality": {
+        "audits": 4,
+        "valid_audits": 4,
+        "claim_labels": {
+          "not_verifiable": 3,
+          "supported": 14,
+          "partly_supported": 1
+        },
+        "sampled_claims": 18,
+        "supported_with_literal_quote": 14,
+        "mean_scores": {
+          "relevance": 3.0,
+          "evidence_discipline": 4.25,
+          "coverage": 2.75
+        }
+      }
+    }
+  },
+  "completed_pairwise_totals": {
+    "off": {
+      "blocks": [
+        "r1-graph_learning",
+        "r2-graph_learning",
+        "r2-long_context",
+        "r2-rag"
+      ],
+      "off": {
+        "runs": 4,
+        "completed": 4,
+        "completed_with_evidence": 4,
+        "evidence_gap_reports": 0,
+        "statuses": {
+          "done": 4
+        },
+        "elapsed_seconds": 212.07691419997718,
+        "mean_completed_seconds": 53.019228549994295,
+        "cards": 4,
+        "citations": 4,
+        "history_selections": 0,
+        "invalid_citations": 0,
+        "attempts": 73,
+        "input_tokens": 200875,
+        "output_tokens": 23856,
+        "cache_hit_tokens": 83968,
+        "cache_miss_tokens": 116907
+      },
+      "improved": {
+        "runs": 4,
+        "completed": 4,
+        "completed_with_evidence": 3,
+        "evidence_gap_reports": 1,
+        "statuses": {
+          "done": 4
+        },
+        "elapsed_seconds": 237.2713616999681,
+        "mean_completed_seconds": 59.31784042499203,
+        "cards": 4,
+        "citations": 4,
+        "history_selections": 12,
+        "invalid_citations": 0,
+        "attempts": 83,
+        "input_tokens": 237857,
+        "output_tokens": 26185,
+        "cache_hit_tokens": 79872,
+        "cache_miss_tokens": 157985
+      }
+    },
+    "legacy": {
+      "blocks": [
+        "r1-graph_learning",
+        "r1-rag",
+        "r2-graph_learning",
+        "r2-long_context",
+        "r2-rag"
+      ],
+      "legacy": {
+        "runs": 5,
+        "completed": 5,
+        "completed_with_evidence": 4,
+        "evidence_gap_reports": 1,
+        "statuses": {
+          "done": 5
+        },
+        "elapsed_seconds": 284.9591159999836,
+        "mean_completed_seconds": 56.99182319999672,
+        "cards": 6,
+        "citations": 6,
+        "history_selections": 0,
+        "invalid_citations": 0,
+        "attempts": 101,
+        "input_tokens": 285408,
+        "output_tokens": 32702,
+        "cache_hit_tokens": 104448,
+        "cache_miss_tokens": 180960
+      },
+      "improved": {
+        "runs": 5,
+        "completed": 5,
+        "completed_with_evidence": 4,
+        "evidence_gap_reports": 1,
+        "statuses": {
+          "done": 5
+        },
+        "elapsed_seconds": 305.4203916999686,
+        "mean_completed_seconds": 61.084078339993724,
+        "cards": 6,
+        "citations": 6,
+        "history_selections": 15,
+        "invalid_citations": 0,
+        "attempts": 106,
+        "input_tokens": 309791,
+        "output_tokens": 34583,
+        "cache_hit_tokens": 100352,
+        "cache_miss_tokens": 209439
+      }
+    }
+  },
+  "all_provider_usage_including_seeds_and_audits": {
+    "attempts": 403,
+    "prompt_tokens": 1124365,
+    "completion_tokens": 136801,
+    "total_tokens": 1261166,
+    "prompt_cache_hit_tokens": 408960,
+    "prompt_cache_miss_tokens": 715405
+  },
+  "provider_failures": [
+    {
+      "schema": "ExpandedPlanDraft",
+      "status": "schema_validation",
+      "detail": "schema_validation: ('expansion', 'question_brief') string_too_long",
+      "count": 7
+    },
+    {
+      "schema": "ScopedBatchScreen",
+      "status": "json_syntax",
+      "detail": "json_syntax: malformed JSON or duplicate keys",
+      "count": 4
+    },
+    {
+      "schema": "ScopedBatchAdjudication",
+      "status": "json_syntax",
+      "detail": "json_syntax: malformed JSON or duplicate keys",
+      "count": 1
+    },
+    {
+      "schema": "SectionDraft",
+      "status": "json_syntax",
+      "detail": "json_syntax: malformed JSON or duplicate keys",
+      "count": 1
+    },
+    {
+      "schema": "ExpandedPlanDraft",
+      "status": "schema_validation",
+      "detail": "schema_validation: ('expansion',) missing",
+      "count": 1
+    }
+  ],
+  "budget": {
+    "attempts": 403,
+    "input_reserved_or_used": 1124365,
+    "output_reserved_or_used": 136801,
+    "max_attempts": 600,
+    "max_input_tokens": 4000000,
+    "max_output_tokens": 500000
+  },
+  "limitations": [
+    "Synthetic golden cases are known regressions, not an independent benchmark.",
+    "Live arms use the same merged code; legacy is not an end-to-end MS3 checkout.",
+    "Small sample, independent stochastic plans and provider cache/latency variance.",
+    "Failed seeds skip all three follow-ups in that block; they remain in seed accounting.",
+    "A valid citation id does not establish factual support.",
+    "Same-model blind audit uses abstracts only; it is not independent human assessment.",
+    "Library tools run locally without MCP transport; no cloud deployment was measured.",
+    "Golden prompt size is a byte-based upper estimate, not billed tokens."
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "attempts": 403,
+  "input_reserved_or_used": 1124365,
+  "output_reserved_or_used": 136801,
+  "max_attempts": 600,
+  "max_input_tokens": 4000000,
+  "max_output_tokens": 500000
+}
