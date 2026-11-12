@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-test = ["pytest>=8.4", "pytest-cov>=6.2"]
+test = ["httpx2>=2.13", "pytest>=8.4", "pytest-cov>=6.2"]
 dev = [{ include-group = "test" }]
 
 [tool.uv]
