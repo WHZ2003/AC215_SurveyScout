@@ -8,6 +8,7 @@
 **/.ruff_cache
 **/.coverage
 **/htmlcov
+**/wandb
 **/node_modules
 **/.next
 **/.env

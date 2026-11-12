@@ -4,7 +4,7 @@
 
 **A coverage-tracked literature-review harness over a versioned arXiv library**
 
-[Quick start](#quick-start) | [MS2 deliverables](#milestone-2-deliverables) | [Architecture](docs/architecture.md) | [Evidence](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/README.md)
+[Quick start](#quick-start) | [MS2 deliverables](#milestone-2-deliverables) | [MS3 training and pipeline](#milestone-3-model-training-and-pipeline) | [Architecture](docs/architecture.md) | [Evidence](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/README.md)
 
 </div>
 
@@ -34,8 +34,33 @@ The [Cloud Run relevance API](src/model-deploy/README.md) adds containerized inf
 versioned artifacts, request logging and a deployment script. The API backend can
 select it with `RELEVANCE_PROVIDER=trained` and `RELEVANCE_MODEL_URL`; Compose forwards both.
 Cloud Run is deployed in `jovial-root-508703-n0/us-central1`; access instructions and the current
-authentication policy are in the service README. The model is a manually specified baseline:
-Vertex AI training, experiment tracking and the ML workflow remain outstanding MS3 work.
+authentication policy are in the service README. The model behind that API is a manually
+specified baseline; it is not the model tuned in the next section.
+
+## Milestone 3: model training and pipeline
+
+Run on 2026-11-12 in the Google Cloud project `surveyscout-ac215` (a different project from the
+deployment above). This section covers the training and pipeline objectives of MS3.
+
+| MS3 objective | Status | Where it is |
+|---|---|---|
+| Experiment tracking with W&B | done: two logged runs with configuration, loss curves and test scores | [model-training: experiment tracking](src/model-training/README.md#experiment-tracking), [results](src/model-training/README.md#results) |
+| Serverless training on Vertex AI | done: a managed supervised tuning job of `gemini-3.5-flash-lite`, started with one command | [model-training](src/model-training/README.md#how-the-training-job-works) |
+| Automated ML pipeline on Vertex AI Pipelines | done: preprocessing (`label`, `build`), training (`tune`) and evaluation (`evaluate`) in one run | [ml-workflow](src/ml-workflow/README.md), [recorded run](src/ml-workflow/README.md#a-recorded-run) |
+| Logs of the training workflow in Cloud Logging | done for the pipeline steps; the commands were checked against the recorded run | [ml-workflow: logs](src/ml-workflow/README.md#logs) |
+
+What was trained: a small Gemini model that writes the five-sentence paper cards, by
+distillation from a larger teacher model. What came out: the tuned models match the base model
+on the test papers and do not beat it, so the tuned endpoints stay experiments and the
+data-processor's card writer is unchanged
+([numbers and reading](src/model-training/README.md#results)). The tuned model is not deployed
+behind the Cloud Run API.
+
+Changes since MS2 in this part: `src/model-training` and `src/ml-workflow` are services with
+their own lockfile and Dockerfile instead of placeholders; the card prompt moved to
+`src/common/surveyscout_common/cards.py` so the data-processor and the tuning examples use the
+same text; the documents no longer say "no fine-tuning": the review workflow still uses API
+models only, and one model, the card writer, is tuned.
 
 ## Milestone 2 deliverables
 
@@ -175,8 +200,10 @@ src/
   api-service/       FastAPI: the review workflow and its memory
   frontend-app/      Next.js app
   data-versioning/   DVC with a GCS remote
+  model-training/    fine-tunes the card writer on Vertex AI, tracked in W&B
+  ml-workflow/       the training steps as a Vertex AI pipeline
   model-deploy/      Cloud Run relevance API, deployment and verification scripts
-  model-training/ ml-workflow/ deployment/   placeholders for MS3 to MS5
+  deployment/        scripts for the GCP VM deployment
 docker-compose.yml   the full pipeline and app (make run)
 setup.md             setup step by step in PowerShell
 docs/                design, setup, data versions, memory, evidence

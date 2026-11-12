@@ -3,7 +3,9 @@
 SurveyScout answers a research question with a literature map built from an arXiv library. The
 main contribution is the workflow around the models, following the course note on agent-harness
 projects and the TF's advice from the first meeting: two agent systems, hybrid retrieval, Jev as
-the relevance classifier, API models without fine-tuning, and Codex over MCP as the baseline.
+the relevance classifier, API models in the review workflow, and Codex over MCP as the baseline.
+Since MS3 one model is fine-tuned: a small Gemini model that writes the paper cards
+([model-training](../src/model-training/README.md)).
 
 The MS1 design this refines:
 
@@ -164,7 +166,7 @@ what building it taught us.
 |---|---|---|
 | train a relevance classifier | Jev as the relevance model, the LLM as its comparison | calibrated probabilities without generating text |
 | one relevance call per paper and subtopic | one call judges a batch of papers against every subtopic | a review fits its call budget |
-| fine-tune a model | API models (DeepSeek by default), no fine-tuning | the contribution is the workflow |
+| fine-tune a model | API models (DeepSeek by default) in the review workflow; one small model is fine-tuned to write paper cards ([model-training](../src/model-training/README.md)) | the contribution is the workflow; cards are written once per paper for the whole corpus, so the writer has to be cheap; the two tuning runs matched the base model and did not beat it, so the data-processor's card writer is unchanged |
 | one pipeline | two agent systems: the library, then the review | the library is prepared once for every review |
 | vector retrieval | hybrid retrieval, metadata filters, citation and concept graphs | a vector database alone misses exact terms and links |
 | a simple baseline | B0, B1 and Codex with the same MCP tools | a strong agent with the same tools is the fair comparison |
