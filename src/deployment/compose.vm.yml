@@ -1,0 +1,34 @@
+# Combine with the root docker-compose.yml; all host paths resolve from the repo root.
+# The entire app is reached through IAP SSH tunnels to localhost:3000 and :9000.
+services:
+  postgres:
+    restart: unless-stopped
+  chromadb:
+    restart: unless-stopped
+  data-collector:
+    profiles: [tools]
+  data-processor:
+    profiles: [tools]
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: !reset null
+    volumes: !override
+      - ./data:/data
+      - model_cache:/home/app/.cache
+  mcp-service:
+    restart: unless-stopped
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: !reset null
+    volumes: !override
+      - ./data:/data:ro
+      - model_cache:/home/app/.cache
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+      chromadb:
+        condition: service_healthy
+  api-service:
+    restart: unless-stopped
+    environment:
+      ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+  frontend-app:
+    restart: unless-stopped

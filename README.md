@@ -4,7 +4,11 @@
 
 **A coverage-tracked literature-review harness over a versioned arXiv library**
 
-[Quick start](#quick-start) | [MS2 deliverables](#milestone-2-deliverables) | [Architecture](docs/architecture.md) | [Evidence](docs/evidence/README.md)
+[Quick start](#quick-start) | [MS2 deliverables](#milestone-2-deliverables) | [Architecture](docs/architecture.md) | [Evidence](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/README.md)
+
+[完整中文技术文档](docs/technical_document_zh.md) · [100 个技术答辩问答](docs/technical_qa_zh.md)
+
+[Frontend、Backend 与 Algorithm 详细说明](docs/frontend_backend_algorithm_zh.md)
 
 </div>
 
@@ -14,10 +18,33 @@ thin, and writes a report in which every citation is checked against the papers 
 
 AC215 Fall 2026 · Yuhui Liu, Ziheng Qi, Wenhao Zhang
 
+## Source-only milestone3 branch
+
+This branch contains application source, deployment scripts, dependency locks and documentation.
+Tests, smoke/verification scripts, execution logs and generated evidence are intentionally
+excluded. Existing tests and evidence remain available in the `milestone2` history and locally;
+commands such as `make test` require those local test files. `make check-fast` checks source
+formatting, lint and configuration without requiring the test directories.
+The `.gitignore` also excludes runtime secrets, local SDKs, database files and migration backups.
+
+## Milestone 3 deployment additions
+
+The full application and existing data now run on a [GCP VM](src/deployment/README.md) using
+Docker Compose, persistent disk, Secret Manager and private IAP SSH access. The migration
+preserved 500 papers, 1138 vector chunks and existing review history. Migration evidence is
+retained locally and is intentionally excluded from this source-only branch.
+
+The [Cloud Run relevance API](src/model-deploy/README.md) adds containerized inference,
+versioned artifacts, request logging and a deployment script. The API backend can
+select it with `RELEVANCE_PROVIDER=trained` and `RELEVANCE_MODEL_URL`; Compose forwards both.
+Cloud Run is deployed in `jovial-root-508703-n0/us-central1`; access instructions and the current
+authentication policy are in the service README. The model is a manually specified baseline:
+Vertex AI training, experiment tracking and the ML workflow remain outstanding MS3 work.
+
 ## Milestone 2 deliverables
 
 Verified on 2026-10-20 from a fresh clone with no API keys: `make run` reached a healthy stack in
-about three minutes ([log](docs/evidence/pipeline_run.log)), and the 246 tests pass.
+about three minutes ([log](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/pipeline_run.log)), and the 246 tests pass.
 
 | MS2 deliverable | Where it is |
 |---|---|
@@ -29,11 +56,11 @@ about three minutes ([log](docs/evidence/pipeline_run.log)), and the 246 tests p
 | `pyproject.toml` (using uv) for each container | [data-collector](src/data-collector/pyproject.toml), [data-processor](src/data-processor/pyproject.toml), [mcp-service](src/mcp-service/pyproject.toml), [api-service](src/api-service/pyproject.toml), [data-versioning](src/data-versioning/pyproject.toml), each with its `uv.lock`; the Next.js frontend uses [package.json](src/frontend-app/package.json) |
 | Scripts or `docker-compose.yml` | [docker-compose.yml](docker-compose.yml), [Makefile](Makefile) |
 | Documentation explaining the pipeline and exact run instructions | [Quick start](#quick-start), [Data pipeline](#data-pipeline), [data versions](docs/data_versioning.md) |
-| Evidence it works end-to-end (logs + a small sample input → output artifact) | [pipeline log](docs/evidence/pipeline_run.log); [one paper from arXiv record to model context](docs/evidence/sample/README.md) |
+| Evidence it works end-to-end (logs + a small sample input → output artifact) | [pipeline log](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/pipeline_run.log); [one paper from arXiv record to model context](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/sample/README.md) |
 | **3. Teams using LLMs** | |
 | Containerized RAG pipeline with scripts for chunking, vectorization, and DB integration | [chunking.py](src/data-processor/processor/chunking.py), [indexing.py](src/data-processor/processor/indexing.py) (embeddings, Chroma), [database.py](src/data-processor/processor/database.py) (PostgreSQL) |
 | Documentation of the pipeline design and usage | [Retrieval](#retrieval), [docs/architecture.md](docs/architecture.md) |
-| Logs showing pipeline runs with sample data | [pipeline log](docs/evidence/pipeline_run.log); [all evidence](docs/evidence/README.md) |
+| Logs showing pipeline runs with sample data | [pipeline log](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/pipeline_run.log); [all evidence](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/README.md) |
 | Evidence of one end-to-end retrieval example | [docs/retrieval_example.md](docs/retrieval_example.md) |
 | **5. Application mock-up** | |
 | Mock-up/wireframe plus a minimal working app skeleton | [MS1 wireframe](docs/images/wireframe_ms1.png); [src/frontend-app](src/frontend-app) ([home](docs/images/frontend_home.png), [run](docs/images/frontend_run.png)) |
@@ -43,7 +70,7 @@ about three minutes ([log](docs/evidence/pipeline_run.log)), and the 246 tests p
 Prerequisites: Docker Desktop with Compose v2, and `make`.
 
 ```bash
-git clone --branch milestone2 https://github.com/WHZ2003/AC215_SurveyScout.git
+git clone --branch milestone3 https://github.com/WHZ2003/AC215_SurveyScout.git
 cd AC215_SurveyScout
 cp .env.example .env    # optional: model keys; with none, every step runs offline
 make run                # collect, process, then serve the app
@@ -85,7 +112,7 @@ flowchart LR
 
 ### Data pipeline
 
-| Stage | Container | Writes | Version in the [fresh-clone run](docs/evidence/pipeline_run.log) |
+| Stage | Container | Writes | Version in the [fresh-clone run](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/pipeline_run.log) |
 |---|---|---|---|
 | collect papers | data-collector | `data/raw/arxiv/<version>/papers.jsonl` | `arxiv-20261020-471b9b36` |
 | collect citations | data-collector | `data/raw/s2/<version>/citations.jsonl` | `s2-20261020-0def2902` |
@@ -152,7 +179,8 @@ src/
   api-service/       FastAPI: the review workflow and its memory
   frontend-app/      Next.js app
   data-versioning/   DVC with a GCS remote
-  model-training/ ml-workflow/ model-deploy/ deployment/   placeholders for MS3 to MS5
+  model-deploy/      Cloud Run relevance API, deployment and verification scripts
+  model-training/ ml-workflow/ deployment/   placeholders for MS3 to MS5
 docker-compose.yml   the full pipeline and app (make run)
 setup.md             setup step by step in PowerShell
 docs/                design, setup, data versions, memory, evidence

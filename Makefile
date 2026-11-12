@@ -1,9 +1,10 @@
 # SurveyScout: every task is a target here; `make` lists them. People, the git hook and CI all
 # run the same targets (L09: one interface for the project's tasks).
 
-PYTHON_SERVICES := src/common src/data-collector src/data-processor src/mcp-service src/api-service
+PYTHON_SERVICES := src/common src/data-collector src/data-processor src/mcp-service src/api-service src/model-deploy
 LOCKED_PROJECTS := . $(PYTHON_SERVICES) src/data-versioning
 DOCKERFILES := $(wildcard src/*/Dockerfile) Dockerfile.checks
+CHECK_PATHS := src $(wildcard tests)
 
 # uv refuses a stale lockfile instead of quietly re-locking it: a lockfile changes only on purpose
 export UV_LOCKED := 1
@@ -65,17 +66,18 @@ test-images: ## the same suites inside each service's dev image: only Docker nee
 	@for s in data-collector data-processor mcp-service; do echo "== $$s"; \
 		docker build -q --target dev -t surveyscout-$$s-dev -f src/$$s/Dockerfile src >/dev/null && \
 		docker run --rm surveyscout-$$s-dev || exit 1; done
-	@echo "== api-service"; docker build -q --target dev -t surveyscout-api-service-dev src/api-service >/dev/null && \
-		docker run --rm surveyscout-api-service-dev
+	@for s in api-service model-deploy; do echo "== $$s"; \
+		docker build -q --target dev -t surveyscout-$$s-dev src/$$s >/dev/null && \
+		docker run --rm surveyscout-$$s-dev || exit 1; done
 
 fmt: ## format the Python code, one way, no arguments
-	uv run --group lint ruff format src tests
+	uv run --group lint ruff format $(CHECK_PATHS)
 
 fmt-check: ## say which files the formatter would change
-	uv run --group lint ruff format --check src tests
+	uv run --group lint ruff format --check $(CHECK_PATHS)
 
 lint: ## check the code against the rules in pyproject.toml
-	uv run --group lint ruff check src tests
+	uv run --group lint ruff check $(CHECK_PATHS)
 
 lint-config: ## lint the YAML, the pyproject files, the lockfiles and the Dockerfiles
 	uv run --group lint yamllint --strict .

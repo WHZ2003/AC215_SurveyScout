@@ -35,7 +35,7 @@ def latest_manifest(parent: Path) -> Manifest | None:
     pointer = parent / LATEST_NAME
     if not pointer.exists():
         return None
-    folder = parent / pointer.read_text().strip()
+    folder = parent / pointer.read_text(encoding="utf-8").strip()
     return read_manifest(folder) if (folder / "manifest.json").exists() else None
 
 
@@ -62,7 +62,7 @@ def _write_versioned(
     incoming = parent / "_incoming"
     incoming.mkdir(parents=True, exist_ok=True)
     data_path = incoming / file_name
-    data_path.write_text("".join(line + "\n" for line in lines))
+    data_path.write_text("".join(line + "\n" for line in lines), encoding="utf-8", newline="\n")
     digest = sha256_file(data_path)
     version_id = make_version_id(prefix, {"params": params, "content": digest})
     folder = parent / version_id
@@ -115,20 +115,22 @@ def write_citations(
         parent, "raw-s2", "s2", "citations.jsonl", lines, params, counts, {"arxiv": arxiv_version}
     )
     if missing:  # the next run fetches only these and keeps the edges above
-        (parent / manifest.version_id / MISSING_FILE).write_text("".join(f"{i}\n" for i in missing))
+        (parent / manifest.version_id / MISSING_FILE).write_text(
+            "".join(f"{i}\n" for i in missing), encoding="utf-8", newline="\n"
+        )
     return manifest
 
 
 def read_citations(folder: Path) -> tuple[list[CitationEdge], list[str] | None]:
     """The edges of a citation snapshot, and the papers it is missing (None: not recorded)."""
-    with (folder / "citations.jsonl").open() as handle:
+    with (folder / "citations.jsonl").open(encoding="utf-8") as handle:
         edges = [CitationEdge.model_validate_json(line) for line in handle if line.strip()]
     missing_path = folder / MISSING_FILE
-    missing = missing_path.read_text().split() if missing_path.exists() else None
+    missing = missing_path.read_text(encoding="utf-8").split() if missing_path.exists() else None
     return edges, missing
 
 
 def read_papers(folder: Path) -> list[PaperRecord]:
     """Read the records of a paper snapshot folder."""
-    with (folder / "papers.jsonl").open() as handle:
+    with (folder / "papers.jsonl").open(encoding="utf-8") as handle:
         return [PaperRecord.model_validate_json(line) for line in handle if line.strip()]

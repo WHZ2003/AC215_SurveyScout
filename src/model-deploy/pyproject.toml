@@ -1,0 +1,23 @@
+[project]
+name = "model-deploy"
+version = "0.1.0"
+description = "SurveyScout relevance-model inference service for Cloud Run"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.118,<0.144",
+    "pydantic>=2.11",
+    "uvicorn[standard]>=0.35",
+]
+
+[dependency-groups]
+test = ["pytest>=8.4", "pytest-cov>=6.2"]
+dev = [{ include-group = "test" }]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--cov=model_service --cov-report=term-missing --cov-fail-under=85"

@@ -1,7 +1,8 @@
 """Relevance: is this paper part of the review? The TA's suggestion is Jev, a decision model.
 
-Three deciders give a probability that a paper is relevant to the question:
+Four deciders give a probability that a paper is relevant to the question:
 
+    CloudRunDecider the SurveyScout relevance model deployed as a serverless API
     JevDecider      TypeSafe's Jev, a yes-or-no ("noul") question; calibrated, cheap, no text
     LLMDecider      an LLM asked for a probability; the baseline Jev is compared against
     OfflineDecider  the retrieval similarity itself; no key, for demos and tests
@@ -55,6 +56,74 @@ class OfflineDecider:
     async def probabilities(self, question: str, papers: list[Paper]) -> list[float]:
         """Clamp each similarity into [0, 1]."""
         return [min(1.0, max(0.0, p.similarity)) for p in papers]
+
+
+class CloudRunDecider:
+    """Call SurveyScout's versioned relevance service with bounded inference batches."""
+
+    multi_topic = True
+
+    def __init__(
+        self,
+        url: str,
+        client: httpx.AsyncClient | None = None,
+        timeout: float = 30,
+    ) -> None:
+        """Configure the serverless model endpoint."""
+        self._url = url.rstrip("/")
+        self._client = client
+        self._timeout = timeout
+        self.name = "trained:cloud-run"
+
+    @staticmethod
+    def _instance(question: str, paper: Paper, subtopic: str | None = None) -> dict[str, object]:
+        """Translate the harness contract into the serving contract."""
+        return {
+            "question": question,
+            "subtopic": subtopic,
+            "paper": {
+                "arxiv_id": paper.arxiv_id,
+                "title": paper.title,
+                "snippet": paper.snippet,
+                "year": paper.year,
+                "similarity": paper.similarity,
+            },
+        }
+
+    async def _predict(self, instances: list[dict[str, object]]) -> list[float]:
+        """Return ordered probabilities from one service call."""
+
+        async def ask(client: httpx.AsyncClient) -> list[float]:
+            probabilities = []
+            for offset in range(0, len(instances), 64):
+                batch = instances[offset : offset + 64]
+                response = await client.post(f"{self._url}/predict", json={"instances": batch})
+                response.raise_for_status()
+                predictions = response.json()["predictions"]
+                if len(predictions) != len(batch):
+                    raise ValueError("Relevance service returned the wrong number of predictions")
+                probabilities.extend(float(prediction["probability"]) for prediction in predictions)
+            return probabilities
+
+        if self._client is not None:
+            return await ask(self._client)
+        async with httpx.AsyncClient(timeout=self._timeout) as client:
+            return await ask(client)
+
+    async def probabilities(self, question: str, papers: list[Paper]) -> list[float]:
+        """Judge a bounded batch of papers against the review question."""
+        return await self._predict([self._instance(question, paper) for paper in papers])
+
+    async def topic_probabilities(
+        self, question: str, subtopics: list[Subtopic], paper: Paper
+    ) -> list[float]:
+        """Judge one paper independently against every supplied subtopic."""
+        return await self._predict(
+            [
+                self._instance(question, paper, f"{subtopic.name}: {subtopic.description}")
+                for subtopic in subtopics
+            ]
+        )
 
 
 MIN_QUOTE_WORDS = 4

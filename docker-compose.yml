@@ -85,6 +85,10 @@ services:
       GRAPH_NEIGHBORS: ${GRAPH_NEIGHBORS:-10}
       CARD_PROVIDER: ${CARD_PROVIDER:-heuristic}
       CARD_LIMIT: ${CARD_LIMIT:-}
+      CARD_WORKERS: ${CARD_WORKERS:-8}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}  # only read by CARD_PROVIDER=deepseek
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
     volumes:
       - ./data:/data
       - model_cache:/home/app/.cache  # the local embedding model, downloaded once
@@ -141,6 +145,7 @@ services:
       JEV_MODEL: ${JEV_MODEL:-jev-latest}
       LLM_PROVIDER: ${LLM_PROVIDER:-auto}
       RELEVANCE_PROVIDER: ${RELEVANCE_PROVIDER:-auto}
+      RELEVANCE_MODEL_URL: ${RELEVANCE_MODEL_URL:-}
       ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
     ports:
       - "127.0.0.1:9000:9000"

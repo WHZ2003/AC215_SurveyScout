@@ -30,19 +30,19 @@ BATCH = 500
 
 def _read_stage(path: Path) -> Manifest | None:
     """Read a stage manifest written by _write_stage, or None."""
-    return Manifest.model_validate_json(path.read_text()) if path.exists() else None
+    return Manifest.model_validate_json(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
 def _write_stage(path: Path, manifest: Manifest) -> Manifest:
     """Write a stage manifest next to the stage's output."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(manifest.model_dump_json(indent=2) + "\n")
+    path.write_text(manifest.model_dump_json(indent=2) + "\n", encoding="utf-8", newline="\n")
     return manifest
 
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
     """Read one JSON object per line."""
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         return [json.loads(line) for line in handle if line.strip()]
 
 
@@ -103,7 +103,7 @@ def chunk_stage(settings: Settings, embedder: Embedder | None = None) -> Manifes
                 json.dumps({"id": f"{record.arxiv_id}#{index}", "text": text, "metadata": metadata})
             )
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("".join(line + "\n" for line in lines))
+    out.write_text("".join(line + "\n" for line in lines), encoding="utf-8", newline="\n")
     digest = sha256_file(out)
     manifest = Manifest(
         kind="chunks",
@@ -142,7 +142,9 @@ def embed_stage(settings: Settings, embedder: Embedder | None = None) -> Manifes
         "".join(
             json.dumps({"id": c["id"], "embedding": v}) + "\n"
             for c, v in zip(chunks, vectors, strict=True)
-        )
+        ),
+        encoding="utf-8",
+        newline="\n",
     )
     digest = sha256_file(out)
     manifest = Manifest(

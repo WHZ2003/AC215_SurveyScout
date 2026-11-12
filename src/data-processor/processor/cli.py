@@ -1,7 +1,7 @@
 """Command line of the data processor. Run `python -m processor.cli help` for the commands.
 
     build-library   raw snapshots -> library/papers/*.md and library/manifest.json
-    cards           write missing paper cards (heuristic, openai, or none)
+    cards           write missing paper cards (heuristic, openai, deepseek, or none)
     index-db        library -> PostgreSQL tables (papers, authors, categories, citations, cards)
     chunk           library -> processed/chunks-<method>.jsonl
     embed           chunks -> processed/embeddings-<method>-<embedder>.jsonl
@@ -31,7 +31,7 @@ def run_build_library(settings: Settings, args: argparse.Namespace) -> None:
 def run_cards(settings: Settings, args: argparse.Namespace) -> None:
     """Write cards for papers that have none, then re-render the library files."""
     provider = args.provider or settings.card_provider
-    writer = cards.make_writer(provider, settings.openai_model)
+    writer = cards.make_writer(provider, settings.openai_model, settings.deepseek_model)
     if writer is None:
         log.info("Card provider is 'none': skipping cards")
         return
@@ -42,8 +42,9 @@ def run_cards(settings: Settings, args: argparse.Namespace) -> None:
     )
     existing = library.read_cards(settings.library_dir)
     limit = args.limit if args.limit is not None else settings.card_limit
+    workers = 1 if provider == "heuristic" else settings.card_workers
     library.write_cards(
-        settings.library_dir, cards.write_missing_cards(records, existing, writer, limit)
+        settings.library_dir, cards.write_missing_cards(records, existing, writer, limit, workers)
     )
     library.build_library(settings.data_dir, arxiv_version)
 
@@ -123,7 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
         command = commands.add_parser(name)
         command.add_argument("--snapshot", default="latest", help="raw paper snapshot version")
         command.add_argument(
-            "--provider", default=None, help="card provider: heuristic|openai|none"
+            "--provider", default=None, help="card provider: heuristic|openai|deepseek|none"
         )
         command.add_argument("--limit", type=int, default=None, help="at most N new cards")
         command.add_argument(

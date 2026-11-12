@@ -7,7 +7,13 @@ from collections.abc import Callable
 from api.harness.contracts import RunConfig, RunState
 from api.harness.llm import DeepSeekLLM, GeminiLLM, OpenAILLM, StructuredLLM
 from api.harness.loop import Harness
-from api.harness.relevance import JevDecider, LLMDecider, OfflineDecider, RelevanceDecider
+from api.harness.relevance import (
+    CloudRunDecider,
+    JevDecider,
+    LLMDecider,
+    OfflineDecider,
+    RelevanceDecider,
+)
 from api.library_client import LibraryClient
 from api.memory import Memory
 from api.settings import Settings
@@ -29,11 +35,17 @@ def make_llm(settings: Settings) -> StructuredLLM | None:
 
 def make_decider(settings: Settings, llm: StructuredLLM | None) -> RelevanceDecider:
     """Select relevance without changing the generation provider."""
+    if settings.relevance_provider == "trained":
+        if not settings.relevance_model_url:
+            raise ValueError("RELEVANCE_MODEL_URL is required for RELEVANCE_PROVIDER=trained")
+        return CloudRunDecider(settings.relevance_model_url)
     if settings.relevance_provider == "jev":
         return JevDecider(model=settings.jev_model)
     if settings.relevance_provider == "llm" and llm is not None:
         return LLMDecider(llm)
-    return OfflineDecider()
+    if settings.relevance_provider == "offline":
+        return OfflineDecider()
+    raise ValueError("Unknown RELEVANCE_PROVIDER")
 
 
 class RunStore:

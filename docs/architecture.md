@@ -59,7 +59,8 @@ pre-filtering before vector search. The data-processor implements the first vers
    citations within the library. Agents read it with `read_paper` and search it with
    `grep_papers`: the "file system" side of hybrid retrieval, where we trust the model's keywords.
 2. **A card per paper**, written once: contribution, method, setting, key result, limitation.
-   The heuristic writer is free; the OpenAI writer is better and bounded by `CARD_LIMIT`.
+   The heuristic writer is free; the model writers (DeepSeek or OpenAI) are better and bounded
+   by `CARD_LIMIT`, and replace heuristic cards when they run.
 3. **Graph tables** in PostgreSQL: papers, authors, categories and citation edges from Semantic
    Scholar. They answer `filter_papers` and `get_neighbors`: finding papers through the graph.
 4. **Two indexes for `search_papers`**: chunk vectors in Chroma (chunked by the recursive,
