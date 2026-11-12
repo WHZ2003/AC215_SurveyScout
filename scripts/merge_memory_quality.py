@@ -11,6 +11,7 @@ from pathlib import Path
 from api_cost_quality import RUBRIC, QualityAudit, sample_claims, save
 from merge_memory_benchmark import ROOT, Meter, totals
 
+from api.memory import evidence
 from api.runs import make_llm
 from api.settings import Settings
 
@@ -19,6 +20,8 @@ async def main(output: Path) -> None:
     """Audit each report once without showing the judge the mode or performance numbers."""
     llm = make_llm(Settings.from_env())
     meter = Meter(llm, output)
+    manifest_path = output / "manifest.json"
+    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else None
     paths = [p for p in output.glob("r*/*/run.json") if p.parent.name != "seed"]
     paths.sort(key=lambda p: hashlib.sha256(str(p.relative_to(output)).encode()).hexdigest())
     for path in paths:
@@ -41,6 +44,14 @@ async def main(output: Path) -> None:
             for s in sources
             if s["ref"]["source_type"] == "abstract" and s["ref"]["paper_id"] in paper_ids
         }
+        if manifest:
+            # Both arms' judges see the same candidate evidence, including rejected papers,
+            # so omissions can affect coverage instead of disappearing from the rubric.
+            topic = path.parent.parent.name.split("-", 1)[1]
+            abstracts = {
+                pid: evidence(pid, manifest["entries"][pid])[1]
+                for pid in manifest["candidates"][topic]
+            }
         claims = sample_claims(run)
         payload = {
             "question": run["config"]["question"],

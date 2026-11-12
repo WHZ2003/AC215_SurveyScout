@@ -127,7 +127,8 @@ def test_retrieval_order_does_not_assign_exclusive_topic_ownership():
     assert model.screen_calls == 1  # one batch call judges four papers for both topics
     assert all(s.retrieved == 4 for s in first.subtopics)
     assert len(first.seen) == 4
-    assert len([tool for tool, _ in library.calls if tool == "read_paper"]) == 2
+    # Every candidate is screened from its original abstract; accepted cards reuse the read.
+    assert len([tool for tool, _ in library.calls if tool == "read_paper"]) == 4
     assert first.report.coverage == {s.id: s.accepted for s in first.subtopics}
     shared = next(c for c in first.cards if c.arxiv_id == "2401.00002")
     assert len(shared.subtopic_ids) == 2

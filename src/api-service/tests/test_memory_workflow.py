@@ -202,18 +202,19 @@ def test_restart_recovers_checkpoint_and_skips_completed_external_work(tmp_path)
 
     first = state(max_rounds=1)
     asyncio.run(Harness(first, BrokenRead(), None, OfflineDecider(), db).run())
-    assert first.status == "failed" and first.pending["papers"]
-    seen_before = list(first.seen)
+    # Full abstracts are read after the search result is checkpointed, before screening.
+    assert first.status == "failed" and first.phase == "search"
+    query_before = first.subtopics[0].queries[0]
     new_db = Storage(url)
     recovered = new_db.get(first.run_id)
     library = FakeLibrary()
     asyncio.run(Harness(recovered, library, None, OfflineDecider(), new_db).run())
     assert recovered.status == "done"
     assert not any(
-        tool == "search_papers" and args["query"] == first.pending["query"]
+        tool == "search_papers" and args["query"] == query_before
         for tool, args in library.calls
     )
-    assert recovered.seen == seen_before
+    assert recovered.seen and len(recovered.seen) == len(set(recovered.seen))
     assert len(recovered.cards) == len({c.arxiv_id for c in recovered.cards})
     assert any(e.kind == "uncertain_request" for e in recovered.events)
     assert new_db.get(first.run_id).report.sections

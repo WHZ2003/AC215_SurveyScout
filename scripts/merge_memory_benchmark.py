@@ -10,6 +10,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
 import shutil
 import sys
 import time
@@ -20,16 +21,21 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from api_cost_quality import CASES, configure, save
 
-configure("improved")
+REMOTE_MCP = os.environ.get("SURVEYSCOUT_BENCHMARK_MCP_URL", "")
+if not REMOTE_MCP:
+    configure("improved")
 from api.harness.contracts import RunConfig
 from api.harness.llm import DeepSeekLLM, attempt_observer, schema_instructions
 from api.harness.relevance import LLMDecider
 from api.harness.workflow import Harness
+from api.library_client import MCPLibraryClient
 from api.runs import RunStore, make_llm
 from api.settings import Settings
 from api.storage import Storage
-from mcp_server.library import Library
-from mcp_server.settings import Settings as LibrarySettings
+
+if not REMOTE_MCP:
+    from mcp_server.library import Library
+    from mcp_server.settings import Settings as LibrarySettings
 
 CONFIG = dict(
     max_rounds=2,
@@ -135,8 +141,18 @@ async def main(args: argparse.Namespace) -> None:
     llm = make_llm(Settings.from_env())
     if not isinstance(llm, DeepSeekLLM):
         raise ValueError("This experiment requires the existing configured DeepSeek provider")
-    library = Library.from_settings(LibrarySettings.from_env())
-    stats = library.stats()
+    if llm.name != "deepseek-flash" or llm.base_url.rstrip("/") not in {
+        "https://api.deepseek.com",
+        "https://api.deepseek.com/v1",
+    }:
+        raise ValueError("This experiment requires direct DeepSeek deepseek-flash")
+    library = None
+    if REMOTE_MCP:
+        async with MCPLibraryClient(REMOTE_MCP) as client:
+            stats = await client.call("library_stats", {})
+    else:
+        library = Library.from_settings(LibrarySettings.from_env())
+        stats = library.stats()
     hashes = {
         str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
         for folder in [
@@ -152,6 +168,11 @@ async def main(args: argparse.Namespace) -> None:
         "config": CONFIG,
         "model": llm.name,
         "provider": llm.provider,
+        "modes": args.modes,
+        "transport": "production MCP HTTP" if REMOTE_MCP else "in-process library",
+        "model_endpoint": llm.base_url,
+        "output_token_cap": llm.output_tokens,
+        "commit": os.environ.get("SURVEYSCOUT_BENCHMARK_COMMIT", "unrecorded"),
         "library": stats,
         "source_hashes": hashes,
         "policies": {
@@ -161,7 +182,7 @@ async def main(args: argparse.Namespace) -> None:
         },
         "design": (
             "Common real seed review per topic/repeat; identical cards/sources copied to each arm. "
-            "Production record_finding creates legacy versus improved memories. No maintenance "
+            "Production record_finding creates each mode's memories. No maintenance "
             "calls. Follow-up order rotates; all samples retained, including failures."
         ),
         "limits": (
@@ -186,6 +207,8 @@ async def main(args: argparse.Namespace) -> None:
             pass
 
         async def call(self, name: str, arguments: dict) -> object:
+            if library is None:
+                raise RuntimeError("Local library is not configured")
             return {
                 "library_stats": library.stats,
                 "search_papers": library.retrieve,
@@ -195,6 +218,9 @@ async def main(args: argparse.Namespace) -> None:
                 "filter_papers": library.filter_papers,
                 "list_communities": library.list_communities,
             }[name](**arguments)
+
+    def library_factory() -> MCPLibraryClient | LocalTools:
+        return MCPLibraryClient(REMOTE_MCP) if REMOTE_MCP else LocalTools()
 
     async def run(sample: str, db: Path, question: str, mode: str, project: str) -> dict:
         target = output / sample / "metrics.json"
@@ -208,7 +234,7 @@ async def main(args: argparse.Namespace) -> None:
         state = store.start(
             RunConfig(question=question, project_id=project, memory_mode=mode, **CONFIG),
             {"llm": llm.name, "relevance": "llm:" + llm.name},
-            LocalTools,
+            library_factory,
             llm,
             LLMDecider(llm),
         )
@@ -262,7 +288,8 @@ async def main(args: argparse.Namespace) -> None:
             if seed["status"] != "done":
                 save(output / prefix / "seed-failure.json", seed)
                 continue
-            order = MODES[(repeat + topic_index) % 3 :] + MODES[: (repeat + topic_index) % 3]
+            offset = (repeat + topic_index) % len(args.modes)
+            order = args.modes[offset:] + args.modes[:offset]
             for mode in order:
                 folder = output / prefix / mode
                 folder.mkdir(parents=True, exist_ok=True)
@@ -273,7 +300,7 @@ async def main(args: argparse.Namespace) -> None:
                     seed_state = storage.get(seed["run_id"])
                     seed_state.memory_policy = mode
                     seed_state.config.memory_mode = mode
-                    harness = Harness(seed_state, LocalTools(), llm, LLMDecider(llm), storage)
+                    harness = Harness(seed_state, library_factory(), llm, LLMDecider(llm), storage)
                     for card in seed_state.cards:
                         harness.record_finding(card)
                     save(
@@ -283,11 +310,13 @@ async def main(args: argparse.Namespace) -> None:
                     storage.engine.dispose()
                 records.append(await run(prefix + "/" + mode, db, questions[1], mode, project))
                 save(output / "metrics.json", records)
-    library.engine.dispose()
+    if library is not None:
+        library.engine.dispose()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "results/merge-memory-20261112")
     parser.add_argument("--repeats", type=int, default=2, choices=[1, 2, 3])
+    parser.add_argument("--modes", nargs="+", choices=MODES, default=MODES)
     asyncio.run(main(parser.parse_args()))

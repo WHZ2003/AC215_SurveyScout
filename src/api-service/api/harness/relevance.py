@@ -353,7 +353,8 @@ ADJUDICATION_INSTRUCTIONS = (
 # Batched screening: several papers, every open subtopic, one call. With an LLM as the decider,
 # most candidates of a large library are clearly off-topic, and judging them one call each used
 # a review's whole call budget in its first round.
-SCREEN_SNIPPET = 900  # characters of each paper's snippet in a batch
+# Complete original abstracts are mandatory task material. ContextBuilder enforces
+# the input budget explicitly instead of dropping evidence at an arbitrary offset.
 
 
 class PaperScreen(BaseModel):
@@ -398,7 +399,7 @@ def batch_view(question: str, subtopics: list[Subtopic], papers: list[Paper]) ->
     for paper in papers:
         lines += [
             f"[{paper.arxiv_id}] {paper.title} ({paper.year or 'unknown'})",
-            paper.snippet[:SCREEN_SNIPPET],
+            paper.snippet,
             "",
         ]
     return "\n".join(lines).rstrip()
@@ -440,6 +441,6 @@ def adjudication_view(question: str, pairs: list[tuple[Subtopic, Paper]]) -> str
         lines += [
             f"- paper [{paper.arxiv_id}] for subtopic {subtopic.id}: {subtopic.name}: "
             f"{subtopic.description}",
-            f"  {paper.title} ({paper.year or 'unknown'}): {paper.snippet[:SCREEN_SNIPPET]}",
+            f"  {paper.title} ({paper.year or 'unknown'}): {paper.snippet}",
         ]
     return "\n".join(lines)

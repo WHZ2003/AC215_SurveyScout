@@ -412,9 +412,6 @@ async def screen(harness: "Harness", items: list[tuple[Paper, list[Subtopic]]]) 
                 state.scope_adjudication_steps.append(resolution_key)
                 harness.save()
             full = batch_view(harness.config.question, topics, pending)
-            full += "\nFull available snippets:\n" + canonical(
-                {p.arxiv_id: p.snippet for p in pending}
-            )
             full += f"\nAcceptance threshold: {harness.config.accept_threshold}"
             result = await harness.ask_for("relevance", "scope_adjudicate:" + operation, refs=refs)(
                 policy["adjudicate"], full, adjudication_schema

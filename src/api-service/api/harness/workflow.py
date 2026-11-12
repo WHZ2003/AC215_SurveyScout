@@ -65,7 +65,7 @@ def entry_fields(entry: str) -> dict[str, Any]:
         "title": title,
         "year": int(year) if year.isdigit() else None,
         "primary_category": found.get("primary_category"),
-        "snippet": snippet[:1000],
+        "snippet": snippet,
     }
 
 
@@ -539,21 +539,31 @@ class Harness:
             if r["arxiv_id"] not in seen
             and (len(existing) < self.config.max_cards or r["arxiv_id"] in existing)
         }
-        return [
-            Paper(
-                arxiv_id=r["arxiv_id"],
-                title=r.get("title") or "",
-                year=r.get("year"),
-                snippet=r.get("snippet") or "",
-                similarity=float(r.get("similarity") or 0),
-                found_by=query,
-                retrieval_signals=r.get("signals") or r.get("found_by") or [],
-                matched_concepts=r.get("concepts") or [],
-                related_to=r.get("related_to") or [],
-                subtopic_id=subtopic.id,
+        papers = []
+        for r in results.values():
+            # Search chunks locate papers; screening needs their complete original abstract.
+            # Reuse the durable read for carding and subsequent queries. Never include the
+            # generated card or citation sections as screening evidence.
+            entry = await self.tool("read_paper", arxiv_id=r["arxiv_id"])
+            fields = entry_fields(entry)
+            snippet = fields["snippet"]
+            if not re.search(r"^## Abstract\s*\n", entry, re.MULTILINE):
+                snippet = r.get("snippet") or ""
+            papers.append(
+                Paper(
+                    arxiv_id=r["arxiv_id"],
+                    title=r.get("title") or "",
+                    year=r.get("year"),
+                    snippet=snippet,
+                    similarity=float(r.get("similarity") or 0),
+                    found_by=query,
+                    retrieval_signals=r.get("signals") or r.get("found_by") or [],
+                    matched_concepts=r.get("concepts") or [],
+                    related_to=r.get("related_to") or [],
+                    subtopic_id=subtopic.id,
+                )
             )
-            for r in results.values()
-        ]
+        return papers
 
     async def follow_lead(self, subtopic: Subtopic, query: str) -> list[dict[str, Any]]:
         """Run a lead the re-planner chose: grep a term, or follow an accepted paper's citations.
