@@ -6,10 +6,6 @@
 
 [Quick start](#quick-start) | [MS2 deliverables](#milestone-2-deliverables) | [Architecture](docs/architecture.md) | [Evidence](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/README.md)
 
-[完整中文技术文档](docs/technical_document_zh.md) · [100 个技术答辩问答](docs/technical_qa_zh.md)
-
-[Frontend、Backend 与 Algorithm 详细说明](docs/frontend_backend_algorithm_zh.md)
-
 </div>
 
 Ask a research question. SurveyScout splits it into subtopics, searches a library of arXiv papers
