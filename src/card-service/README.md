@@ -59,7 +59,12 @@ curl -s -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d @src/card-service/example.json $URL/card
 ```
 
-Answers of the deployed service on 2026-11-12 (the second one took 2.6 seconds):
+The deployed service answering `curl` on 2026-11-12. In the screenshot `$U` is the URL above,
+`$H` is the `Authorization` header with the identity token and `$J` is `src/card-service/example.json`:
+
+<img src="../../docs/images/ms3_card_service_curl.png" alt="curl of POST /card on the deployed Cloud Run service returns the card written by the tuned model, its version and the token counts" width="720">
+
+The same answers as text, from an earlier call (the second one took 2.6 seconds):
 
 ```json
 {"status":"ok","model_version":"gemini-3.5-flash-lite-cards-e3-r8"}
