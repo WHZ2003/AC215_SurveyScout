@@ -1,0 +1,54 @@
+{
+  "provider": "DeepSeek direct",
+  "model": "deepseek-flash",
+  "thinking": false,
+  "output_tokens": 4096,
+  "input_budget": 24000,
+  "scope_revision": "v1.3",
+  "scope_semantics": "unchanged original-question-v1.2 prompts",
+  "recovery": "bounded-v2",
+  "planner": "default unchanged; fixed topics for stage1",
+  "memory": "independent empty SQLite/project per cell; memory off; maintenance disabled",
+  "index": {
+    "kind": "index",
+    "version_id": "index-20261111-29f430b3",
+    "created_at": "2026-11-11T07:03:25.105092Z",
+    "inputs": {
+      "library": "library-20261111-63b7d3a5",
+      "chunks": "chunks-20261111-b8ad8cce",
+      "embeddings": "embeddings-20261111-817235b6"
+    },
+    "params": {
+      "collection": "papers-recursive-minilm",
+      "collection_id": "aa75137d-b31b-4eb6-954a-2a7f927be7c7",
+      "embedder": "minilm",
+      "chunk_method": "recursive",
+      "space": "cosine"
+    },
+    "counts": {
+      "chunks": 2287,
+      "papers": 1000
+    },
+    "files": {}
+  },
+  "retrieval": "unchanged hybrid, k=3; no retrieval during fixed comparisons",
+  "prices_per_million_peak": {
+    "hit": 0.006,
+    "miss": 0.3,
+    "output": 1.2
+  },
+  "prices_per_million_offpeak": {
+    "hit": 0.003,
+    "miss": 0.15,
+    "output": 0.6
+  },
+  "price_source": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "checked_date": "2026-11-11",
+  "full_text_available": false,
+  "supplement_caps": {
+    "papers_per_task": 4,
+    "per_paper_reviews": 1,
+    "new_chunks": 2,
+    "new_bytes_conservative_token_bound": 1200
+  }
+}

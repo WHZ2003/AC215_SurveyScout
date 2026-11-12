@@ -1,0 +1,41 @@
+{
+  "request_limit": 1000,
+  "usd_limit": 3,
+  "stage_limits": {
+    "fixed": 120,
+    "planner": 120,
+    "full": 720,
+    "reliability": 40
+  },
+  "prices_per_million_peak": {
+    "hit": 0.006,
+    "miss": 0.3,
+    "output": 1.2
+  },
+  "pricing_source": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "pricing_checked": "2026-11-11",
+  "index": {
+    "kind": "index",
+    "version_id": "index-20261111-29f430b3",
+    "created_at": "2026-11-11T07:03:25.105092Z",
+    "inputs": {
+      "library": "library-20261111-63b7d3a5",
+      "chunks": "chunks-20261111-b8ad8cce",
+      "embeddings": "embeddings-20261111-817235b6"
+    },
+    "params": {
+      "collection": "papers-recursive-minilm",
+      "collection_id": "aa75137d-b31b-4eb6-954a-2a7f927be7c7",
+      "embedder": "minilm",
+      "chunk_method": "recursive",
+      "space": "cosine"
+    },
+    "counts": {
+      "chunks": 2287,
+      "papers": 1000
+    },
+    "files": {}
+  },
+  "memory": "empty isolated SQLite per cell; writes disabled",
+  "label_author": "assistant provisional, not independent human gold"
+}

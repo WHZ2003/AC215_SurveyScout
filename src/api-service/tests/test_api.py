@@ -92,6 +92,34 @@ def test_review_runs_in_the_background_and_reports(client):
     assert client.get("/api/v1/reviews/nope").status_code == 404
 
 
+@pytest.mark.parametrize(
+    "mode,revision", [("default", "v1"), ("minimal", "v2.1"), ("compact", "compact-v2.1")]
+)
+def test_new_planning_mode_is_explicit_and_cannot_disable_scope(client, mode, revision):
+    started = client.post(
+        "/api/v1/reviews",
+        json={
+            "question": "How is long-context retrieval evaluated?",
+            "planning_mode": mode,
+            "research_policy": "legacy",
+            "output_policy": "legacy",
+        },
+    )
+    assert started.status_code == 202
+    state = client.get(f"/api/v1/reviews/{started.json()['run_id']}").json()
+    assert state["research_policy"] != "legacy"
+    assert state["scope_revision"] == "v1.3"
+    assert state["planning_revision"] == revision
+    assert state["output_policy"] == "bounded-v2"
+    assert (
+        client.post(
+            "/api/v1/reviews",
+            json={"question": "A valid research question", "planning_mode": "legacy"},
+        ).status_code
+        == 422
+    )
+
+
 def test_settings_resolve_providers_from_keys(monkeypatch):
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)

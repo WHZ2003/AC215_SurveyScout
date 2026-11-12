@@ -1,0 +1,566 @@
+{
+  "version": "evidence-budget-v1",
+  "max_attempts": 900,
+  "limit_usd": 3.0,
+  "attempts": 61,
+  "charged_or_reserved_usd": 0.0466155,
+  "unknown_usage_reservations": 0,
+  "stage_limits": {
+    "grounding": 120,
+    "supplementation": 160,
+    "plan-gap": 100,
+    "full": 480,
+    "reliability": 40
+  },
+  "reservations": [
+    {
+      "id": 1,
+      "cell": "fixed-long-quote-1-0",
+      "stage": "grounding",
+      "reserved": 0.0092805,
+      "charged": 0.001013376,
+      "at": "2026-11-12T03:31:07.176675+00:00",
+      "usage": "{\"prompt_tokens\": 2732, \"completion_tokens\": 381, \"total_tokens\": 3113, \"prompt_cache_hit_tokens\": 896, \"prompt_cache_miss_tokens\": 1836}"
+    },
+    {
+      "id": 2,
+      "cell": "fixed-long-ids-1-0",
+      "stage": "grounding",
+      "reserved": 0.009168,
+      "charged": 0.001413804,
+      "at": "2026-11-12T03:31:10.140286+00:00",
+      "usage": "{\"prompt_tokens\": 2481, \"completion_tokens\": 652, \"total_tokens\": 3133, \"prompt_cache_hit_tokens\": 384, \"prompt_cache_miss_tokens\": 2097}"
+    },
+    {
+      "id": 3,
+      "cell": "fixed-long-quote-1-1",
+      "stage": "grounding",
+      "reserved": 0.0093012,
+      "charged": 0.001070676,
+      "at": "2026-11-12T03:31:14.355752+00:00",
+      "usage": "{\"prompt_tokens\": 2803, \"completion_tokens\": 411, \"total_tokens\": 3214, \"prompt_cache_hit_tokens\": 896, \"prompt_cache_miss_tokens\": 1907}"
+    },
+    {
+      "id": 4,
+      "cell": "fixed-long-ids-1-1",
+      "stage": "grounding",
+      "reserved": 0.0092193,
+      "charged": 0.001150644,
+      "at": "2026-11-12T03:31:17.613730+00:00",
+      "usage": "{\"prompt_tokens\": 2583, \"completion_tokens\": 564, \"total_tokens\": 3147, \"prompt_cache_hit_tokens\": 1024, \"prompt_cache_miss_tokens\": 1559}"
+    },
+    {
+      "id": 5,
+      "cell": "fixed-long-quote-1-2",
+      "stage": "grounding",
+      "reserved": 0.0092649,
+      "charged": 0.0009410759999999999,
+      "at": "2026-11-12T03:31:21.254134+00:00",
+      "usage": "{\"prompt_tokens\": 2755, \"completion_tokens\": 315, \"total_tokens\": 3070, \"prompt_cache_hit_tokens\": 896, \"prompt_cache_miss_tokens\": 1859}"
+    },
+    {
+      "id": 6,
+      "cell": "fixed-long-ids-1-2",
+      "stage": "grounding",
+      "reserved": 0.0091524,
+      "charged": 0.001160844,
+      "at": "2026-11-12T03:31:24.178207+00:00",
+      "usage": "{\"prompt_tokens\": 2501, \"completion_tokens\": 593, \"total_tokens\": 3094, \"prompt_cache_hit_tokens\": 1024, \"prompt_cache_miss_tokens\": 1477}"
+    },
+    {
+      "id": 7,
+      "cell": "fixed-multimodal-quote-1-0",
+      "stage": "grounding",
+      "reserved": 0.009287700000000001,
+      "charged": 0.001055076,
+      "at": "2026-11-12T03:31:28.102582+00:00",
+      "usage": "{\"prompt_tokens\": 2779, \"completion_tokens\": 404, \"total_tokens\": 3183, \"prompt_cache_hit_tokens\": 896, \"prompt_cache_miss_tokens\": 1883}"
+    },
+    {
+      "id": 8,
+      "cell": "fixed-multimodal-ids-1-0",
+      "stage": "grounding",
+      "reserved": 0.009175200000000001,
+      "charged": 0.001254144,
+      "at": "2026-11-12T03:31:31.091852+00:00",
+      "usage": "{\"prompt_tokens\": 2492, \"completion_tokens\": 673, \"total_tokens\": 3165, \"prompt_cache_hit_tokens\": 1024, \"prompt_cache_miss_tokens\": 1468}"
+    },
+    {
+      "id": 9,
+      "cell": "fixed-multimodal-quote-1-1",
+      "stage": "grounding",
+      "reserved": 0.0092925,
+      "charged": 0.0009566759999999999,
+      "at": "2026-11-12T03:31:35.460945+00:00",
+      "usage": "{\"prompt_tokens\": 2759, \"completion_tokens\": 327, \"total_tokens\": 3086, \"prompt_cache_hit_tokens\": 896, \"prompt_cache_miss_tokens\": 1863}"
+    },
+    {
+      "id": 10,
+      "cell": "fixed-multimodal-ids-1-1",
+      "stage": "grounding",
+      "reserved": 0.00918,
+      "charged": 0.0010927439999999999,
+      "at": "2026-11-12T03:31:37.975408+00:00",
+      "usage": "{\"prompt_tokens\": 2498, \"completion_tokens\": 537, \"total_tokens\": 3035, \"prompt_cache_hit_tokens\": 1024, \"prompt_cache_miss_tokens\": 1474}"
+    },
+    {
+      "id": 11,
+      "cell": "fixed-multimodal-ids-1-1",
+      "stage": "grounding",
+      "reserved": 0.00918,
+      "charged": 0.0007668239999999999,
+      "at": "2026-11-12T03:31:42.449079+00:00",
+      "usage": "{\"prompt_tokens\": 2538, \"completion_tokens\": 569, \"total_tokens\": 3107, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 234}"
+    },
+    {
+      "id": 12,
+      "cell": "fixed-multimodal-quote-1-2",
+      "stage": "grounding",
+      "reserved": 0.0092835,
+      "charged": 0.0009557760000000001,
+      "at": "2026-11-12T03:31:46.477245+00:00",
+      "usage": "{\"prompt_tokens\": 2788, \"completion_tokens\": 319, \"total_tokens\": 3107, \"prompt_cache_hit_tokens\": 896, \"prompt_cache_miss_tokens\": 1892}"
+    },
+    {
+      "id": 13,
+      "cell": "fixed-multimodal-ids-1-2",
+      "stage": "grounding",
+      "reserved": 0.009171,
+      "charged": 0.0013915439999999998,
+      "at": "2026-11-12T03:31:49.310572+00:00",
+      "usage": "{\"prompt_tokens\": 2498, \"completion_tokens\": 786, \"total_tokens\": 3284, \"prompt_cache_hit_tokens\": 1024, \"prompt_cache_miss_tokens\": 1474}"
+    },
+    {
+      "id": 14,
+      "cell": "fixed-chinese-quote-1-0",
+      "stage": "grounding",
+      "reserved": 0.0092769,
+      "charged": 0.0009069479999999999,
+      "at": "2026-11-12T03:31:53.945179+00:00",
+      "usage": "{\"prompt_tokens\": 2747, \"completion_tokens\": 414, \"total_tokens\": 3161, \"prompt_cache_hit_tokens\": 1408, \"prompt_cache_miss_tokens\": 1339}"
+    },
+    {
+      "id": 15,
+      "cell": "fixed-chinese-ids-1-0",
+      "stage": "grounding",
+      "reserved": 0.0091644,
+      "charged": 0.0013485119999999998,
+      "at": "2026-11-12T03:31:56.951863+00:00",
+      "usage": "{\"prompt_tokens\": 2488, \"completion_tokens\": 784, \"total_tokens\": 3272, \"prompt_cache_hit_tokens\": 1152, \"prompt_cache_miss_tokens\": 1336}"
+    },
+    {
+      "id": 16,
+      "cell": "fixed-chinese-quote-1-1",
+      "stage": "grounding",
+      "reserved": 0.009297599999999998,
+      "charged": 0.000966648,
+      "at": "2026-11-12T03:32:01.307009+00:00",
+      "usage": "{\"prompt_tokens\": 2818, \"completion_tokens\": 446, \"total_tokens\": 3264, \"prompt_cache_hit_tokens\": 1408, \"prompt_cache_miss_tokens\": 1410}"
+    },
+    {
+      "id": 17,
+      "cell": "fixed-chinese-ids-1-1",
+      "stage": "grounding",
+      "reserved": 0.0092157,
+      "charged": 0.001136712,
+      "at": "2026-11-12T03:32:04.314270+00:00",
+      "usage": "{\"prompt_tokens\": 2590, \"completion_tokens\": 582, \"total_tokens\": 3172, \"prompt_cache_hit_tokens\": 1152, \"prompt_cache_miss_tokens\": 1438}"
+    },
+    {
+      "id": 18,
+      "cell": "fixed-chinese-quote-1-2",
+      "stage": "grounding",
+      "reserved": 0.0092613,
+      "charged": 0.0008286479999999999,
+      "at": "2026-11-12T03:32:08.142686+00:00",
+      "usage": "{\"prompt_tokens\": 2770, \"completion_tokens\": 343, \"total_tokens\": 3113, \"prompt_cache_hit_tokens\": 1408, \"prompt_cache_miss_tokens\": 1362}"
+    },
+    {
+      "id": 19,
+      "cell": "fixed-chinese-ids-1-2",
+      "stage": "grounding",
+      "reserved": 0.009148799999999999,
+      "charged": 0.000952512,
+      "at": "2026-11-12T03:32:10.743136+00:00",
+      "usage": "{\"prompt_tokens\": 2508, \"completion_tokens\": 449, \"total_tokens\": 2957, \"prompt_cache_hit_tokens\": 1152, \"prompt_cache_miss_tokens\": 1356}"
+    },
+    {
+      "id": 20,
+      "cell": "fixed-long-ids-2-0",
+      "stage": "grounding",
+      "reserved": 0.009168,
+      "charged": 0.001083324,
+      "at": "2026-11-12T03:32:13.919685+00:00",
+      "usage": "{\"prompt_tokens\": 2481, \"completion_tokens\": 847, \"total_tokens\": 3328, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 177}"
+    },
+    {
+      "id": 21,
+      "cell": "fixed-long-quote-2-0",
+      "stage": "grounding",
+      "reserved": 0.0092805,
+      "charged": 0.00052416,
+      "at": "2026-11-12T03:32:18.405209+00:00",
+      "usage": "{\"prompt_tokens\": 2732, \"completion_tokens\": 381, \"total_tokens\": 3113, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 172}"
+    },
+    {
+      "id": 22,
+      "cell": "fixed-long-ids-2-1",
+      "stage": "grounding",
+      "reserved": 0.0092193,
+      "charged": 0.000688692,
+      "at": "2026-11-12T03:32:21.451911+00:00",
+      "usage": "{\"prompt_tokens\": 2583, \"completion_tokens\": 524, \"total_tokens\": 3107, \"prompt_cache_hit_tokens\": 2432, \"prompt_cache_miss_tokens\": 151}"
+    },
+    {
+      "id": 23,
+      "cell": "fixed-long-quote-2-1",
+      "stage": "grounding",
+      "reserved": 0.0093012,
+      "charged": 0.0005910599999999999,
+      "at": "2026-11-12T03:32:25.404379+00:00",
+      "usage": "{\"prompt_tokens\": 2803, \"completion_tokens\": 419, \"total_tokens\": 3222, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 243}"
+    },
+    {
+      "id": 24,
+      "cell": "fixed-long-ids-2-2",
+      "stage": "grounding",
+      "reserved": 0.0091524,
+      "charged": 0.0010113239999999999,
+      "at": "2026-11-12T03:32:28.425357+00:00",
+      "usage": "{\"prompt_tokens\": 2501, \"completion_tokens\": 782, \"total_tokens\": 3283, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 197}"
+    },
+    {
+      "id": 25,
+      "cell": "fixed-long-quote-2-2",
+      "stage": "grounding",
+      "reserved": 0.0092649,
+      "charged": 0.00055266,
+      "at": "2026-11-12T03:32:32.475807+00:00",
+      "usage": "{\"prompt_tokens\": 2755, \"completion_tokens\": 399, \"total_tokens\": 3154, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 195}"
+    },
+    {
+      "id": 26,
+      "cell": "fixed-multimodal-ids-2-0",
+      "stage": "grounding",
+      "reserved": 0.009175200000000001,
+      "charged": 0.001055424,
+      "at": "2026-11-12T03:32:35.904219+00:00",
+      "usage": "{\"prompt_tokens\": 2492, \"completion_tokens\": 821, \"total_tokens\": 3313, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 188}"
+    },
+    {
+      "id": 27,
+      "cell": "fixed-multimodal-quote-2-0",
+      "stage": "grounding",
+      "reserved": 0.009287700000000001,
+      "charged": 0.0005742599999999999,
+      "at": "2026-11-12T03:32:40.706532+00:00",
+      "usage": "{\"prompt_tokens\": 2779, \"completion_tokens\": 411, \"total_tokens\": 3190, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 219}"
+    },
+    {
+      "id": 28,
+      "cell": "fixed-multimodal-ids-2-1",
+      "stage": "grounding",
+      "reserved": 0.00918,
+      "charged": 0.0007044239999999999,
+      "at": "2026-11-12T03:32:43.564317+00:00",
+      "usage": "{\"prompt_tokens\": 2498, \"completion_tokens\": 527, \"total_tokens\": 3025, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 194}"
+    },
+    {
+      "id": 29,
+      "cell": "fixed-multimodal-quote-2-1",
+      "stage": "grounding",
+      "reserved": 0.0092925,
+      "charged": 0.00051306,
+      "at": "2026-11-12T03:32:46.985384+00:00",
+      "usage": "{\"prompt_tokens\": 2759, \"completion_tokens\": 365, \"total_tokens\": 3124, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 199}"
+    },
+    {
+      "id": 30,
+      "cell": "fixed-multimodal-ids-2-2",
+      "stage": "grounding",
+      "reserved": 0.009171,
+      "charged": 0.000945624,
+      "at": "2026-11-12T03:32:49.949362+00:00",
+      "usage": "{\"prompt_tokens\": 2498, \"completion_tokens\": 728, \"total_tokens\": 3226, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 194}"
+    },
+    {
+      "id": 31,
+      "cell": "fixed-multimodal-quote-2-2",
+      "stage": "grounding",
+      "reserved": 0.0092835,
+      "charged": 0.00052056,
+      "at": "2026-11-12T03:32:54.192261+00:00",
+      "usage": "{\"prompt_tokens\": 2788, \"completion_tokens\": 364, \"total_tokens\": 3152, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 228}"
+    },
+    {
+      "id": 32,
+      "cell": "fixed-chinese-ids-2-0",
+      "stage": "grounding",
+      "reserved": 0.0091644,
+      "charged": 0.000894624,
+      "at": "2026-11-12T03:32:56.865136+00:00",
+      "usage": "{\"prompt_tokens\": 2488, \"completion_tokens\": 688, \"total_tokens\": 3176, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 184}"
+    },
+    {
+      "id": 33,
+      "cell": "fixed-chinese-quote-2-0",
+      "stage": "grounding",
+      "reserved": 0.0092769,
+      "charged": 0.00058026,
+      "at": "2026-11-12T03:33:00.877602+00:00",
+      "usage": "{\"prompt_tokens\": 2747, \"completion_tokens\": 424, \"total_tokens\": 3171, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 187}"
+    },
+    {
+      "id": 34,
+      "cell": "fixed-chinese-ids-2-1",
+      "stage": "grounding",
+      "reserved": 0.0092157,
+      "charged": 0.000965592,
+      "at": "2026-11-12T03:33:04.049199+00:00",
+      "usage": "{\"prompt_tokens\": 2590, \"completion_tokens\": 753, \"total_tokens\": 3343, \"prompt_cache_hit_tokens\": 2432, \"prompt_cache_miss_tokens\": 158}"
+    },
+    {
+      "id": 35,
+      "cell": "fixed-chinese-quote-2-1",
+      "stage": "grounding",
+      "reserved": 0.009297599999999998,
+      "charged": 0.0006071039999999999,
+      "at": "2026-11-12T03:33:08.539607+00:00",
+      "usage": "{\"prompt_tokens\": 2818, \"completion_tokens\": 459, \"total_tokens\": 3277, \"prompt_cache_hit_tokens\": 2684, \"prompt_cache_miss_tokens\": 134}"
+    },
+    {
+      "id": 36,
+      "cell": "fixed-chinese-ids-2-2",
+      "stage": "grounding",
+      "reserved": 0.009148799999999999,
+      "charged": 0.0005658239999999999,
+      "at": "2026-11-12T03:33:12.072974+00:00",
+      "usage": "{\"prompt_tokens\": 2508, \"completion_tokens\": 409, \"total_tokens\": 2917, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 204}"
+    },
+    {
+      "id": 37,
+      "cell": "fixed-chinese-quote-2-2",
+      "stage": "grounding",
+      "reserved": 0.0092613,
+      "charged": 0.00057756,
+      "at": "2026-11-12T03:33:14.900145+00:00",
+      "usage": "{\"prompt_tokens\": 2770, \"completion_tokens\": 416, \"total_tokens\": 3186, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 210}"
+    },
+    {
+      "id": 38,
+      "cell": "fixed-long-quote-3-0",
+      "stage": "grounding",
+      "reserved": 0.0092805,
+      "charged": 0.00056376,
+      "at": "2026-11-12T03:33:18.409237+00:00",
+      "usage": "{\"prompt_tokens\": 2732, \"completion_tokens\": 414, \"total_tokens\": 3146, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 172}"
+    },
+    {
+      "id": 39,
+      "cell": "fixed-long-ids-3-0",
+      "stage": "grounding",
+      "reserved": 0.009168,
+      "charged": 0.0008493239999999999,
+      "at": "2026-11-12T03:33:21.315809+00:00",
+      "usage": "{\"prompt_tokens\": 2481, \"completion_tokens\": 652, \"total_tokens\": 3133, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 177}"
+    },
+    {
+      "id": 40,
+      "cell": "fixed-long-quote-3-1",
+      "stage": "grounding",
+      "reserved": 0.0093012,
+      "charged": 0.00062586,
+      "at": "2026-11-12T03:33:25.293896+00:00",
+      "usage": "{\"prompt_tokens\": 2803, \"completion_tokens\": 448, \"total_tokens\": 3251, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 243}"
+    },
+    {
+      "id": 41,
+      "cell": "fixed-long-ids-3-1",
+      "stage": "grounding",
+      "reserved": 0.0092193,
+      "charged": 0.001031892,
+      "at": "2026-11-12T03:33:28.555339+00:00",
+      "usage": "{\"prompt_tokens\": 2583, \"completion_tokens\": 810, \"total_tokens\": 3393, \"prompt_cache_hit_tokens\": 2432, \"prompt_cache_miss_tokens\": 151}"
+    },
+    {
+      "id": 42,
+      "cell": "fixed-long-quote-3-2",
+      "stage": "grounding",
+      "reserved": 0.0092649,
+      "charged": 0.00051186,
+      "at": "2026-11-12T03:33:32.970913+00:00",
+      "usage": "{\"prompt_tokens\": 2755, \"completion_tokens\": 365, \"total_tokens\": 3120, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 195}"
+    },
+    {
+      "id": 43,
+      "cell": "fixed-long-ids-3-2",
+      "stage": "grounding",
+      "reserved": 0.0091524,
+      "charged": 0.0007101239999999999,
+      "at": "2026-11-12T03:33:35.579248+00:00",
+      "usage": "{\"prompt_tokens\": 2501, \"completion_tokens\": 531, \"total_tokens\": 3032, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 197}"
+    },
+    {
+      "id": 44,
+      "cell": "fixed-multimodal-quote-3-0",
+      "stage": "grounding",
+      "reserved": 0.009287700000000001,
+      "charged": 0.0005910599999999999,
+      "at": "2026-11-12T03:33:39.300308+00:00",
+      "usage": "{\"prompt_tokens\": 2779, \"completion_tokens\": 425, \"total_tokens\": 3204, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 219}"
+    },
+    {
+      "id": 45,
+      "cell": "fixed-multimodal-ids-3-0",
+      "stage": "grounding",
+      "reserved": 0.009175200000000001,
+      "charged": 0.000899424,
+      "at": "2026-11-12T03:33:42.365967+00:00",
+      "usage": "{\"prompt_tokens\": 2492, \"completion_tokens\": 691, \"total_tokens\": 3183, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 188}"
+    },
+    {
+      "id": 46,
+      "cell": "fixed-multimodal-quote-3-1",
+      "stage": "grounding",
+      "reserved": 0.0092925,
+      "charged": 0.00051426,
+      "at": "2026-11-12T03:33:46.699052+00:00",
+      "usage": "{\"prompt_tokens\": 2759, \"completion_tokens\": 366, \"total_tokens\": 3125, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 199}"
+    },
+    {
+      "id": 47,
+      "cell": "fixed-multimodal-ids-3-1",
+      "stage": "grounding",
+      "reserved": 0.00918,
+      "charged": 0.000806424,
+      "at": "2026-11-12T03:33:49.538284+00:00",
+      "usage": "{\"prompt_tokens\": 2498, \"completion_tokens\": 612, \"total_tokens\": 3110, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 194}"
+    },
+    {
+      "id": 48,
+      "cell": "fixed-multimodal-quote-3-2",
+      "stage": "grounding",
+      "reserved": 0.0092835,
+      "charged": 0.00046896,
+      "at": "2026-11-12T03:33:53.314764+00:00",
+      "usage": "{\"prompt_tokens\": 2788, \"completion_tokens\": 321, \"total_tokens\": 3109, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 228}"
+    },
+    {
+      "id": 49,
+      "cell": "fixed-multimodal-ids-3-2",
+      "stage": "grounding",
+      "reserved": 0.009171,
+      "charged": 0.000591624,
+      "at": "2026-11-12T03:33:56.031783+00:00",
+      "usage": "{\"prompt_tokens\": 2498, \"completion_tokens\": 433, \"total_tokens\": 2931, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 194}"
+    },
+    {
+      "id": 50,
+      "cell": "fixed-chinese-quote-3-0",
+      "stage": "grounding",
+      "reserved": 0.0092769,
+      "charged": 0.0005610599999999999,
+      "at": "2026-11-12T03:33:59.133116+00:00",
+      "usage": "{\"prompt_tokens\": 2747, \"completion_tokens\": 408, \"total_tokens\": 3155, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 187}"
+    },
+    {
+      "id": 51,
+      "cell": "fixed-chinese-ids-3-0",
+      "stage": "grounding",
+      "reserved": 0.0091644,
+      "charged": 0.000880224,
+      "at": "2026-11-12T03:34:01.802104+00:00",
+      "usage": "{\"prompt_tokens\": 2488, \"completion_tokens\": 676, \"total_tokens\": 3164, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 184}"
+    },
+    {
+      "id": 52,
+      "cell": "fixed-chinese-quote-3-1",
+      "stage": "grounding",
+      "reserved": 0.009297599999999998,
+      "charged": 0.000511104,
+      "at": "2026-11-12T03:34:05.885324+00:00",
+      "usage": "{\"prompt_tokens\": 2818, \"completion_tokens\": 379, \"total_tokens\": 3197, \"prompt_cache_hit_tokens\": 2684, \"prompt_cache_miss_tokens\": 134}"
+    },
+    {
+      "id": 53,
+      "cell": "fixed-chinese-ids-3-1",
+      "stage": "grounding",
+      "reserved": 0.0092157,
+      "charged": 0.000851592,
+      "at": "2026-11-12T03:34:08.984709+00:00",
+      "usage": "{\"prompt_tokens\": 2590, \"completion_tokens\": 658, \"total_tokens\": 3248, \"prompt_cache_hit_tokens\": 2432, \"prompt_cache_miss_tokens\": 158}"
+    },
+    {
+      "id": 54,
+      "cell": "fixed-chinese-quote-3-2",
+      "stage": "grounding",
+      "reserved": 0.0092613,
+      "charged": 0.00045756,
+      "at": "2026-11-12T03:34:13.294109+00:00",
+      "usage": "{\"prompt_tokens\": 2770, \"completion_tokens\": 316, \"total_tokens\": 3086, \"prompt_cache_hit_tokens\": 2560, \"prompt_cache_miss_tokens\": 210}"
+    },
+    {
+      "id": 55,
+      "cell": "fixed-chinese-ids-3-2",
+      "stage": "grounding",
+      "reserved": 0.009148799999999999,
+      "charged": 0.000639024,
+      "at": "2026-11-12T03:34:15.913936+00:00",
+      "usage": "{\"prompt_tokens\": 2508, \"completion_tokens\": 470, \"total_tokens\": 2978, \"prompt_cache_hit_tokens\": 2304, \"prompt_cache_miss_tokens\": 204}"
+    },
+    {
+      "id": 56,
+      "cell": "anchor-quote-1",
+      "stage": "grounding",
+      "reserved": 0.006655799999999999,
+      "charged": 0.0002031,
+      "at": "2026-11-12T03:34:38.293472+00:00",
+      "usage": "{\"prompt_tokens\": 413, \"completion_tokens\": 66, \"total_tokens\": 479, \"prompt_cache_hit_tokens\": 0, \"prompt_cache_miss_tokens\": 413}"
+    },
+    {
+      "id": 57,
+      "cell": "anchor-ids-1",
+      "stage": "grounding",
+      "reserved": 0.0066860999999999995,
+      "charged": 0.000315,
+      "at": "2026-11-12T03:34:39.538691+00:00",
+      "usage": "{\"prompt_tokens\": 462, \"completion_tokens\": 147, \"total_tokens\": 609, \"prompt_cache_hit_tokens\": 0, \"prompt_cache_miss_tokens\": 462}"
+    },
+    {
+      "id": 58,
+      "cell": "anchor-ids-2",
+      "stage": "grounding",
+      "reserved": 0.0066860999999999995,
+      "charged": 0.000239736,
+      "at": "2026-11-12T03:34:41.529110+00:00",
+      "usage": "{\"prompt_tokens\": 462, \"completion_tokens\": 147, \"total_tokens\": 609, \"prompt_cache_hit_tokens\": 256, \"prompt_cache_miss_tokens\": 206}"
+    },
+    {
+      "id": 59,
+      "cell": "anchor-quote-2",
+      "stage": "grounding",
+      "reserved": 0.006655799999999999,
+      "charged": 0.00012783600000000001,
+      "at": "2026-11-12T03:34:43.093808+00:00",
+      "usage": "{\"prompt_tokens\": 413, \"completion_tokens\": 66, \"total_tokens\": 479, \"prompt_cache_hit_tokens\": 256, \"prompt_cache_miss_tokens\": 157}"
+    },
+    {
+      "id": 60,
+      "cell": "anchor-quote-3",
+      "stage": "grounding",
+      "reserved": 0.006655799999999999,
+      "charged": 0.00010623599999999999,
+      "at": "2026-11-12T03:34:44.255209+00:00",
+      "usage": "{\"prompt_tokens\": 413, \"completion_tokens\": 48, \"total_tokens\": 461, \"prompt_cache_hit_tokens\": 256, \"prompt_cache_miss_tokens\": 157}"
+    },
+    {
+      "id": 61,
+      "cell": "anchor-ids-3",
+      "stage": "grounding",
+      "reserved": 0.0066860999999999995,
+      "charged": 0.000239736,
+      "at": "2026-11-12T03:34:45.497773+00:00",
+      "usage": "{\"prompt_tokens\": 462, \"completion_tokens\": 147, \"total_tokens\": 609, \"prompt_cache_hit_tokens\": 256, \"prompt_cache_miss_tokens\": 206}"
+    }
+  ]
+}

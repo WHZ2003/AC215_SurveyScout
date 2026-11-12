@@ -120,6 +120,54 @@ class FakeLLM:
 
     async def parse(self, instructions, prompt, schema):
         self.prompts.append((schema.__name__, prompt))
+        from api.harness.planner import ExpandedPlanDraft
+        from api.harness.scope import ScopedBatchScreen, ScopedPaperScreen, ScopeJudgement
+
+        if schema is ExpandedPlanDraft:
+            import json
+
+            material = json.loads(prompt)
+            question = material["question"]
+            return ExpandedPlanDraft(
+                aspects=[dict(id="a1", dimension="evaluation", source="question", quote=question)],
+                subtopics=[
+                    dict(
+                        name="Benchmarks",
+                        description="evaluation",
+                        queries=["long context benchmark"],
+                        answers_aspect="a1",
+                        answer_goal="Evaluate retrieval",
+                        priority="core",
+                    )
+                ],
+                expansion=dict(
+                    question_brief=question,
+                    research_object="long-context retrieval",
+                    tasks=["evaluate"],
+                    comparison_axes=[],
+                    expected_answer="benchmarks",
+                    explicit_constraints=[],
+                    interpretations=[],
+                    ambiguities=[],
+                    query_variants=["long context benchmark"],
+                ),
+            )
+        if schema is ScopedBatchScreen:
+            topics = [topic for topic, _ in listed_topics(prompt)]
+            return ScopedBatchScreen(
+                papers=[
+                    ScopedPaperScreen(
+                        paper_id=i,
+                        probabilities=dict.fromkeys(topics, 0.8),
+                        reason="support",
+                        evidence=dict.fromkeys(topics, quote(i)),
+                        scope=ScopeJudgement(
+                            status="pass", reason="support", aspect="evaluation", evidence=quote(i)
+                        ),
+                    )
+                    for i in listed_papers(prompt)
+                ]
+            )
         if schema is PlanDraft:
             return PlanDraft(
                 subtopics=[

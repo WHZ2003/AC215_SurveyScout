@@ -1,0 +1,13 @@
+{
+  "api_attempts": 290,
+  "usage_records": 290,
+  "input_tokens": 604957,
+  "output_tokens": 118261,
+  "cache_hit_tokens": 333696,
+  "cache_miss_tokens": 271261,
+  "cache_split_missing_records": 0,
+  "estimated_usd_offpeak": 0.11264683800000001,
+  "estimated_usd_peak": 0.22529367600000003,
+  "estimated_usd_at_recorded_time": 0.11264683800000001,
+  "attempts_without_usage": 0
+}

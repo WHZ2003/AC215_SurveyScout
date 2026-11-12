@@ -38,6 +38,11 @@ class ContextBundle(BaseModel):
     input_token_budget: int
     omitted: list[dict[str, str]] = Field(default_factory=list)
     status: str = "ready"
+    memory_revision: int = 0
+    memory_revisions: dict[str, int] = Field(default_factory=dict)
+    selection_policy: str = "legacy-v1"
+    ranking: list[dict] = Field(default_factory=list)
+    compaction_ids: list[str] = Field(default_factory=list)
 
 
 class ContextBuilder:
@@ -51,6 +56,18 @@ class ContextBuilder:
         self, role: str, run_state: RunState, current_task: dict, input_token_budget: int
     ) -> ContextBundle:
         """Keep required material intact, then admit scoped optional material in stable order."""
+        if run_state.memory_policy == "improved":
+            from api.memory_retrieval import build_context
+
+            memories = (
+                [m for m in self.memories if m.memory_type == "constraint"]
+                if (
+                    role == "planner"
+                    and run_state.research_policy in {"constrained-v1", "expansion-v1"}
+                )
+                else self.memories
+            )
+            return build_context(memories, role, run_state, current_task, input_token_budget)
         if role not in {"planner", "replanner", "relevance", "carder", "synthesizer"}:
             raise ValueError("Unsupported context role")
         state = run_state
@@ -86,7 +103,10 @@ class ContextBuilder:
                     )
         mandatory = count()
         seen = set()
-        for m in sorted(self.memories, key=lambda m: (m.memory_type, m.memory_id)):
+        candidates = [] if state.memory_policy == "off" else self.memories
+        if role == "planner" and state.research_policy in {"constrained-v1", "expansion-v1"}:
+            candidates = [m for m in candidates if m.memory_type == "constraint"]
+        for m in sorted(candidates, key=lambda m: (m.memory_type, m.memory_id)):
             reason = None
             if m.project_id != state.project_id:
                 reason = "different_project"

@@ -1,0 +1,114 @@
+{
+  "method": "Post-hoc nonblind assistant review of local original abstracts; not human gold",
+  "scope": "Partial means one necessary question aspect, not a complete answer. Ambiguous modality cases are not negatives.",
+  "labels": {
+    "2412.12075": {
+      "label": "ambiguous",
+      "reason": "Video MLLM clue retrieval benchmark; original question does not specify modality"
+    },
+    "2412.15204": {
+      "label": "ambiguous",
+      "reason": "Long-context QA/reasoning benchmark and length settings; retrieval-specific measurement unclear"
+    },
+    "2412.15386": {
+      "label": "partial",
+      "reason": "Length and information-position protocols plus F1/recall in language-model evaluation"
+    },
+    "2412.15605": {
+      "label": "insufficient",
+      "reason": "CAG comparisons bypass retrieval; abstract does not establish accuracy-length benchmark"
+    },
+    "2412.16926": {
+      "label": "irrelevant",
+      "reason": "Many-shot ICL example selection, not retrieval evaluation"
+    },
+    "2412.17483": {
+      "label": "partial",
+      "reason": "Long-context compression evaluated on synthetic recall; relevant task/failure evidence"
+    },
+    "2412.17592": {
+      "label": "irrelevant",
+      "reason": "Translation length effects, not retrieval accuracy"
+    },
+    "2412.18232": {
+      "label": "partial",
+      "reason": "Language-model in-context retrieval with passage-length compression and measured retrieval success"
+    },
+    "2412.18431": {
+      "label": "insufficient",
+      "reason": "Multi-hop RAG retrieval benchmarks, but long-context LM connection not established"
+    },
+    "2412.18537": {
+      "label": "irrelevant",
+      "reason": "Knowledge-graph QA prompting, no long-context retrieval measurement"
+    },
+    "2412.18811": {
+      "label": "insufficient",
+      "reason": "Length extrapolation and general capability evaluation, retrieval task unspecified"
+    },
+    "2412.18860": {
+      "label": "insufficient",
+      "reason": "Context extension evaluated on unspecified benchmarks"
+    },
+    "2412.18914": {
+      "label": "irrelevant",
+      "reason": "Long-range reasoning and token cost, no retrieval measurement"
+    },
+    "2412.19178": {
+      "label": "irrelevant",
+      "reason": "Temporal video-text matching benchmark, no LM context growth evaluation"
+    },
+    "2412.19482": {
+      "label": "irrelevant",
+      "reason": "Legal dense QA ranking, no long-context LM evaluation"
+    },
+    "2412.20072": {
+      "label": "insufficient",
+      "reason": "Hybrid-document extraction dataset, retrieval metric and context-length protocol unclear"
+    },
+    "2412.20212": {
+      "label": "irrelevant",
+      "reason": "Persian QA dataset, no long-context retrieval setting"
+    },
+    "2412.20657": {
+      "label": "irrelevant",
+      "reason": "Whole-body grasping diffusion model"
+    },
+    "2412.20953": {
+      "label": "irrelevant",
+      "reason": "Dense retriever SEO robustness, not language-model context growth"
+    },
+    "2501.00073": {
+      "label": "irrelevant",
+      "reason": "Positional representation hypothesis, no retrieval evaluation"
+    },
+    "2501.00332": {
+      "label": "insufficient",
+      "reason": "RAG document filtering and answer accuracy, no context-growth benchmark"
+    },
+    "2501.00513": {
+      "label": "ambiguous",
+      "reason": "MLLM video retrieval metrics; possible partial modality interpretation, no context growth"
+    },
+    "2501.00574": {
+      "label": "ambiguous",
+      "reason": "Video MLLM long-context needle benchmark; must not be rejected merely for being video"
+    },
+    "2501.00619": {
+      "label": "irrelevant",
+      "reason": "Image segmentation, denoising and classification; no language-model retrieval evidence"
+    },
+    "2501.00658": {
+      "label": "partial",
+      "reason": "Associative recall accuracy of long-range tokens supports a necessary evaluation aspect"
+    },
+    "2501.01880": {
+      "label": "partial",
+      "reason": "LC versus retrieval strategies evaluated on QA benchmarks; partial evaluation evidence"
+    },
+    "2501.05464": {
+      "label": "irrelevant",
+      "reason": "Medical QA case generation; no long-context retrieval measurement"
+    }
+  }
+}

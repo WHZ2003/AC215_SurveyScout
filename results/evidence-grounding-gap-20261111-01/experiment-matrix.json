@@ -1,0 +1,67 @@
+{
+  "version": "matrix-v1",
+  "frozen_before_paid": true,
+  "grounding": {
+    "questions": [
+      "long",
+      "chinese",
+      "multimodal"
+    ],
+    "arms": [
+      "quote",
+      "ids"
+    ],
+    "repeats": 3,
+    "papers_per_question": 9,
+    "batch": 3,
+    "cells": 54,
+    "max_actual_attempts": 108,
+    "adjudications": 0,
+    "same_visible_chars": 900,
+    "anchors": "One fixed English question x 2 arms x 3 repeats; max 12 attempts"
+  },
+  "supplementation": "Conditional on stage 1: E0 saved baseline; E1/E2 same eligibility, rank by retrieval score then paper ID; <=4 papers/task, one review/paper, 2 attempts",
+  "full": {
+    "conditional": true,
+    "questions": 3,
+    "arms": 2,
+    "repeats": 3,
+    "runs": 18,
+    "per_run_attempts": 20,
+    "max_attempts": 360,
+    "arms_description": "validated ID baseline versus same baseline plus gap scheduler",
+    "equal_search_opportunities": "two total rounds, three follow-up queries, same task caps"
+  },
+  "gates": {
+    "stage1": "Strictly fewer mechanical reference failures; no new known-negative admission or direct/multimodal retention regression; invariants pass",
+    "stage2": "E2 supported rescues must exceed E1 without new negative admissions",
+    "revision": "Only frozen omitted requirement; no automatic admissions",
+    "promotion": "Repeated requirement gains in two distinct families and <=20% added cost"
+  },
+  "stage_limits": {
+    "grounding": 120,
+    "supplementation": 160,
+    "plan-gap": 100,
+    "full": 480,
+    "reliability": 40
+  },
+  "global_attempts": 900,
+  "global_usd": 3.0,
+  "prospective_stop_after_stage1": {
+    "version": "stage-stop-v1",
+    "reason": "Stage 1 failed the preregistered mechanical improvement gate and relevant retention regressed. No dependent paid expansion.",
+    "E0": "saved ID baseline, no review",
+    "E1": "not run: same-evidence control is experimental only",
+    "E2": "not run: local availability does not override failed prerequisite",
+    "paid_requests_after_stage1": 0,
+    "offline_helpers_validated": true
+  },
+  "executed_full_runs": 0,
+  "remaining_full_matrix_if_gate_passed": {
+    "questions": 3,
+    "arms": 2,
+    "repeats": 3,
+    "runs": 18,
+    "requests_maximum": 360
+  }
+}

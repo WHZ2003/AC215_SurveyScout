@@ -1,0 +1,42 @@
+{
+  "amendment_before_retest": "v2 admitted medical negative twice; do not promote; revise applicability separately in v2.1 and preserve v2 results",
+  "scope_arms": {
+    "R0": "current v1.2",
+    "R1": "failed candidate v2",
+    "R1b": "v2.1 explicit object/task and question anchor"
+  },
+  "limits": {
+    "fixed": 240,
+    "planner": 120,
+    "full": 600,
+    "reliability": 40
+  },
+  "global_attempts": 1000,
+  "global_usd": 3,
+  "reason": "Reallocate 120 requests from gated full-flow reserve to fixed scope retest; no increase to global authorization. Full matrix still 36 cells if gates pass and global/stage budget permits; any incomplete cells remain explicit.",
+  "planner_matrix": "Completed C0/R2: 8 questions x 3 repeats. Next R2b: same 24 cells; then R3b: same 24 cells. No paid R0 planner-only arm: full R0 retains current full expansion baseline. Within planner 120-attempt cap.",
+  "full_matrix": "3 questions x 3 repeats x R0,R2b,R3b conditional on prior gates; existing v1.2 scope held identical",
+  "labels": "frozen candidates.json remains unchanged; revised prompt informed by long development failures only",
+  "stage_gate_decision": "Do not promote v2 or v2.1: fixed-candidate partial acceptance deteriorated; v2 additionally admitted medicine. Select existing v1.2 for planning comparison. No further prompt tuning in this round.",
+  "selected_scope": "v1.2 for R0,C0,R2,R3",
+  "planner_amendment": "R2 year output created orphan filter aspects and one cell failed. Freeze results; R2b adds separate filter_quotes with provenance and no config mutation. R3b adds compact skill 2.1.0 to R2b.",
+  "full_gate": "Proceed as evaluation only, not default promotion: R2b fixed candidate partial 3/9 versus C0 0/9 with medicine 0/3 each, narrow redundancy reduced. R2b has 2/24 invalid-anchor planner failures and R3b still has a redundant year topic; include failures in conclusions.",
+  "full_primary": {
+    "arms": [
+      "R0",
+      "R2b",
+      "R3b"
+    ],
+    "questions": [
+      "long",
+      "chinese",
+      "multimodal"
+    ],
+    "repeats": 3,
+    "scope": "v1.2 identical",
+    "output_policy": "bounded-v2 identical",
+    "output_tokens": 4096,
+    "max_api_attempts": 20,
+    "stage_cap": 600
+  }
+}

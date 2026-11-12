@@ -1,0 +1,50 @@
+{
+  "status": "passed",
+  "scope": "Offline artifact invariants, not semantic-quality proof; no API requests",
+  "starting_manifest_files": 77,
+  "changed_starting_files": 12,
+  "unrelated_starting_manifest_files_unchanged": 65,
+  "index_manifest_unchanged": true,
+  "cost_reconciled": true,
+  "api_requests": 625,
+  "usage_missing": 0,
+  "estimated_usd": 0.24068327400000006,
+  "conservative_ledger_usd": 0.4813665479999999,
+  "stage_counts": {
+    "fixed": 238,
+    "planner": 103,
+    "full": 267,
+    "reliability": 17
+  },
+  "full_runs": 27,
+  "full_done": 25,
+  "included_topic_decisions_checked": 22,
+  "operations_with_persisted_identity_and_at_most_two_attempts": 258,
+  "accepted_without_card": 0,
+  "citations_within_cards": true,
+  "failed_run_resume_requests": 0,
+  "failed_runs_remain_failed": 2,
+  "cjk_control": {
+    "R0": [
+      false,
+      false,
+      false
+    ],
+    "U": [
+      true,
+      true,
+      true
+    ]
+  },
+  "api_tests": {
+    "passed": 205,
+    "skipped": 4,
+    "coverage_percent": 91.72
+  },
+  "frontend_build": "passed",
+  "limitations": [
+    "Unrelated preservation checked against the starting manifest, not every filesystem byte",
+    "Scope/evidence fields checked structurally; model semantic mistakes remain",
+    "Ruff and git diff checks are separately recorded in validation-static-final.txt"
+  ]
+}

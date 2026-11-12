@@ -5,7 +5,7 @@ import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from api.harness import carder, planner, synthesizer
+from api.harness import carder, planner, scope, synthesizer
 from api.harness.context import ContextBuilder, relevance_view
 from api.harness.contracts import (
     Card,
@@ -24,6 +24,7 @@ from api.harness.llm import (
     StructuredLLM,
     T,
     attempt_observer,
+    provider_output_policy,
     schema_instructions,
 )
 from api.harness.relevance import (
@@ -123,6 +124,9 @@ class Harness:
         if self.storage.get(state.run_id) is None:
             self.storage.create(state)
         self.memories: list[Memory] = []
+        self.memory_revision = 0
+        self.invalid_memory_ids: list[str] = []
+        self.validated_papers: set[str] = set()
 
     @property
     def config(self) -> RunConfig:
@@ -169,7 +173,15 @@ class Harness:
         async def call() -> Any:  # noqa: ANN401
             self.state.budget.tool_calls += 1
             self.save()
-            return await self.library.call(name, arguments)
+            result = await self.library.call(name, arguments)
+            if (
+                name == "read_paper"
+                and self.state.memory_policy == "improved"
+                and isinstance(result, str)
+            ):
+                self.register_entry(arguments["arxiv_id"], result, observe=True)
+                self.validated_papers.add(arguments["arxiv_id"])
+            return result
 
         return await self.operation(operation or name + canonical(arguments), call)
 
@@ -206,22 +218,77 @@ class Harness:
             async def generate() -> dict:
                 if self.llm is None:
                     raise RuntimeError("No model configured")
-                if self.state.budget.llm_calls >= self.config.max_llm_calls:
+                bounded = self.state.output_policy == "bounded-v2"
+                attempt_key = self.key(call_id)
+                attempt_state = self.state.operation_attempts.get(attempt_key, {})
+                if bounded and attempt_state.get("attempts", 0) >= 2:
+                    raise ProviderError("Operation attempt budget exhausted across restarts")
+                if self.state.budget.llm_calls >= self.config.max_llm_calls and not (
+                    bounded and attempt_state.get("logical_reserved")
+                ):
                     raise BudgetExceededError("LLM call budget exhausted")
+                extra = {}
+                if self.state.memory_policy == "improved":
+                    await self.refresh_memory()
+                    extra = {
+                        "memory_revision": self.memory_revision,
+                        "invalid_memory_ids": self.invalid_memory_ids,
+                    }
+                    if (
+                        role in {"planner", "replanner"}
+                        and not any(e.kind == "compaction_failure" for e in self.state.events)
+                        and not (
+                            role == "planner"
+                            and self.state.research_policy in {"constrained-v1", "expansion-v1"}
+                        )
+                    ):
+                        from api.memory_compaction import compact_history
+
+                        try:
+                            summary = compact_history(self.state, self.memories, self.storage)
+                        except Exception as error:
+                            self.state.log(
+                                "compaction_failure",
+                                "History preserved; using bounded current state "
+                                "after summary failure.",
+                                error_type=type(error).__name__,
+                            )
+                            summary = None
+                        if summary:
+                            extra.update(working_summary_id=summary[0], working_summary=summary[1])
                 ref_list = refs or []
+                task_prompt = prompt
+                if role in {"relevance", "replanner", "synthesizer"} and self.state.plan_result:
+                    task_prompt += (
+                        "\nAdvisory plan interpretation (not user constraints):\n"
+                        + canonical(
+                            {
+                                "aspects": self.state.plan_result.get("aspects", []),
+                                "question_expansion": self.state.question_expansion,
+                            }
+                        )
+                    )
                 budget = min(
                     self.config.input_token_budget,
                     getattr(self.llm, "context_window", 32768)
                     - getattr(self.llm, "output_tokens", 4096)
                     - 1024,
                 )
+                if bounded:
+                    budget -= 1536  # bounded validation feedback stays inside the input budget
                 bundle = ContextBuilder(self.memories).build_context(
                     role,
                     self.state,
                     {
+                        **extra,
+                        "retrieval_query": " ".join(
+                            s.name + " " + s.description
+                            for s in self.state.subtopics
+                            if not subtopic_id or s.id == subtopic_id
+                        ),
                         "goal": role + ": " + operation,
                         "instructions": instructions,
-                        "prompt": prompt,
+                        "prompt": task_prompt,
                         "paper_id": paper_id,
                         "subtopic_id": subtopic_id,
                         "evidence_refs": ref_list,
@@ -234,8 +301,21 @@ class Harness:
                     },
                     budget,
                 )
+                if bounded and attempt_state.get("context_id"):
+                    saved_context = self.storage.artifact(attempt_state["context_id"])
+                    if not saved_context:
+                        raise ProviderError("Saved unfinished operation context is missing")
+                    bundle = type(bundle).model_validate(saved_context)
                 context_id = f"context:{self.state.run_id}:{digest(canonical(bundle.model_dump()))}"
                 self.storage.put_artifact(context_id, bundle.model_dump(mode="json"))
+                if self.state.memory_policy == "improved":
+                    self.storage.record_selection(
+                        self.state.project_id,
+                        self.state.run_id,
+                        call_id,
+                        context_id,
+                        bundle.model_dump(mode="json"),
+                    )
                 if context_id not in self.state.context_ids:
                     self.state.context_ids.append(context_id)
                 self.save()
@@ -247,9 +327,57 @@ class Harness:
                         f"{role} requires {bundle.estimated_tokens} estimated tokens. "
                         f"Budget: {budget}. Split scope or resume with a larger input budget."
                     )
-                self.state.budget.llm_calls += 1
+                if not bounded or not attempt_state.get("logical_reserved"):
+                    self.state.budget.llm_calls += 1
+                if bounded:
+                    attempt_state = self.state.operation_attempts.setdefault(attempt_key, {})
+                    identity = digest(canonical([instructions, prompt, schema.model_json_schema()]))
+                    if attempt_state.get("identity", identity) != identity:
+                        raise ProviderError("Unfinished operation prompt/schema identity changed")
+                    attempt_state.update(
+                        identity=identity, logical_reserved=True, context_id=context_id
+                    )
                 self.save()
-                token = attempt_observer.set(self.observe)
+
+                def observe(event: dict) -> None:
+                    if bounded:
+                        if event["event"] == "started":
+                            if attempt_state.get("attempts", 0) >= 2:
+                                raise ProviderError(
+                                    "Operation attempt budget exhausted across restarts"
+                                )
+                            attempt_state["attempts"] = attempt_state.get("attempts", 0) + 1
+                        else:
+                            attempt_state["last_status"] = event.get("status")
+                            attempt_state["last_error"] = event.get("validation_error", "")
+                    self.observe(event)
+
+                def record_material(value: dict) -> None:
+                    if (
+                        value["kind"] == "request"
+                        and sum(len(m["content"].encode("utf-8")) + 32 for m in value["messages"])
+                        > budget + 1536
+                    ):
+                        raise NeedsSplitError("Repair request exceeds mandatory context budget")
+                    artifact = (
+                        f"{attempt_key}:attempt:{attempt_state.get('attempts', 0)}:{value['kind']}"
+                    )
+                    self.storage.put_artifact(artifact, value)
+                    ids = attempt_state.setdefault("artifacts", [])
+                    if artifact not in ids:
+                        ids.append(artifact)
+                    self.save()
+
+                token = attempt_observer.set(observe)
+                output_token = provider_output_policy.set(
+                    {
+                        "remaining": 2 - attempt_state.get("attempts", 0),
+                        "last_error": attempt_state.get("last_error", ""),
+                        "record": record_material,
+                    }
+                    if bounded
+                    else None
+                )
                 try:
                     result = await self.llm.parse(
                         bundle.messages[0]["content"],
@@ -258,6 +386,7 @@ class Harness:
                     )
                     return result.model_dump(mode="json")
                 finally:
+                    provider_output_policy.reset(output_token)
                     attempt_observer.reset(token)
 
             return schema.model_validate(await self.operation(call_id, generate))
@@ -290,8 +419,16 @@ class Harness:
             raise ProviderError(
                 "Library snapshot changed; start a new run to avoid mixing versions"
             )
+        if self.state.memory_policy == "off":
+            self.memories = []
+            self.state.memory_ids = []
+            self.save()
+            return
+        if self.state.memory_policy == "improved":
+            await self.refresh_memory()
+            return
         for m in self.storage.list_memories(self.state.project_id):
-            if m.status != "active" or m.memory_type != "finding":
+            if m.schema_version >= 2 or m.status != "active" or m.memory_type != "finding":
                 continue
             if m.source_version != self.state.source_version:
                 self.storage.revoke(m.project_id, m.memory_id, "stale")
@@ -305,14 +442,63 @@ class Harness:
                     operation="freshness:" + ref.paper_id,
                 )
                 self.register_entry(ref.paper_id, entry)
-        self.memories = self.storage.list_memories(self.state.project_id)
+        self.memories = [
+            m for m in self.storage.list_memories(self.state.project_id) if m.schema_version == 1
+        ]
         self.state.memory_ids = [m.memory_id for m in self.memories if m.status == "active"]
         self.save()
 
-    def register_entry(self, paper_id: str, entry: str) -> list[EvidenceRef]:
+    async def refresh_memory(self) -> None:
+        """Refresh at call boundaries and validate actual source dependencies, not library size."""
+        _, candidates = self.storage.memory_snapshot(self.state.project_id)
+        unavailable = set()
+        for memory in candidates:
+            if memory.status != "active" or not (
+                memory.memory_type == "finding" or memory.dependency_refs
+            ):
+                continue
+            if memory.scope.get("question_hash") not in {None, digest(self.config.question)}:
+                continue
+            for ref in memory.dependency_refs or memory.evidence_refs:
+                if ref.paper_id in self.validated_papers:
+                    continue
+                try:
+                    self.state.budget.tool_calls += 1
+                    entry = await self.library.call("read_paper", {"arxiv_id": ref.paper_id})
+                    if not isinstance(entry, str) or not entry.strip():
+                        raise ValueError("Evidence unavailable")
+                    self.register_entry(ref.paper_id, entry, observe=True)
+                    self.validated_papers.add(ref.paper_id)
+                except Exception:
+                    unavailable.add(ref.paper_id)
+        self.memory_revision, self.memories = self.storage.memory_snapshot(self.state.project_id)
+        self.invalid_memory_ids = [
+            m.memory_id
+            for m in self.memories
+            if not self.storage.evidence_valid(m)
+            or any(r.paper_id in unavailable for r in m.dependency_refs or m.evidence_refs)
+        ]
+        self.state.memory_ids = [
+            m.memory_id
+            for m in self.memories
+            if m.status == "active"
+            and m.verification_status != "unsupported"
+            and m.memory_id not in self.invalid_memory_ids
+        ]
+        self.save()
+
+    def register_entry(
+        self, paper_id: str, entry: str, *, observe: bool | None = None
+    ) -> list[EvidenceRef]:
         """Retain the original abstract and the mixed, derived library entry separately."""
         ref, text = evidence(paper_id, entry)
-        self.storage.put_source(ref, text)
+        self.storage.put_source(
+            ref,
+            text,
+            observe=observe if observe is not None else self.state.memory_policy != "improved",
+            owner=self.owner,
+            run_id=self.state.run_id,
+        )
         full = EvidenceRef(
             evidence_id=digest(paper_id + "library_entry" + digest(entry)),
             paper_id=paper_id,
@@ -321,7 +507,13 @@ class Harness:
             locator=f"library_entry:characters:0-{len(entry)}",
             source_kind="mixed",
         )
-        self.storage.put_source(full, entry)
+        self.storage.put_source(
+            full,
+            entry,
+            observe=observe if observe is not None else self.state.memory_policy != "improved",
+            owner=self.owner,
+            run_id=self.state.run_id,
+        )
         return list({r.evidence_id: r for r in [ref, full]}.values())
 
     async def search(self, subtopic: Subtopic, query: str) -> list[Paper]:
@@ -420,6 +612,9 @@ class Harness:
                 )
             ]
         open_topics = [t for t in topics if canonical([t.id, key]) not in state.decisions]
+        if self.state.research_policy != "legacy" and open_topics:
+            await scope.screen(self, [(paper, open_topics)])
+            open_topics = []
         if open_topics:
             judged = await self.judge(open_topics, paper, snippet)
             for topic in open_topics:
@@ -433,23 +628,35 @@ class Harness:
         accepted = []
         for topic in topics:
             decision = state.decisions[canonical([topic.id, key])]
-            self.storage.write_memory(
-                Memory(
-                    project_id=state.project_id,
-                    origin_run_id=state.run_id,
-                    memory_type="decision",
-                    content=canonical({"paper_id": key, **decision}),
-                    scope={
-                        "question_hash": digest(self.config.question),
-                        "paper_id": key,
-                        "subtopic": topic.id,
-                    },
-                    source_kind="event",
-                    source_version=state.source_version,
-                    evidence_refs=[snippet],
+            if state.memory_policy != "off":
+                self.storage.write_memory(
+                    Memory(
+                        project_id=state.project_id,
+                        origin_run_id=state.run_id,
+                        origin_step_id=state.active_step or state.phase,
+                        memory_type="decision",
+                        schema_version=2 if state.memory_policy == "improved" else 1,
+                        scope_kind="question" if state.memory_policy == "improved" else "legacy",
+                        content=canonical({"paper_id": key, **decision}),
+                        scope={
+                            "question_hash": digest(self.config.question),
+                            "paper_id": key,
+                            "subtopic": topic.id,
+                        },
+                        source_kind="event",
+                        source_version=state.source_version,
+                        evidence_refs=[snippet],
+                    ),
+                    owner=self.owner,
                 )
-            )
-            if decision["include"]:
+            if decision["include"] and (
+                state.research_policy == "legacy"
+                or (
+                    scope.scope_passes(self, paper)
+                    and decision.get("scope", {}).get("policy") == scope.pin_policy(state)["policy"]
+                    and scope.evidence_matches(self, decision.get("evidence", ""), paper)
+                )
+            ):
                 accepted.append(topic)
         if not accepted:
             if existing is None and key not in state.rejected:
@@ -613,6 +820,15 @@ class Harness:
         evidence: str = "",
     ) -> None:
         """Keep one pair's decision in the run state (saved by the caller)."""
+        if self.state.research_policy != "legacy":
+            include = (
+                include
+                and scope.scope_passes(self, paper)
+                and any(t.id == sub.id for t in self.state.subtopics)
+                and scope.evidence_matches(self, evidence, paper)
+            )
+            if not include:
+                verdict = verdict.model_copy(update={"route": "reject"})
         self.state.decisions[canonical([sub.id, paper.arxiv_id])] = {
             "include": include,
             "reason": reason,
@@ -621,6 +837,11 @@ class Harness:
             "subtopic": sub.id,
             "verdict": verdict.model_dump(),
             "source_version": self.state.source_version,
+            **(
+                {"scope": dict(self.state.scope_results.get(paper.arxiv_id, {}))}
+                if self.state.research_policy != "legacy"
+                else {}
+            ),
         }
         self.state.budget.relevance_calls += 1
 
@@ -673,6 +894,9 @@ class Harness:
                 break
             items.append((paper, topics))
             pairs += len(topics)
+        if self.state.research_policy != "legacy":
+            await scope.screen(self, items)
+            return
         if len(items) < 2:
             return  # a single paper is judged by screen_one as before
         snippets = {paper.arxiv_id: self.snippet_ref(paper) for paper, _ in items}
@@ -759,10 +983,16 @@ class Harness:
 
     def record_finding(self, card: Card) -> None:
         """A derived card remains unverified even when a source is present."""
+        if self.state.memory_policy == "off":
+            return
+        if self.state.memory_policy == "improved":
+            self.record_paper_knowledge(card)
+            return
         self.storage.write_memory(
             Memory(
                 project_id=self.state.project_id,
                 origin_run_id=self.state.run_id,
+                origin_step_id=self.state.active_step or self.state.phase,
                 memory_type="finding",
                 content=canonical(
                     {
@@ -782,6 +1012,47 @@ class Harness:
                 source_version=self.state.source_version,
             )
         )
+
+    def record_paper_knowledge(self, card: Card) -> None:
+        """Extract original abstract sentences; never remove scope from old generated cards."""
+        for ref in card.evidence_refs:
+            if ref.source_type != "abstract" or ref.source_kind != "original":
+                continue
+            source = self.storage.source(ref.evidence_id)
+            if not source:
+                continue
+            for sentence in re.split(r"(?<=[.!?])\s+", source["text"])[:4]:
+                if not 20 <= len(sentence) <= 1500:
+                    continue
+                candidate = Memory(
+                    project_id=self.state.project_id,
+                    origin_run_id=self.state.run_id,
+                    origin_step_id=self.state.active_step or self.state.phase,
+                    memory_type="finding",
+                    schema_version=2,
+                    scope_kind="paper",
+                    scope={"paper_id": card.arxiv_id, "title": card.title},
+                    content=sentence,
+                    quote=sentence,
+                    evidence_refs=card.evidence_refs,
+                    dependency_refs=[ref],
+                    source_kind="original",
+                    source_version=self.state.source_version,
+                    claim_key=digest(canonical([card.arxiv_id, ref.content_hash, sentence])),
+                    year=card.year,
+                )
+                entry = next(
+                    (
+                        self.storage.source(r.evidence_id)
+                        for r in card.evidence_refs
+                        if r.source_type == "library_entry"
+                    ),
+                    None,
+                )
+                if entry:
+                    category = entry_fields(entry["text"]).get("primary_category")
+                    candidate.categories = [category] if category else []
+                self.storage.write_memory(candidate, owner=self.owner)
 
     async def synthesis_batch(
         self, sub: Subtopic, cards: list[Card], operation: str
@@ -885,9 +1156,22 @@ class Harness:
 
     def report(self) -> Report:
         """Build a report without claiming semantic factual verification."""
+        sections = list(self.state.sections)
+        if self.state.research_policy != "legacy" and not self.state.cards:
+            sections.append(
+                Section(
+                    subtopic_id="scope-gap",
+                    heading="Evidence gap",
+                    text="No papers with both verified original-question scope "
+                    "and supported topic membership were retained. "
+                    "The original question remains unanswered by this run. "
+                    "This is not evidence that relevant papers do not exist.",
+                    citations=[],
+                )
+            )
         return Report(
             question=self.config.question,
-            sections=self.state.sections,
+            sections=sections,
             coverage={s.id: s.accepted for s in self.state.subtopics},
             removed_citations=self.state.removed_citations,
             written_by="model" if self.llm else "offline",
@@ -906,8 +1190,13 @@ class Harness:
             self.refresh_coverage()
             while state.phase not in {"synthesis", "done"}:
                 if state.phase == "plan":
-                    state.subtopics = await planner.plan(
-                        self.config.question, self.ask_for("planner", "plan")
+                    if state.research_policy == "expansion-v1" and self.llm:
+                        from api.harness.skills.registry import pin_skill
+
+                        snapshot = pin_skill(state)
+                        self.save((f"skill:{state.run_id}:{snapshot['content_hash']}", snapshot))
+                    state.subtopics = await planner.plan_state(
+                        state, self.ask_for("planner", "plan")
                     )
                     state.log("plan", f"{len(state.subtopics)} subtopics")
                     state.phase = "search"

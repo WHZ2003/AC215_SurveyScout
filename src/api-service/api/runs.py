@@ -1,6 +1,7 @@
 """Persistent review lifecycle with fenced leases and explicit resume."""
 
 import asyncio
+import logging
 import uuid
 from collections.abc import Callable
 
@@ -75,7 +76,19 @@ class RunStore:
         config = config.model_copy(update={"constraints": {**inherited, **explicit}})
         state = RunState(
             run_id=run_id,
+            memory_policy=config.memory_mode,
+            config_version="memory-v2" if config.memory_mode == "improved" else "memory-v1",
             coverage_version=2,
+            research_policy="constrained-v1"
+            if config.planning_mode == "minimal"
+            else "expansion-v1",
+            planning_revision="v2.1"
+            if config.planning_mode == "minimal"
+            else "compact-v2.1"
+            if config.planning_mode == "compact"
+            else "v1",
+            output_policy="bounded-v2",
+            scope_revision="v1.3",
             project_id=project,
             config=config,
             providers={
@@ -159,10 +172,26 @@ class RunStore:
             try:
                 async with library_factory() as library:
                     await Harness(state, library, llm, decider, self.storage, owner).run()
+                if (
+                    state.status == "done"
+                    and state.memory_policy == "improved"
+                    and state.config.distillation_enabled
+                ):
+                    from api.memory_maintenance import maintain
+
+                    try:
+                        await maintain(state, self.storage, llm)
+                    except Exception:
+                        logging.getLogger(__name__).exception(
+                            "Post-run memory maintenance failed"
+                        )  # Maintenance never downgrades a completed report.
             except asyncio.CancelledError:
-                state.status = "interrupted"
-                state.error = "Service shutdown; unfinished external calls may repeat on resume."
-                self.storage.save(state, owner)
+                if state.status != "done":
+                    state.status = "interrupted"
+                    state.error = (
+                        "Service shutdown; unfinished external calls may repeat on resume."
+                    )
+                    self.storage.save(state, owner)
             except Exception as error:
                 state.status = "failed"
                 state.error = f"{type(error).__name__}: library or storage unavailable"

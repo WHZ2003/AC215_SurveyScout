@@ -19,8 +19,12 @@ export default function Home() {
   const [reviewMode, setReviewMode] = useState("graph");
   const [results, setResults] = useState(null);
   const [showContext, setShowContext] = useState(false);
+  const [project, setProject] = useState("");
+  const [memoryMode, setMemoryMode] = useState("improved");
+  const [distillation, setDistillation] = useState(false);
 
   useEffect(() => {
+    setProject(new URLSearchParams(window.location.search).get("project_id") || "");
     api.status().then(setStatus).catch((e) => setError(`Library not reachable yet: ${e.message}`));
     api.reviews().then(setRuns).catch(() => {});
   }, []);
@@ -31,6 +35,9 @@ export default function Home() {
     setError("");
     try {
       const body = { question, max_rounds: Number(maxRounds), retrieval: reviewMode };
+      if (project.trim()) body.project_id = project.trim();
+      body.memory_mode = memoryMode;
+      body.distillation_enabled = distillation;
       if (yearMax) body.year_max = Number(yearMax);
       const cats = categories.split(",").map((c) => c.trim()).filter(Boolean);
       if (cats.length) body.categories = cats;
@@ -59,6 +66,16 @@ export default function Home() {
           <h2>New review</h2>
           <label htmlFor="question">Research question</label>
           <textarea id="question" value={question} onChange={(e) => setQuestion(e.target.value)} />
+          <label htmlFor="project">Research project (optional)</label>
+          <input id="project" value={project} onChange={(e) => setProject(e.target.value)} placeholder="e.g. long-context-study" maxLength={128} />
+          <p className="muted">Use the same project for related questions. Leave empty for an isolated review.</p>
+          <label htmlFor="memory-mode">Project knowledge</label>
+          <select id="memory-mode" value={memoryMode} onChange={(e) => setMemoryMode(e.target.value)}>
+            <option value="improved">Relevant, evidence-linked memory</option>
+            <option value="off">Do not recall historical memory</option>
+            <option value="legacy">Milestone 2 comparison</option>
+          </select>
+          <label><input type="checkbox" checked={distillation} onChange={(e) => setDistillation(e.target.checked)} /> Organize reusable knowledge after the review (up to 3 additional API attempts and a separate 12,000-token conservative budget)</label>
           <div className="row">
             <div>
               <label htmlFor="rounds">Search rounds</label>

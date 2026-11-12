@@ -46,6 +46,7 @@ export default function RunPage({ params }) {
   const [resuming, setResuming] = useState(false);
   const [inputBudget, setInputBudget] = useState(null);
   const [callBudget, setCallBudget] = useState(null);
+  const [contexts, setContexts] = useState(null);
 
   useEffect(() => {
     let timer;
@@ -71,6 +72,23 @@ export default function RunPage({ params }) {
     <div>
       <div className="panel">
         <h2>{state.config.question}</h2>
+        {state.question_expansion?.question_brief && <div>
+          <h3>Question interpretation</h3>
+          <p>{state.question_expansion.question_brief}</p>
+          <p className="muted">This interpretation guides the search. Your original question and explicit constraints remain authoritative.</p>
+          {state.question_expansion.ambiguities?.length > 0 && <p>Open questions: {state.question_expansion.ambiguities.join("; ")}</p>}
+          <details><summary>Search expansion and plan provenance</summary>
+            <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify({ expansion: state.question_expansion, skill: state.plan_result?.skill }, null, 2)}</pre>
+          </details>
+        </div>}
+        {state.plan_result?.mode === "offline" && <p className="muted">Offline plan: no model question expansion or scope verification was performed.</p>}
+        <p><a href={`/?project_id=${encodeURIComponent(state.project_id)}`}>Start a new question in this project</a>{" | "}
+          <a href={`/projects/${encodeURIComponent(state.project_id)}/memory`}>Inspect and manage project knowledge</a></p>
+        <button className="secondary" onClick={() => api.contexts(params.id).then(setContexts).catch((e) => setResumeError(e.message))}>Inspect model inputs and memory selection</button>
+        {contexts && <details open><summary>Saved model input bundles</summary>
+          <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(contexts, null, 2)}</pre>
+        </details>}
+
         <div className="muted">
           <span className={`badge ${state.status}`}>{state.status}</span>
           {" · round "}{budget.rounds}/{state.config.max_rounds}
@@ -134,6 +152,7 @@ export default function RunPage({ params }) {
           {state.subtopics.map((s) => (
             <div key={s.id} style={{ marginBottom: 12 }}>
               <div className="title">{s.name}{s.sparse ? " (search stopped)" : ""}</div>
+              {s.answer_goal && <div>{s.answer_goal}</div>}
               <div className="bar"><span style={{ width: `${(100 * s.accepted) / maxAccepted}%` }} /></div>
               <div className="muted">{s.accepted} topic matches · {s.retrieved} unique candidates for this topic · last-round acceptance rate {s.novelty.length ? s.novelty[s.novelty.length - 1] : "-"}</div>
               <div className="muted">queries: {s.tried.join("; ") || "-"}</div>
@@ -182,6 +201,19 @@ export default function RunPage({ params }) {
           <button className="secondary" onClick={() => download("review.bib", toBibtex(state.cards), "text/plain")}>Export .bib</button>
         </div>
       )}
+      {Object.keys(state.scope_results ?? {}).length > 0 && <div className="panel">
+        <details><summary>Original-question scope checks</summary>
+          {Object.entries(state.scope_results).map(([id, check]) => <div className="card" key={id}>
+            <strong>{id}: {check.status}</strong>
+            <p>{check.reason}</p>
+            {check.aspect && <p>Question aspect: {check.aspect}</p>}
+            {check.object_task_match && <p>Original task applicability: {check.object_task_match}</p>}
+            {state.screening_diagnostics?.[id]?.scope_pass_without_topic && <p className="muted">Scope check passed, but no planned topic had verified support. This paper was not admitted.</p>}
+            {check.status === "uncertain" && <p className="muted">Unresolved evidence or exhausted adjudication budget; not established as irrelevant.</p>}
+            {check.evidence && <blockquote>{check.evidence}</blockquote>}
+          </div>)}
+        </details>
+      </div>}
     </div>
   );
 }

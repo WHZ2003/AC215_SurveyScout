@@ -1,0 +1,25 @@
+{
+  "verified": true,
+  "actual_requests": 61,
+  "estimated_usd": 0.0466155,
+  "successful_experimental_cells": 60,
+  "research_tasks": 0,
+  "memory_rows": 0,
+  "unrelated_starting_files_changed": 0,
+  "changed_starting_files": [
+    "src\\api-service\\api\\harness\\context.py",
+    "src\\api-service\\api\\harness\\contracts.py",
+    "src\\api-service\\api\\harness\\scope.py",
+    "src\\api-service\\api\\harness\\synthesizer.py",
+    "src\\api-service\\api\\harness\\workflow.py",
+    "plan\\evidence-grounding-gap-retrieval.md"
+  ],
+  "credential_leaks": 0,
+  "cross_process_mock_requests": [
+    1,
+    1,
+    0,
+    0
+  ],
+  "note": "Source provenance and budget checks do not establish semantic quality."
+}

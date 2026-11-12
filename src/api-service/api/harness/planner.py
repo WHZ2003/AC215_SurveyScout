@@ -12,12 +12,14 @@ runs it under the same year and category limits as every search (L07: the action
 
 import re
 from collections.abc import Awaitable, Callable
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from api.harness.context import planner_view
 from api.harness.contracts import RunState, Subtopic
+from api.harness.llm import ProviderError
+from api.memory import canonical, digest
 
 Ask = Callable[[str, str, type[BaseModel]], Awaitable[BaseModel]]
 
@@ -82,6 +84,317 @@ PLAN_INSTRUCTIONS = (
     "distinct subtopics that together cover it. For each, write 1 to 3 short queries phrased the "
     "way titles and abstracts of relevant papers are phrased."
 )
+
+CONSTRAINED_INSTRUCTIONS = """Plan a literature search over arXiv abstracts.
+Use 1 to 6 subtopics according to question complexity; a narrow question may need only one.
+Identify specific necessary dimensions of the ORIGINAL question, each anchored by an exact
+quote from that question or a frozen explicit constraint. Assign every subtopic to one
+dimension using answers_aspect and explain its answer_goal. Keep 1-3 short queries each.
+answers_aspect must be exactly ONE existing aspect id, never a concatenation such as A1+A2.
+Every aspect must have at least one topic; use unique aspect ids and at least one core topic.
+Preserve comparison sides and relationships; no domain, model, language or year restriction
+unless the user actually specified it. Mark core versus supporting topics.
+Historical papers provide candidate leads, search terms or method names ONLY. They cannot
+introduce a new research object or scope. A plausible explanation does not make a new object
+user-authorized. Do not pad topic count with unrelated applications. Interpretations are
+advisory, never additional binding constraints. Search suggestions are not scientific facts.
+"""
+
+CONSTRAINED_INSTRUCTIONS_V2 = """Plan a literature search grounded in the ORIGINAL QUESTION.
+Separate ANSWER DIMENSIONS (what the answer must establish), USER FILTERS (which evidence
+is allowed), and SEARCH EXPRESSIONS (how to find it). Only answer dimensions become topics.
+A year cutoff is a filter, not a topic, unless the question asks about temporal change.
+Finding names, synonyms or search leads is an action, not an answer dimension.
+Use the smallest sufficient set of 1-6 topics. A narrow metric-definition question normally
+needs ONE topic, not separate definition, calculation and application topics. Do not omit
+genuinely distinct requested comparisons, outcomes or relationships just to reduce count.
+Prefer one topic per aspect. Split an aspect only for distinct answer goals. Reuse answer_goal
+to state each topic's unique contribution; merge synonymous goals before returning.
+Each aspect needs an exact quote from the original question or an explicit frozen constraint.
+Each topic answers_aspect is exactly ONE existing id. Every aspect needs a topic; at least one
+topic is core. Give each topic 1-3 short queries, not duplicate query collections elsewhere.
+Do not create extra objects, domains or requirements from memory or model interpretations.
+Historical papers can suggest search words and method names only. Preserve original question,
+explicit constraints and their provenance; interpretations remain advisory. Output concise JSON.
+"""
+
+
+class QuestionAspect(BaseModel):
+    """An answer dimension with a checkable anchor in user-owned text."""
+
+    id: str = Field(min_length=1, max_length=30)
+    dimension: str = Field(min_length=1, max_length=300)
+    source: Literal["question", "constraint"]
+    constraint_key: str = Field(default="", max_length=100)
+    quote: str = Field(min_length=2, max_length=1000)
+
+
+class ConstrainedSubtopic(SubtopicDraft):
+    """A topic must explain the part of the original question it will answer."""
+
+    answers_aspect: str = Field(
+        min_length=1,
+        max_length=30,
+        description="Exactly one id from aspects; never concatenate ids",
+    )
+    answer_goal: str = Field(min_length=1, max_length=300)
+    priority: Literal["core", "supporting"]
+
+
+class ConstrainedPlanDraft(BaseModel):
+    """Minimal constrained planning, separate from richer expansion for ablation."""
+
+    aspects: list[QuestionAspect] = Field(min_length=1, max_length=6)
+    subtopics: list[ConstrainedSubtopic] = Field(min_length=1, max_length=6)
+
+    @model_validator(mode="after")
+    def check_links(self) -> Self:
+        """Reject orphan dimensions, invented IDs and blank/duplicate-only query lists."""
+        ids = [a.id for a in self.aspects]
+        if len(set(ids)) != len(ids) or {s.answers_aspect for s in self.subtopics} != set(ids):
+            raise ValueError("Every unique question aspect needs a topic and every topic an aspect")
+        if not any(s.priority == "core" for s in self.subtopics):
+            raise ValueError("At least one core topic is required")
+        for s in self.subtopics:
+            s.queries = _dedupe(s.queries, [])
+            if not s.queries or any(len(q) > 200 for q in s.queries):
+                raise ValueError("Queries must contain nonblank short search expressions")
+        return self
+
+
+class QuestionExpansion(BaseModel):
+    """Advisory interpretation, explicitly separate from frozen user constraints."""
+
+    question_brief: str = Field(min_length=1, max_length=1200)
+    research_object: str = Field(min_length=1, max_length=300)
+    tasks: list[str] = Field(min_length=1, max_length=6)
+    comparison_axes: list[str] = Field(max_length=6)
+    expected_answer: str = Field(min_length=1, max_length=500)
+    explicit_constraints: list[str] = Field(
+        max_length=8, description="Exact quotes from user input only, not inferred restrictions"
+    )
+    interpretations: list[str] = Field(max_length=6)
+    ambiguities: list[str] = Field(max_length=6)
+    query_variants: list[str] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def bounded_text(self) -> Self:
+        """Bound auxiliary text without truncating user constraints."""
+        for items in (
+            self.tasks,
+            self.comparison_axes,
+            self.interpretations,
+            self.ambiguities,
+            self.query_variants,
+        ):
+            if any(not s.strip() or len(s) > 300 for s in items):
+                raise ValueError("Expansion items must be nonblank and at most 300 characters")
+        self.query_variants = _dedupe(self.query_variants, [])
+        return self
+
+
+class ExpandedPlanDraft(ConstrainedPlanDraft):
+    """The same single planner call returns interpretation and constrained topics."""
+
+    expansion: QuestionExpansion
+
+
+class CompactExpansion(BaseModel):
+    """Only interpretation not already represented by aspects, constraints and queries."""
+
+    question_brief: str = Field(min_length=1, max_length=450)
+    interpretations: list[str] = Field(default_factory=list, max_length=2)
+    ambiguities: list[str] = Field(default_factory=list, max_length=2)
+
+    @model_validator(mode="after")
+    def bounded_items(self) -> Self:
+        """Keep optional interpretation concise without truncating user constraints."""
+        if any(
+            not item.strip() or len(item) > 180 for item in self.interpretations + self.ambiguities
+        ):
+            raise ValueError("Compact interpretation items must be nonblank and <=180 characters")
+        return self
+
+
+class CompactPlanDraft(ConstrainedPlanDraft):
+    """Same planning call, with a minimal advisory interpretation."""
+
+    expansion: CompactExpansion
+
+
+class AnswerPlanDraft(ConstrainedPlanDraft):
+    """Filters have an explicit home instead of becoming orphan answer dimensions."""
+
+    aspects: list[QuestionAspect] = Field(
+        min_length=1,
+        max_length=6,
+        description="Answer dimensions only. Exclude publication cutoffs and search actions.",
+    )
+    filter_quotes: list[str] = Field(
+        default_factory=list,
+        max_length=8,
+        description="Exact quotes of user filters from original question or explicit constraints. "
+        "Not answer dimensions. Advisory extraction only; never modifies user configuration.",
+    )
+
+
+class CompactAnswerPlanDraft(AnswerPlanDraft):
+    """Concise expansion with separate user-filter provenance."""
+
+    expansion: CompactExpansion
+
+
+def merge_exact_topics(draft: ConstrainedPlanDraft) -> dict:
+    """Merge only identical aspect/name/goal triples; preserve raw plan and query provenance."""
+    original = draft.model_dump(mode="json")
+    groups, topics, mapping = {}, [], {}
+    for index, topic in enumerate(draft.subtopics):
+        key = (
+            topic.answers_aspect,
+            " ".join(topic.name.casefold().split()),
+            " ".join(topic.answer_goal.casefold().split()),
+        )
+        if key not in groups:
+            groups[key] = len(topics)
+            topics.append(topic.model_copy(deep=True))
+        else:
+            target = topics[groups[key]]
+            target.queries = _dedupe(target.queries + topic.queries, [])[:3]
+            if topic.priority == "core":
+                target.priority = "core"
+        mapping[str(index)] = groups[key]
+    draft.subtopics = topics
+    return {"raw_plan": original, "topic_mapping": mapping}
+
+
+def explicit_constraints(state: RunState) -> dict:
+    """The frozen user constraints; model output never writes here."""
+    return {
+        **state.config.constraints,
+        "year_max": state.config.year_max,
+        "categories": state.config.categories,
+    }
+
+
+def validate_anchors(draft: ConstrainedPlanDraft, state: RunState) -> None:
+    """An exact anchor establishes provenance, not semantic correctness."""
+    constraints = explicit_constraints(state)
+    for a in draft.aspects:
+        original = (
+            state.config.question
+            if a.source == "question"
+            else str(constraints.get(a.constraint_key) or "")
+        )
+        if a.quote not in original:
+            raise ProviderError(
+                "Planner aspect quote is not present in original question/explicit constraint"
+            )
+
+
+async def plan_state(state: RunState, ask: Ask | None) -> list[Subtopic]:
+    """Versioned planning; historical tasks preserve their original schema and prompt."""
+    if state.research_policy in {"legacy", "scope-v1"}:
+        return await plan(state.config.question, ask)
+    if ask is None:
+        state.plan_result = {
+            "mode": "offline",
+            "expansion_performed": False,
+            "original_question": state.config.question,
+        }
+        subs = offline_plan(state.config.question)
+        for s in subs:
+            s.answers_aspect, s.answer_goal = "original", state.config.question
+        return subs
+    newer = state.planning_revision != "v1"
+    separated = state.planning_revision in {"v2.1", "compact-v2.1"}
+    instructions = CONSTRAINED_INSTRUCTIONS_V2 if newer else CONSTRAINED_INSTRUCTIONS
+    schema = AnswerPlanDraft if separated else ConstrainedPlanDraft
+    if separated:
+        instructions += "\nPut explicit filter quotes in filter_quotes, NEVER in aspects. "
+        instructions += "aspects contains only answer dimensions that need evidence."
+    if state.research_policy == "expansion-v1":
+        from api.harness.skills.registry import pin_skill
+
+        snapshot = pin_skill(state)
+        instructions += "\n" + snapshot["content"]
+        schema = (
+            CompactAnswerPlanDraft
+            if snapshot["output_schema_version"] == "3"
+            else CompactPlanDraft
+            if snapshot["output_schema_version"] == "2"
+            else ExpandedPlanDraft
+        )
+    if newer:
+        if not state.planning_snapshot:
+            state.planning_snapshot = {
+                "instructions": instructions,
+                "schema": schema.__name__,
+                "schema_hash": digest(canonical(schema.model_json_schema())),
+                "revision": state.planning_revision,
+                "content_hash": digest(instructions),
+            }
+        frozen = state.planning_snapshot
+        schemas = {
+            s.__name__: s
+            for s in [
+                ConstrainedPlanDraft,
+                ExpandedPlanDraft,
+                CompactPlanDraft,
+                AnswerPlanDraft,
+                CompactAnswerPlanDraft,
+            ]
+        }
+        schema = schemas.get(frozen.get("schema"))
+        if (
+            schema is None
+            or frozen.get("content_hash") != digest(frozen.get("instructions", ""))
+            or frozen.get("schema_hash") != digest(canonical(schema.model_json_schema()))
+        ):
+            raise ProviderError("Saved planning snapshot is corrupt or unsupported")
+        instructions = frozen["instructions"]
+    draft = await ask(
+        instructions,
+        canonical(
+            {
+                "original_question": state.config.question,
+                "explicit_constraints": explicit_constraints(state),
+            }
+        ),
+        schema,
+    )
+    validate_anchors(draft, state)
+    if isinstance(draft, AnswerPlanDraft):
+        sources = [
+            state.config.question,
+            *(str(v) for v in explicit_constraints(state).values() if v is not None),
+        ]
+        if any(not q.strip() or not any(q in src for src in sources) for q in draft.filter_quotes):
+            raise ProviderError("Filter extraction is not an exact quote of user input")
+    normalized = merge_exact_topics(draft) if newer else {}
+    if isinstance(draft, ExpandedPlanDraft):
+        sources = [
+            state.config.question,
+            *(str(v) for v in explicit_constraints(state).values() if v is not None),
+        ]
+        if any(
+            not q.strip() or not any(q in src for src in sources)
+            for q in draft.expansion.explicit_constraints
+        ):
+            raise ProviderError("Expansion explicit constraint is not an exact quote of user input")
+        state.question_expansion = draft.expansion.model_dump()
+    elif isinstance(draft, (CompactPlanDraft, CompactAnswerPlanDraft)):
+        state.question_expansion = draft.expansion.model_dump()
+    state.plan_result = {
+        "mode": "constrained",
+        "original_question": state.config.question,
+        "explicit_constraints": explicit_constraints(state),
+        **draft.model_dump(),
+        **normalized,
+        "skill": {k: v for k, v in state.skill_snapshot.items() if k != "content"},
+    }
+    if state.research_policy == "expansion-v1":
+        state.plan_result["mode"] = "single_call_expansion"
+    return [Subtopic(id=f"s{i}", **s.model_dump()) for i, s in enumerate(draft.subtopics, 1)]
 
 
 class SubtopicUpdate(BaseModel):

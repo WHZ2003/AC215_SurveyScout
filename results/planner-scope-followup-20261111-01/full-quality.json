@@ -1,0 +1,104 @@
+{
+  "method": "Report assessments are blinded model-assisted abstract checks. Candidate labels reused from previous nonblind assistant abstract review, not human gold or exact-snippet gold. Unknowns excluded from binary denominators; multimodal negative labels not reused except medical control. No full-corpus recall claim.",
+  "groups": {
+    "R0": {
+      "runs": 9,
+      "done": 8,
+      "nonempty": 4,
+      "cards": 5,
+      "screened": 107,
+      "known_partial_screened": 23,
+      "known_partial_not_accepted": 21,
+      "known_irrelevant_screened": 16,
+      "known_irrelevant_accepted": 0,
+      "unlabelled_or_ambiguous": 68,
+      "accepted_without_card": 0,
+      "audit_relevance": [
+        2,
+        4,
+        3,
+        2
+      ],
+      "audit_coverage": [
+        2,
+        0,
+        3,
+        2,
+        0,
+        0,
+        0,
+        3,
+        0
+      ],
+      "supported_literal_claims": 5,
+      "claims": 12
+    },
+    "R2b": {
+      "runs": 9,
+      "done": 8,
+      "nonempty": 6,
+      "cards": 9,
+      "screened": 65,
+      "known_partial_screened": 19,
+      "known_partial_not_accepted": 14,
+      "known_irrelevant_screened": 7,
+      "known_irrelevant_accepted": 0,
+      "unlabelled_or_ambiguous": 39,
+      "accepted_without_card": 0,
+      "audit_relevance": [
+        3,
+        2,
+        4,
+        2,
+        3,
+        2
+      ],
+      "audit_coverage": [
+        3,
+        3,
+        3,
+        0,
+        4,
+        0,
+        2,
+        0,
+        0
+      ],
+      "supported_literal_claims": 7,
+      "claims": 12
+    },
+    "R3b": {
+      "runs": 9,
+      "done": 9,
+      "nonempty": 5,
+      "cards": 6,
+      "screened": 76,
+      "known_partial_screened": 24,
+      "known_partial_not_accepted": 21,
+      "known_irrelevant_screened": 7,
+      "known_irrelevant_accepted": 0,
+      "unlabelled_or_ambiguous": 45,
+      "accepted_without_card": 0,
+      "audit_relevance": [
+        4,
+        3,
+        4,
+        3,
+        3
+      ],
+      "audit_coverage": [
+        2,
+        3,
+        0,
+        5,
+        0,
+        0,
+        0,
+        3,
+        3
+      ],
+      "supported_literal_claims": 5,
+      "claims": 11
+    }
+  }
+}

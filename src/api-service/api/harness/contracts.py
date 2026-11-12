@@ -19,6 +19,19 @@ class RunConfig(BaseModel):
     question: str = Field(min_length=10, max_length=1000, description="The research question")
     project_id: str | None = Field(default=None, min_length=1, max_length=128)
     constraints: dict[str, str] = Field(default_factory=dict)
+    planning_mode: Literal["default", "minimal", "compact"] = Field(
+        default="default",
+        description="default retains current planning; "
+        "minimal/compact are explicit experimental modes",
+    )
+    memory_mode: Literal["off", "legacy", "improved"] = "improved"
+    memory_token_budget: int = Field(default=3000, ge=0, le=16000)
+    memory_max_items: int = Field(default=6, ge=0, le=30)
+    compaction_enabled: bool = True
+    compaction_event_threshold: int = Field(default=30, ge=5, le=1000)
+    distillation_enabled: bool = False
+    maintenance_max_calls: int = Field(default=3, ge=0, le=20)
+    maintenance_token_budget: int = Field(default=12000, ge=0, le=100000)
     input_token_budget: int = Field(default=24000, ge=256, le=100000)
     max_api_attempts: int = Field(default=120, ge=1, le=1200)
     max_rounds: int = Field(default=4, ge=1, le=8, description="Search rounds at most")
@@ -36,6 +49,7 @@ class RunConfig(BaseModel):
     screen_batch: int = Field(
         default=6, ge=1, le=20, description="Papers an LLM screens per call (1: one at a time)"
     )
+    max_scope_adjudications: int = Field(default=8, ge=0, le=100)
 
     _retrieval_alias = field_validator("retrieval", mode="before")(normalize_retrieval)
 
@@ -46,6 +60,9 @@ class Subtopic(BaseModel):
     id: str
     name: str
     description: str = ""
+    answers_aspect: str = ""  # Empty only for historical/offline plans.
+    answer_goal: str = ""
+    priority: Literal["core", "supporting"] = "core"
     queries: list[str] = Field(default_factory=list, description="Queries not run yet")
     tried: list[str] = Field(default_factory=list, description="Queries already run")
     retrieved: int = Field(default=0, description="New papers retrieved for it")
@@ -171,7 +188,23 @@ class RunState(BaseModel):
     project_id: str = ""
     state_version: int = 0
     config_version: str = "memory-v1"
+    memory_policy: Literal["legacy", "improved", "off"] = "legacy"
     coverage_version: int = 1  # Missing in historical records: legacy first-retrieval assignment.
+    # Missing in historical checkpoints deliberately means the historical policy.
+    research_policy: Literal["legacy", "scope-v1", "constrained-v1", "expansion-v1"] = "legacy"
+    scope_results: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    scope_adjudications: int = 0
+    scope_adjudication_steps: list[str] = Field(default_factory=list)
+    scope_policy_snapshot: dict[str, Any] = Field(default_factory=dict)
+    scope_revision: Literal["v1", "v1.3", "v2", "v3"] = "v1"
+    planning_revision: Literal["v1", "v2", "compact-v2", "v2.1", "compact-v2.1"] = "v1"
+    output_policy: Literal["legacy", "bounded-v2"] = "legacy"
+    operation_attempts: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    screening_diagnostics: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    plan_result: dict[str, Any] = Field(default_factory=dict)
+    planning_snapshot: dict[str, Any] = Field(default_factory=dict)
+    question_expansion: dict[str, Any] = Field(default_factory=dict)
+    skill_snapshot: dict[str, Any] = Field(default_factory=dict)
     source_version: str = "unknown"
     retrieval_version: str | None = None
     phase: str = "plan"

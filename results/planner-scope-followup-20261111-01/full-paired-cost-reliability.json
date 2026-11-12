@@ -1,0 +1,405 @@
+{
+  "method": "First failure is inferred from a persisted second attempt. Parsing success does not prove semantic validity. Semantic planner anchor failures occur after parsing. Per-success cost includes failed-run expense.",
+  "groups": {
+    "R0": {
+      "runs": 9,
+      "done": 8,
+      "logical_calls": 106,
+      "actual_requests": 113,
+      "observed_operations": 106,
+      "first_attempt_not_successful": 7,
+      "second_attempt_succeeded": 6,
+      "second_attempt_exhausted": 1,
+      "total_usd": 0.053302134,
+      "usd_per_started_run": 0.005922459333333334,
+      "usd_per_successful_delivery_including_failed_cost": 0.00666276675
+    },
+    "R2b": {
+      "runs": 9,
+      "done": 8,
+      "logical_calls": 71,
+      "actual_requests": 71,
+      "observed_operations": 71,
+      "first_attempt_not_successful": 0,
+      "second_attempt_succeeded": 0,
+      "second_attempt_exhausted": 0,
+      "total_usd": 0.023596668,
+      "usd_per_started_run": 0.002621852,
+      "usd_per_successful_delivery_including_failed_cost": 0.0029495835
+    },
+    "R3b": {
+      "runs": 9,
+      "done": 9,
+      "logical_calls": 81,
+      "actual_requests": 83,
+      "observed_operations": 81,
+      "first_attempt_not_successful": 2,
+      "second_attempt_succeeded": 2,
+      "second_attempt_exhausted": 0,
+      "total_usd": 0.031015553999999994,
+      "usd_per_started_run": 0.003446172666666666,
+      "usd_per_successful_delivery_including_failed_cost": 0.003446172666666666
+    }
+  },
+  "paired": [
+    {
+      "run": "full-chinese-R0-1",
+      "case": "chinese",
+      "arm": "R0",
+      "repeat": 1,
+      "status": "done",
+      "error": null,
+      "logical_calls": 14,
+      "requests": 15,
+      "usd": 0.006511764,
+      "cards": [
+        "2412.15386"
+      ]
+    },
+    {
+      "run": "full-chinese-R0-2",
+      "case": "chinese",
+      "arm": "R0",
+      "repeat": 2,
+      "status": "done",
+      "error": null,
+      "logical_calls": 12,
+      "requests": 12,
+      "usd": 0.0053512379999999995,
+      "cards": []
+    },
+    {
+      "run": "full-chinese-R0-3",
+      "case": "chinese",
+      "arm": "R0",
+      "repeat": 3,
+      "status": "done",
+      "error": null,
+      "logical_calls": 13,
+      "requests": 16,
+      "usd": 0.007028291999999999,
+      "cards": [
+        "2501.01880",
+        "2412.15204"
+      ]
+    },
+    {
+      "run": "full-chinese-R2b-1",
+      "case": "chinese",
+      "arm": "R2b",
+      "repeat": 1,
+      "status": "done",
+      "error": null,
+      "logical_calls": 7,
+      "requests": 7,
+      "usd": 0.0022658039999999997,
+      "cards": [
+        "2501.01880",
+        "2501.00574"
+      ]
+    },
+    {
+      "run": "full-chinese-R2b-2",
+      "case": "chinese",
+      "arm": "R2b",
+      "repeat": 2,
+      "status": "done",
+      "error": null,
+      "logical_calls": 7,
+      "requests": 7,
+      "usd": 0.002683572,
+      "cards": [
+        "2501.01880",
+        "2412.15204"
+      ]
+    },
+    {
+      "run": "full-chinese-R2b-3",
+      "case": "chinese",
+      "arm": "R2b",
+      "repeat": 3,
+      "status": "done",
+      "error": null,
+      "logical_calls": 8,
+      "requests": 8,
+      "usd": 0.002681736,
+      "cards": [
+        "2501.01880",
+        "2412.15204"
+      ]
+    },
+    {
+      "run": "full-chinese-R3b-1",
+      "case": "chinese",
+      "arm": "R3b",
+      "repeat": 1,
+      "status": "done",
+      "error": null,
+      "logical_calls": 11,
+      "requests": 11,
+      "usd": 0.004444716,
+      "cards": [
+        "2412.15204",
+        "2412.14838"
+      ]
+    },
+    {
+      "run": "full-chinese-R3b-2",
+      "case": "chinese",
+      "arm": "R3b",
+      "repeat": 2,
+      "status": "done",
+      "error": null,
+      "logical_calls": 9,
+      "requests": 9,
+      "usd": 0.0030525959999999994,
+      "cards": [
+        "2412.15204"
+      ]
+    },
+    {
+      "run": "full-chinese-R3b-3",
+      "case": "chinese",
+      "arm": "R3b",
+      "repeat": 3,
+      "status": "done",
+      "error": null,
+      "logical_calls": 6,
+      "requests": 7,
+      "usd": 0.002324982,
+      "cards": []
+    },
+    {
+      "run": "full-long-R0-1",
+      "case": "long",
+      "arm": "R0",
+      "repeat": 1,
+      "status": "done",
+      "error": null,
+      "logical_calls": 11,
+      "requests": 11,
+      "usd": 0.005561088,
+      "cards": [
+        "2412.15204"
+      ]
+    },
+    {
+      "run": "full-long-R0-2",
+      "case": "long",
+      "arm": "R0",
+      "repeat": 2,
+      "status": "done",
+      "error": null,
+      "logical_calls": 11,
+      "requests": 12,
+      "usd": 0.006516377999999999,
+      "cards": []
+    },
+    {
+      "run": "full-long-R0-3",
+      "case": "long",
+      "arm": "R0",
+      "repeat": 3,
+      "status": "failed",
+      "error": "DeepSeek json_syntax; HTTP 200; attempts 2",
+      "logical_calls": 3,
+      "requests": 4,
+      "usd": 0.001937616,
+      "cards": []
+    },
+    {
+      "run": "full-long-R2b-1",
+      "case": "long",
+      "arm": "R2b",
+      "repeat": 1,
+      "status": "done",
+      "error": null,
+      "logical_calls": 10,
+      "requests": 10,
+      "usd": 0.0032043059999999996,
+      "cards": [
+        "2501.01880"
+      ]
+    },
+    {
+      "run": "full-long-R2b-2",
+      "case": "long",
+      "arm": "R2b",
+      "repeat": 2,
+      "status": "done",
+      "error": null,
+      "logical_calls": 9,
+      "requests": 9,
+      "usd": 0.0027541200000000005,
+      "cards": [
+        "2412.15386"
+      ]
+    },
+    {
+      "run": "full-long-R2b-3",
+      "case": "long",
+      "arm": "R2b",
+      "repeat": 3,
+      "status": "done",
+      "error": null,
+      "logical_calls": 9,
+      "requests": 9,
+      "usd": 0.0025597379999999998,
+      "cards": []
+    },
+    {
+      "run": "full-long-R3b-1",
+      "case": "long",
+      "arm": "R3b",
+      "repeat": 1,
+      "status": "done",
+      "error": null,
+      "logical_calls": 8,
+      "requests": 8,
+      "usd": 0.0027602699999999996,
+      "cards": [
+        "2412.15386"
+      ]
+    },
+    {
+      "run": "full-long-R3b-2",
+      "case": "long",
+      "arm": "R3b",
+      "repeat": 2,
+      "status": "done",
+      "error": null,
+      "logical_calls": 7,
+      "requests": 7,
+      "usd": 0.0028267799999999997,
+      "cards": []
+    },
+    {
+      "run": "full-long-R3b-3",
+      "case": "long",
+      "arm": "R3b",
+      "repeat": 3,
+      "status": "done",
+      "error": null,
+      "logical_calls": 7,
+      "requests": 7,
+      "usd": 0.002292432,
+      "cards": []
+    },
+    {
+      "run": "full-multimodal-R0-1",
+      "case": "multimodal",
+      "arm": "R0",
+      "repeat": 1,
+      "status": "done",
+      "error": null,
+      "logical_calls": 15,
+      "requests": 16,
+      "usd": 0.006844926,
+      "cards": []
+    },
+    {
+      "run": "full-multimodal-R0-2",
+      "case": "multimodal",
+      "arm": "R0",
+      "repeat": 2,
+      "status": "done",
+      "error": null,
+      "logical_calls": 14,
+      "requests": 14,
+      "usd": 0.007080263999999999,
+      "cards": [
+        "2501.00574"
+      ]
+    },
+    {
+      "run": "full-multimodal-R0-3",
+      "case": "multimodal",
+      "arm": "R0",
+      "repeat": 3,
+      "status": "done",
+      "error": null,
+      "logical_calls": 13,
+      "requests": 13,
+      "usd": 0.0064705679999999995,
+      "cards": []
+    },
+    {
+      "run": "full-multimodal-R2b-1",
+      "case": "multimodal",
+      "arm": "R2b",
+      "repeat": 1,
+      "status": "done",
+      "error": null,
+      "logical_calls": 10,
+      "requests": 10,
+      "usd": 0.0036975360000000004,
+      "cards": [
+        "2501.00513"
+      ]
+    },
+    {
+      "run": "full-multimodal-R2b-2",
+      "case": "multimodal",
+      "arm": "R2b",
+      "repeat": 2,
+      "status": "failed",
+      "error": "Planner aspect quote is not present in original question/explicit constraint",
+      "logical_calls": 1,
+      "requests": 1,
+      "usd": 0.00031987199999999996,
+      "cards": []
+    },
+    {
+      "run": "full-multimodal-R2b-3",
+      "case": "multimodal",
+      "arm": "R2b",
+      "repeat": 3,
+      "status": "done",
+      "error": null,
+      "logical_calls": 10,
+      "requests": 10,
+      "usd": 0.003429984,
+      "cards": []
+    },
+    {
+      "run": "full-multimodal-R3b-1",
+      "case": "multimodal",
+      "arm": "R3b",
+      "repeat": 1,
+      "status": "done",
+      "error": null,
+      "logical_calls": 9,
+      "requests": 9,
+      "usd": 0.003881982,
+      "cards": []
+    },
+    {
+      "run": "full-multimodal-R3b-2",
+      "case": "multimodal",
+      "arm": "R3b",
+      "repeat": 2,
+      "status": "done",
+      "error": null,
+      "logical_calls": 11,
+      "requests": 11,
+      "usd": 0.0038337779999999995,
+      "cards": [
+        "2412.18232"
+      ]
+    },
+    {
+      "run": "full-multimodal-R3b-3",
+      "case": "multimodal",
+      "arm": "R3b",
+      "repeat": 3,
+      "status": "done",
+      "error": null,
+      "logical_calls": 13,
+      "requests": 14,
+      "usd": 0.005598018,
+      "cards": [
+        "2412.18232"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "quote": {
+    "fixed_cells": 27,
+    "fixed_requests": 27,
+    "fixed_cost": 0.018541068,
+    "anchor_requests": 3,
+    "anchor_cost": 0.000437172,
+    "anchor_valid": 9,
+    "anchor_total": 9
+  },
+  "ids": {
+    "fixed_cells": 27,
+    "fixed_requests": 28,
+    "fixed_cost": 0.026842788,
+    "anchor_requests": 3,
+    "anchor_cost": 0.0007944720000000001,
+    "anchor_valid": 9,
+    "anchor_total": 9
+  }
+}

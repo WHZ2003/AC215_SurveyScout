@@ -1,0 +1,84 @@
+{
+  "primary_invariants": [
+    {
+      "run": "full-long-A-1",
+      "scope_gate_valid": null,
+      "citations_within_cards": true,
+      "source_version": "201f309dfed304299c3740aa2f9b3300ca000fda0424562a7fd527376cec101e",
+      "memory_mode": "off"
+    },
+    {
+      "run": "full-long-A-2",
+      "scope_gate_valid": null,
+      "citations_within_cards": true,
+      "source_version": "201f309dfed304299c3740aa2f9b3300ca000fda0424562a7fd527376cec101e",
+      "memory_mode": "off"
+    },
+    {
+      "run": "full-long-B-3",
+      "scope_gate_valid": true,
+      "citations_within_cards": true,
+      "source_version": "201f309dfed304299c3740aa2f9b3300ca000fda0424562a7fd527376cec101e",
+      "memory_mode": "off"
+    },
+    {
+      "run": "full-long-B-4",
+      "scope_gate_valid": true,
+      "citations_within_cards": true,
+      "source_version": "201f309dfed304299c3740aa2f9b3300ca000fda0424562a7fd527376cec101e",
+      "memory_mode": "off"
+    },
+    {
+      "run": "full-long-C-3",
+      "scope_gate_valid": true,
+      "citations_within_cards": true,
+      "source_version": "201f309dfed304299c3740aa2f9b3300ca000fda0424562a7fd527376cec101e",
+      "memory_mode": "off"
+    },
+    {
+      "run": "full-long-C-4",
+      "scope_gate_valid": true,
+      "citations_within_cards": true,
+      "source_version": "201f309dfed304299c3740aa2f9b3300ca000fda0424562a7fd527376cec101e",
+      "memory_mode": "off"
+    },
+    {
+      "run": "full-long-D-3",
+      "scope_gate_valid": true,
+      "citations_within_cards": true,
+      "source_version": "201f309dfed304299c3740aa2f9b3300ca000fda0424562a7fd527376cec101e",
+      "memory_mode": "off"
+    },
+    {
+      "run": "full-long-D-4",
+      "scope_gate_valid": true,
+      "citations_within_cards": true,
+      "source_version": "201f309dfed304299c3740aa2f9b3300ca000fda0424562a7fd527376cec101e",
+      "memory_mode": "off"
+    }
+  ],
+  "cost_reconciled": true,
+  "budget_caps_respected": true,
+  "preexisting_api_edits_unchanged": {
+    "harness/llm.py": true,
+    "memory.py": true,
+    "storage.py": true,
+    "memory_store.py": true,
+    "memory_retrieval.py": true,
+    "memory_compaction.py": true,
+    "memory_maintenance.py": true,
+    "routers/memory.py": true
+  },
+  "api_tests": {
+    "passed": 173,
+    "skipped": 4,
+    "coverage_percent": 91.17
+  },
+  "frontend_build": {
+    "command": "npm.cmd run build",
+    "exit_code": 0,
+    "build_id_exists": true
+  },
+  "no_corpus_download_or_reencoding": true,
+  "no_git_push": true
+}

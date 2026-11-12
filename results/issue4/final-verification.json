@@ -1,0 +1,57 @@
+{
+  "papers_sql": 1000,
+  "paper_vectors_shape": [
+    1000,
+    384
+  ],
+  "finite": true,
+  "topic_count": 30,
+  "min_topic_size": 23,
+  "max_topic_size": 48,
+  "raw_snapshot": "arxiv-20261111-f924bf52",
+  "library_manifest": {
+    "kind": "library",
+    "version_id": "library-20261111-63b7d3a5",
+    "created_at": "2026-11-11T07:14:33.869632Z",
+    "inputs": {
+      "arxiv": "arxiv-20261111-f924bf52",
+      "s2": "s2-20261111-dccf7019"
+    },
+    "params": {},
+    "counts": {
+      "papers": 1000,
+      "citations": 15903,
+      "citations_within_library": 18,
+      "cards": 1000
+    },
+    "files": {
+      "cards.jsonl": "328ee97dd1050528ccbc64c031b726cdc0c78eb1f6ba2b1e6995989d795dde8d",
+      "papers": "3020013e83a664d9d616fddca26bdacaeebdd51dea2baaa454e384a024fee7e0"
+    }
+  },
+  "graph_manifest": {
+    "kind": "graph",
+    "version_id": "graph-20261111-e0319199",
+    "created_at": "2026-11-11T07:14:36.550792Z",
+    "inputs": {
+      "library": "library-20261111-63b7d3a5",
+      "concepts": "concepts-20261111-4524d0b3"
+    },
+    "params": {
+      "concepts": "concepts-20261111-4524d0b3",
+      "extractor": "heuristic",
+      "citations": "s2-20261111-dccf7019",
+      "max_df_ratio": 0.1,
+      "neighbors": 10
+    },
+    "counts": {
+      "concepts": 51097,
+      "paper_concepts": 62593,
+      "paper_edges": 14472,
+      "communities": 16,
+      "paper_communities": 998
+    },
+    "files": {}
+  },
+  "no_push_performed": true
+}

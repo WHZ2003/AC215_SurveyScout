@@ -20,5 +20,12 @@ export const api = {
   startReview: (body) => request("/api/v1/reviews", { method: "POST", body: JSON.stringify(body) }),
   review: (id) => request(`/api/v1/reviews/${id}`),
   reviews: () => request("/api/v1/reviews"),
+  memories: (project) => request(`/api/v1/projects/${encodeURIComponent(project)}/memories`),
+  memoryAudit: (project) => request(`/api/v1/projects/${encodeURIComponent(project)}/memory-audit`),
+  memoryHistory: (project, id) => request(`/api/v1/projects/${encodeURIComponent(project)}/memories/${encodeURIComponent(id)}/history`),
+  updateMemory: (project, id, body) => request(`/api/v1/projects/${encodeURIComponent(project)}/memories/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  evidence: (id) => request(`/api/v1/evidence/${encodeURIComponent(id)}`),
+  contexts: (id) => request(`/api/v1/reviews/${id}/contexts`),
+  maintenance: (project, id) => request(`/api/v1/projects/${encodeURIComponent(project)}/maintenance/${id}`, { method: "POST" }),
   resumeReview: (id, options = {}) => request(`/api/v1/reviews/${id}/resume`, { method: "POST", body: JSON.stringify(options) }),
 };

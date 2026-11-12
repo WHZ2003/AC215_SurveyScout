@@ -1,0 +1,26 @@
+{
+  "status": "restored_to_starting_workspace",
+  "restored_files": [
+    "src\\api-service\\api\\harness\\context.py",
+    "src\\api-service\\api\\harness\\contracts.py",
+    "src\\api-service\\api\\harness\\scope.py",
+    "src\\api-service\\api\\harness\\synthesizer.py",
+    "src\\api-service\\api\\harness\\workflow.py",
+    "plan\\evidence-grounding-gap-retrieval.md"
+  ],
+  "removed_new_files": [
+    "docs\\evidence-grounding-gap.md",
+    "scripts\\evidence_grounding_audit.py",
+    "scripts\\evidence_grounding_experiment.py",
+    "scripts\\evidence_grounding_recovery.py",
+    "src\\api-service\\api\\harness\\evidence_review.py",
+    "src\\api-service\\api\\harness\\grounding.py",
+    "src\\api-service\\api\\harness\\question_gaps.py",
+    "src\\api-service\\tests\\test_evidence_budget.py",
+    "src\\api-service\\tests\\test_evidence_grounding.py"
+  ],
+  "baseline_files_verified": 125,
+  "unexpected_differences": [],
+  "experiment_artifacts": "retained",
+  "paid_requests_during_rollback": 0
+}

@@ -62,7 +62,7 @@ def _write_versioned(
     incoming = parent / "_incoming"
     incoming.mkdir(parents=True, exist_ok=True)
     data_path = incoming / file_name
-    data_path.write_text("".join(line + "\n" for line in lines))
+    data_path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
     digest = sha256_file(data_path)
     version_id = make_version_id(prefix, {"params": params, "content": digest})
     folder = parent / version_id
@@ -130,5 +130,5 @@ def read_citations(folder: Path) -> tuple[list[CitationEdge], list[str] | None]:
 
 def read_papers(folder: Path) -> list[PaperRecord]:
     """Read the records of a paper snapshot folder."""
-    with (folder / "papers.jsonl").open() as handle:
+    with (folder / "papers.jsonl").open(encoding="utf-8") as handle:
         return [PaperRecord.model_validate_json(line) for line in handle if line.strip()]

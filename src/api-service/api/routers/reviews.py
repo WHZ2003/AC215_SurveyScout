@@ -10,6 +10,14 @@ from api.harness.contracts import RunConfig, RunState
 router = APIRouter(prefix="/api/v1", tags=["reviews"])
 
 
+@router.get("/skills")
+async def runtime_skills() -> list[dict]:
+    """List implemented local runtime skills and their current fingerprints."""
+    from api.harness.skills.registry import list_skills
+
+    return list_skills()
+
+
 @router.post("/reviews", status_code=202)
 async def start_review(config: RunConfig, request: Request) -> dict[str, str]:
     """Start a review in the background and return its id."""

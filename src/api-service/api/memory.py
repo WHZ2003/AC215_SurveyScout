@@ -44,7 +44,8 @@ class Memory(BaseModel):
     memory_id: str = Field(default_factory=lambda: uuid.uuid4().hex)
     project_id: str = Field(min_length=1, max_length=128)
     origin_run_id: str | None = None
-    memory_type: Literal["constraint", "finding", "decision", "procedure"]
+    origin_step_id: str | None = None
+    memory_type: Literal["constraint", "finding", "decision", "procedure", "question"]
     content: str = Field(min_length=1, max_length=12000)
     scope: dict[str, str] = Field(default_factory=dict)
     evidence_refs: list[EvidenceRef] = Field(default_factory=list)
@@ -54,11 +55,21 @@ class Memory(BaseModel):
     source_version: str = "unknown"
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    status: Literal["active", "superseded", "revoked", "stale"] = "active"
+    status: Literal["active", "superseded", "revoked", "stale", "archived"] = "active"
     verification_status: Literal["unverified", "unresolved", "unsupported", "verified"] = (
         "unverified"
     )
     supersedes: str | None = None
+    schema_version: int = Field(default=1, ge=1, le=2)
+    revision: int = Field(default=1, ge=1)
+    scope_kind: Literal["legacy", "question", "paper", "project"] = "legacy"
+    dependency_refs: list[EvidenceRef] = Field(default_factory=list)
+    parent_ids: list[str] = Field(default_factory=list)
+    conflict_ids: list[str] = Field(default_factory=list)
+    claim_key: str = ""
+    quote: str = ""
+    year: int | None = None
+    categories: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_provenance(self) -> "Memory":
@@ -73,6 +84,21 @@ class Memory(BaseModel):
             raise ValueError("Constraints require a stable scope key")
         if self.memory_type == "decision" and not self.scope.get("question_hash"):
             raise ValueError("Decisions require question scope")
+        if self.memory_type == "decision" and self.scope_kind in {"paper", "project"}:
+            raise ValueError("Decisions cannot acquire reusable scope")
+        if (
+            self.schema_version >= 2
+            and self.memory_type == "finding"
+            and self.scope_kind not in {"paper", "question"}
+        ):
+            raise ValueError("New findings must explicitly use paper or question scope")
+        if self.scope_kind == "paper":
+            if self.memory_type != "finding" or not self.scope.get("paper_id"):
+                raise ValueError("Paper scope requires a paper finding")
+            if self.scope.get("question_hash") or not self.dependency_refs or not self.quote:
+                raise ValueError("Reusable knowledge requires explicit evidence and a quote")
+        if self.scope_kind == "question" and not self.scope.get("question_hash"):
+            raise ValueError("Question scope requires a question hash")
         if self.memory_type == "procedure" and not self.scope.get("event_id"):
             raise ValueError("Procedures require an observed event")
         return self
