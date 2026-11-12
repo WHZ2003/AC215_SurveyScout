@@ -34,7 +34,8 @@ The [Cloud Run relevance API](src/model-deploy/README.md) adds containerized inf
 versioned artifacts, request logging and a deployment script. The API backend can
 select it with `RELEVANCE_PROVIDER=trained` and `RELEVANCE_MODEL_URL`; Compose forwards both.
 Cloud Run is deployed in `jovial-root-508703-n0/us-central1`; access instructions and the current
-authentication policy are in the service README. The model behind that API is a manually
+authentication policy are in the service README
+([screenshot of the service answering `curl`](docs/images/ms3_cloud_run_curl.png)). The model behind that API is a manually
 specified baseline; it is not the model tuned in the next section.
 
 ## Milestone 3: model training and pipeline
