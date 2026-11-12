@@ -1,5 +1,10 @@
 # GCP application VM
 
+The public frontend and real RAG API now run on Cloud Run; see [Cloud Run deployment](CLOUD_RUN.md)
+for the application URL, runtime settings and update instructions. This VM continues to host
+the persistent paper library, PostgreSQL memory and MCP retrieval service. The IAP access
+instructions below also provide access to the retained VM application fallback.
+
 The application and existing data were migrated to `surveyscout-app` in project
 `jovial-root-508703-n0`, zone `us-central1-a`, on 2026-11-12. The public relevance API remains
 on Cloud Run; the main app preserves the original `auto` provider selection (currently DeepSeek),
@@ -7,8 +12,9 @@ rather than replacing it with the untrained baseline.
 
 ## Access
 
-The VM's application ports are bound to loopback. Its dedicated VPC permits inbound SSH only
-from Google IAP (`35.235.240.0/20`); there is no public HTTP or database firewall rule.
+The VM's frontend/API ports are bound to loopback. SSH is restricted to Google IAP
+(`35.235.240.0/20`); MCP and PostgreSQL also bind to the private VM address for Cloud Run,
+with ingress restricted to `10.42.0.0/24`. There is no public HTTP or database firewall rule.
 Run from the repository root and keep the command running:
 
 ```powershell

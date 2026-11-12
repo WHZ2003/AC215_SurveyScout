@@ -1,0 +1,9 @@
+# Use after compose.vm.yml. VM_PRIVATE_IP must be this VM's private address.
+# Firewall must restrict these ports to the Cloud Run subnet before applying.
+services:
+  postgres:
+    ports:
+      - "${VM_PRIVATE_IP:?Set the VM private IP}:5432:5432"
+  mcp-service:
+    ports:
+      - "${VM_PRIVATE_IP:?Set the VM private IP}:8080:8080"

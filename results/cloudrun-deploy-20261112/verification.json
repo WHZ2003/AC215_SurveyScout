@@ -1,0 +1,57 @@
+{
+  "date": "2026-11-12",
+  "project": "jovial-root-508703-n0",
+  "region": "us-central1",
+  "service": "surveyscout",
+  "revision": "surveyscout-00001-ct7",
+  "url": "https://surveyscout-6diii3o43q-uc.a.run.app",
+  "cloud_build": "f669d68e-21b8-4531-817c-4a6d29427815",
+  "images": {
+    "frontend": "us-central1-docker.pkg.dev/jovial-root-508703-n0/surveyscout/frontend@sha256:321ae7c839deb77a7c20038412f3963721386ea3e0fbc05207d8e8de40bd4f95",
+    "api": "us-central1-docker.pkg.dev/jovial-root-508703-n0/surveyscout/api@sha256:61fe93fe6e4e0797e182e11fa00551a6c7a84ea31d645b7e044a63cd3e3e111e"
+  },
+  "library": {
+    "papers": 1000,
+    "chunks": 2287,
+    "library_version": "library-20261111-63b7d3a5",
+    "index_version": "index-20261111-29f430b3",
+    "graph_version": "graph-20261111-e0319199"
+  },
+  "historical_data": {
+    "comparison": "All four SQL row-content hashes and library status matched before and after private-port deployment, before adding the smoke review.",
+    "review_runs": 5,
+    "review_artifacts": 358,
+    "project_memories": 1049,
+    "review_sources": 127,
+    "existing_runs_read_through_cloud_run": 5,
+    "existing_memories_read_through_cloud_run": 1049
+  },
+  "smoke_review": {
+    "run_id": "c6849b296dc2",
+    "project_id": "cloudrun-smoke-20261112",
+    "memory_mode": "improved",
+    "model": "deepseek-flash",
+    "status": "done",
+    "report_partial": false,
+    "accepted_papers": 1,
+    "report_sections": 1,
+    "new_memory_records": 10,
+    "api_attempts": 6,
+    "input_tokens": 11697,
+    "output_tokens": 1416,
+    "first_to_last_event_seconds": 14.603176,
+    "purpose": "Deployment smoke test, not a memory performance comparison."
+  },
+  "verification": {
+    "cloud_build": "SUCCESS",
+    "repository_tests": "11 passed",
+    "anonymous_status_http": 200,
+    "browser_search": "passed",
+    "browser_report": "passed",
+    "browser_memory_page": "passed",
+    "browser_errors_or_warnings": 0,
+    "vm_containers_healthy": true
+  },
+  "vm_evidence_directory": "/srv/surveyscout/experiments/cloudrun-deploy-20261112",
+  "database_backup": "/srv/surveyscout/backups/pre-cloudrun-20261112/postgres.dump"
+}

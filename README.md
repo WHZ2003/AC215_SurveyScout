@@ -4,7 +4,7 @@
 
 **A coverage-tracked literature-review harness over a versioned arXiv library**
 
-[Quick start](#quick-start) | [MS2 deliverables](#milestone-2-deliverables) | [MS3 training and pipeline](#milestone-3-model-training-and-pipeline) | [Architecture](docs/architecture.md) | [Evidence](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/README.md)
+[Live application](https://surveyscout-6diii3o43q-uc.a.run.app) | [Quick start](#quick-start) | [MS2 deliverables](#milestone-2-deliverables) | [MS3 training and pipeline](#milestone-3-model-training-and-pipeline) | [Architecture](docs/architecture.md) | [Evidence](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/README.md)
 
 </div>
 
@@ -33,10 +33,12 @@ The experiment compares memory off, legacy and improved on the same merged code 
 
 ## Milestone 3 deployment additions
 
-The full application and existing data now run on a [GCP VM](src/deployment/README.md) using
-Docker Compose, persistent disk, Secret Manager and private IAP SSH access. The migration
-preserved 500 papers, 1138 vector chunks and existing review history. Migration evidence is
-retained locally and is intentionally excluded from version control.
+The [public application](https://surveyscout-6diii3o43q-uc.a.run.app) runs its frontend and
+actual DeepSeek RAG API together on [Cloud Run](src/deployment/CLOUD_RUN.md). One HTTPS URL
+supports retrieval, review generation, history and project memory. The existing
+[GCP VM](src/deployment/README.md) retains the persistent data and MCP service, reached over
+private VPC networking. The cloud library now matches the local 1,000-paper, 2,287-chunk
+library, with the previous review history and memory preserved.
 
 The [Cloud Run relevance API](src/model-deploy/README.md) adds containerized inference,
 versioned artifacts, request logging and a deployment script. The API backend can

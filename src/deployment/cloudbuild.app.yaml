@@ -1,0 +1,16 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, '${_REGISTRY}/frontend:${_TAG}', --build-arg, 'NEXT_PUBLIC_API_URL=', --build-arg, 'API_INTERNAL_URL=http://127.0.0.1:9000', src/frontend-app]
+    id: frontend
+    waitFor: ['-']
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, '${_REGISTRY}/api:${_TAG}', src/api-service]
+    id: api
+    waitFor: ['-']
+images:
+  - '${_REGISTRY}/frontend:${_TAG}'
+  - '${_REGISTRY}/api:${_TAG}'
+substitutions:
+  _REGISTRY: us-central1-docker.pkg.dev/jovial-root-508703-n0/surveyscout
+  _TAG: cloudrun-app
+timeout: 1200s

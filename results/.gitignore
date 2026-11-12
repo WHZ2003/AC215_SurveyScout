@@ -2,6 +2,9 @@
 /*
 !/.gitignore
 !/README.md
+!/cloudrun-deploy-20261112/
+/cloudrun-deploy-20261112/*
+!/cloudrun-deploy-20261112/verification.json
 !/merge-memory-20261112/
 /merge-memory-20261112/*
 !/merge-memory-20261112/summary.json
