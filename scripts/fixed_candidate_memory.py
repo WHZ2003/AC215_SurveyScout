@@ -98,11 +98,11 @@ async def prepare(previous: Path, output: Path) -> dict:
         manifest["library"] = await client.call("library_stats", {})
         ids = {pid for pool in manifest["candidates"].values() for pid in pool}
         # Memory validation may read seed sources outside the follow-up candidate pool.
-        for path in previous.glob("r*-*/seed/run.json"):
-            seed = json.loads(path.read_text())
+        for seed_path in previous.glob("r*-*/seed/run.json"):
+            seed = json.loads(seed_path.read_text())
             ids.update(c["arxiv_id"] for c in seed["cards"])
-            db = path.parent / "memory.sqlite"
-            manifest["seed_hashes"][path.parent.parent.name] = hashlib.sha256(
+            db = seed_path.parent / "memory.sqlite"
+            manifest["seed_hashes"][seed_path.parent.parent.name] = hashlib.sha256(
                 db.read_bytes()
             ).hexdigest()
         for pid in sorted(ids):
