@@ -26,4 +26,5 @@ surveyscout-common = { path = "../common", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "--cov=trainer --cov-report=term-missing --cov-fail-under=85"  # a coverage floor, as in L09
