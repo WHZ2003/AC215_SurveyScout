@@ -1,0 +1,5 @@
+{
+  "arxiv_id": "1706.03762",
+  "title": "Attention Is All You Need",
+  "abstract": "We propose the Transformer, a sequence transduction architecture based only on attention, without recurrence or convolution. On WMT 2014 English-to-German translation it reaches 28.4 BLEU, more than 2 BLEU above the best earlier results including ensembles, and on English-to-French it sets a single-model state of the art of 41.8 BLEU after 3.5 days of training on eight GPUs. The model also generalizes to English constituency parsing."
+}

@@ -2,7 +2,7 @@
 # run the same targets (L09: one interface for the project's tasks).
 
 PYTHON_SERVICES := src/common src/data-collector src/data-processor src/mcp-service src/api-service src/model-deploy \
-                   src/model-training src/ml-workflow
+                   src/model-training src/ml-workflow src/card-service
 LOCKED_PROJECTS := . $(PYTHON_SERVICES) src/data-versioning
 DOCKERFILES := $(wildcard src/*/Dockerfile) Dockerfile.checks
 CHECK_PATHS := src $(wildcard tests)
@@ -64,7 +64,7 @@ test: ## every test suite; hermetic: no network, no keys, no running services
 	uv run --group test pytest -q -p no:cacheprovider tests
 
 test-images: ## the same suites inside each service's dev image: only Docker needed (L09)
-	@for s in data-collector data-processor mcp-service model-training ml-workflow; do echo "== $$s"; \
+	@for s in data-collector data-processor mcp-service model-training ml-workflow card-service; do echo "== $$s"; \
 		docker build -q --target dev -t surveyscout-$$s-dev -f src/$$s/Dockerfile src >/dev/null && \
 		docker run --rm surveyscout-$$s-dev || exit 1; done
 	@for s in api-service model-deploy; do echo "== $$s"; \

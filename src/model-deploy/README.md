@@ -8,8 +8,8 @@ logistic-regression artifact from `MODEL_PATH`.
 **The model it serves is a manually specified baseline.** The coefficients in
 [`model/model.json`](model/model.json) (`baseline-20261111-v1`) were set by hand; no training run
 produced them. The model that MS3 trains, the paper-card writer in
-[model-training](../model-training/README.md), is a different model for a different task and is
-not served by this API.
+[model-training](../model-training/README.md), is a different model for a different task; it is
+served by the [card-service](../card-service/README.md), not by this API.
 
 | Endpoint | What it returns |
 |---|---|
@@ -119,7 +119,7 @@ locally and intentionally excluded from the source-only `milestone3` branch.
   API call does not establish model quality.
 - The team's training, experiment tracking and Vertex AI pipeline are implemented for another
   model, the card writer ([model-training](../model-training/README.md),
-  [ml-workflow](../ml-workflow/README.md)). Its tuned endpoints are on Vertex AI and are not
-  behind this API.
+  [ml-workflow](../ml-workflow/README.md)). That model is served by a second Cloud Run service,
+  the [card-service](../card-service/README.md), in the project `surveyscout-ac215`.
 - Planned: a relevance artifact produced by a training run, published with a new version while
   keeping the feature names and the API contract.

@@ -36,12 +36,14 @@ select it with `RELEVANCE_PROVIDER=trained` and `RELEVANCE_MODEL_URL`; Compose f
 Cloud Run is deployed in `jovial-root-508703-n0/us-central1`; access instructions and the current
 authentication policy are in the service README
 ([screenshot of the service answering `curl`](docs/images/ms3_cloud_run_curl.png)). The model behind that API is a manually
-specified baseline; it is not the model tuned in the next section.
+specified baseline; the model tuned in the next section is served by a second Cloud Run
+service, the [card-service](src/card-service/README.md).
 
 ## Milestone 3: model training and pipeline
 
 Run on 2026-11-12 in the Google Cloud project `surveyscout-ac215` (a different project from the
-deployment above). This section covers the training and pipeline objectives of MS3.
+deployment above). This section covers the training and pipeline objectives of MS3, and the
+deployment of the model they produce.
 
 | MS3 objective | Status | Where it is |
 |---|---|---|
@@ -49,16 +51,24 @@ deployment above). This section covers the training and pipeline objectives of M
 | Serverless training on Vertex AI | done: a managed supervised tuning job of `gemini-3.5-flash-lite`, started with one command | [model-training](src/model-training/README.md#how-the-training-job-works) |
 | Automated ML pipeline on Vertex AI Pipelines | done: preprocessing (`label`, `build`), training (`tune`) and evaluation (`evaluate`) in one run | [ml-workflow](src/ml-workflow/README.md), [recorded run](src/ml-workflow/README.md#a-recorded-run); [screenshot of the run](docs/images/ms3_vertex_pipeline.png) |
 | Logs of the training workflow in Cloud Logging | done for the pipeline steps; the commands were checked against the recorded run | [ml-workflow: logs](src/ml-workflow/README.md#logs) |
+| Deployment of the trained model on Cloud Run | done: a private FastAPI service that calls the tuned model's endpoint; checked with `curl` on the deployed service | [card-service](src/card-service/README.md), [logs](src/card-service/README.md#logs) |
 
 What was trained: a small Gemini model that writes the five-sentence paper cards, by
 distillation from a larger teacher model. What came out: the tuned models match the base model
 on the test papers and do not beat it, so the tuned endpoints stay experiments and the
 data-processor's card writer is unchanged
-([numbers and reading](src/model-training/README.md#results)). The tuned model is not deployed
-behind the Cloud Run API.
+([numbers and reading](src/model-training/README.md#results)).
+
+The tuned model is deployed behind its own Cloud Run API, the
+[card-service](src/card-service/README.md): `POST /card` takes a title and an abstract and returns
+the card written by the model that the pipeline run tuned. The service is private (callers need
+an identity token), runs as a service account whose only role is Vertex AI User, and writes one
+structured log line per request to Cloud Logging. This closes the loop of this section: data,
+training job, evaluation, deployed API.
 
 Changes since MS2 in this part: `src/model-training` and `src/ml-workflow` are services with
-their own lockfile and Dockerfile instead of placeholders; the card prompt moved to
+their own lockfile and Dockerfile instead of placeholders; `src/card-service` is new; the card
+prompt moved to
 `src/common/surveyscout_common/cards.py` so the data-processor and the tuning examples use the
 same text; the documents no longer say "no fine-tuning": the review workflow still uses API
 models only, and one model, the card writer, is tuned.
@@ -204,6 +214,7 @@ src/
   model-training/    fine-tunes the card writer on Vertex AI, tracked in W&B
   ml-workflow/       the training steps as a Vertex AI pipeline
   model-deploy/      Cloud Run relevance API, deployment and verification scripts
+  card-service/      Cloud Run card API: serves the tuned card writer
   deployment/        scripts for the GCP VM deployment
 docker-compose.yml   the full pipeline and app (make run)
 setup.md             setup step by step in PowerShell

@@ -209,5 +209,5 @@ files in `tests/`, `uv run pytest` runs them, and the `dev` image runs them in D
   that do not depend on it.
 - 500 abstracts from two arXiv categories is a small dataset: enough to show the whole loop
   (data, job, tracking, evaluation), not enough to claim the tuned model is better in general.
-- The tuned model is not yet used by the data-processor; that is a card writer that calls the
-  endpoint in `job.json`, planned with the deployment work.
+- The tuned model is served by the [card-service](../card-service/README.md) on Cloud Run, but
+  the data-processor does not use it yet; that is a card writer that calls `POST /card`, planned.

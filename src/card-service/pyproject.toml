@@ -1,0 +1,30 @@
+[project]
+name = "card-service"
+version = "0.1.0"
+description = "SurveyScout card API for Cloud Run: writes a paper card with the Gemini model tuned by model-training"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.118,<0.144",
+    "google-genai>=1.50",
+    "surveyscout-common",
+    "uvicorn[standard]>=0.35",
+]
+
+[dependency-groups]
+test = ["httpx>=0.28", "pytest>=8.4", "pytest-cov>=6.2"]
+dev = [{ include-group = "test" }]
+
+[tool.uv]
+package = false # an application run with `python -m card_service`, not a library
+# cryptography (needed by google-auth) 47 and later crash with "Illegal instruction" in Docker
+# Desktop's arm64 VM on our Macs; 46 is the version the api-service already locks
+constraint-dependencies = ["cryptography<47"]
+
+[tool.uv.sources]
+surveyscout-common = { path = "../common", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--cov=card_service --cov-report=term-missing --cov-fail-under=85"  # a coverage floor, as in L09
