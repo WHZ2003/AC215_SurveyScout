@@ -13,9 +13,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 from pydantic import ValidationError
 
-from surveyscout_common.cards import CARD_INSTRUCTIONS, CardDraft, card_input
+from surveyscout_common.cards import CARD_INSTRUCTIONS, CardDraft, card_input, is_complete
 from surveyscout_common.records import PaperRecord
-from trainer.dataset import is_complete
 
 log = logging.getLogger(__name__)
 

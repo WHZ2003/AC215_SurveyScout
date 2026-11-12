@@ -10,11 +10,16 @@ test paper can never leak into a later training set.
 
 import hashlib
 import json
-import re
 from collections.abc import Iterable
 from pathlib import Path
 
-from surveyscout_common.cards import CARD_FIELDS, CARD_INSTRUCTIONS, CardDraft, card_input
+from surveyscout_common.cards import (
+    CARD_FIELDS,
+    CARD_INSTRUCTIONS,
+    CardDraft,
+    card_input,
+    is_complete,
+)
 from surveyscout_common.manifest import (
     Manifest,
     make_version_id,
@@ -27,7 +32,6 @@ from surveyscout_common.records import PaperRecord
 
 SPLITS = ("train", "val", "test")
 CHARS_PER_TOKEN = 4  # a rough rule for English text, used only to estimate the tuning cost
-_HAS_TEXT = re.compile(r"[A-Za-z0-9]")
 
 
 def split_of(arxiv_id: str) -> str:
@@ -44,15 +48,6 @@ def read_papers(snapshot: Path) -> list[PaperRecord]:
     """Read the papers of a raw snapshot folder."""
     lines = (snapshot / "papers.jsonl").read_text().splitlines()
     return [PaperRecord.model_validate_json(line) for line in lines if line.strip()]
-
-
-def is_complete(card: CardDraft) -> bool:
-    """Whether every field says something: a field that is empty or only '...' is no card.
-
-    A model sometimes answers with valid JSON whose fields are placeholders (the teacher did so
-    for 4 of our 500 papers). Such a card must not become a training label or count as valid.
-    """
-    return all(_HAS_TEXT.search(getattr(card, field)) for field in CARD_FIELDS)
 
 
 def read_cards(path: Path) -> dict[str, CardDraft]:

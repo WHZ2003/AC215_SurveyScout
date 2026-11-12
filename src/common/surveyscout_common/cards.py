@@ -5,6 +5,8 @@ fine-tunes a model on examples built from the same instructions and the same inp
 both in one place means the tuned model sees at serving time exactly what it saw in training.
 """
 
+import re
+
 from pydantic import BaseModel, Field
 
 from surveyscout_common.records import PaperRecord
@@ -29,8 +31,24 @@ class CardDraft(BaseModel):
 
 
 CARD_FIELDS = tuple(CardDraft.model_fields)
+_HAS_TEXT = re.compile(r"[A-Za-z0-9]")
+
+
+def card_text(title: str, abstract: str) -> str:
+    """The text a card model reads: the title, then the abstract."""
+    return f"Title: {title}\n\nAbstract: {abstract}"
 
 
 def card_input(record: PaperRecord) -> str:
-    """The text a card model reads for one paper: the title, then the abstract."""
-    return f"Title: {record.title}\n\nAbstract: {record.abstract}"
+    """The text a card model reads for one paper of the library."""
+    return card_text(record.title, record.abstract)
+
+
+def is_complete(card: CardDraft) -> bool:
+    """Whether every field says something: a field that is empty or only '...' is no card.
+
+    A model sometimes answers with valid JSON whose fields are placeholders (the teacher did so
+    for 4 of our 500 papers). Such a card must not become a training label, count as valid in
+    an evaluation or be returned by the card API.
+    """
+    return all(_HAS_TEXT.search(getattr(card, field)) for field in CARD_FIELDS)
