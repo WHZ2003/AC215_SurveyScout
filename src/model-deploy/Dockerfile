@@ -5,7 +5,7 @@ FROM python:3.12-slim-bookworm AS base
 ENV LANG=C.UTF-8 \
     PYTHONUNBUFFERED=1 \
     PATH=/opt/venv/bin:$PATH
-RUN useradd -ms /bin/bash app -d /home/app
+RUN useradd -ms /bin/bash app -d /home/app -u 1000
 
 FROM base AS build
 ENV UV_LINK_MODE=copy \
@@ -23,7 +23,7 @@ FROM build AS dev
 # Local tests are optional and are not published on the source-only milestone3 branch.
 COPY . ./
 RUN uv sync --locked && chown -R app:app /app
-USER app
+USER 1000:1000
 CMD ["pytest", "-q", "-p", "no:cacheprovider"]
 
 FROM base AS run
@@ -33,6 +33,6 @@ COPY --from=build /opt/venv /opt/venv
 COPY --from=build /app/model_service /app/model_service
 COPY --from=build /app/model /app/model
 WORKDIR /app
-USER app
+USER 1000:1000
 EXPOSE 8080
 CMD ["python", "-m", "model_service"]

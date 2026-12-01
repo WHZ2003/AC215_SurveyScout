@@ -31,8 +31,8 @@ jobs:
     name: Lint and config checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
@@ -46,8 +46,8 @@ jobs:
       run:
         working-directory: src/frontend-app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
@@ -79,8 +79,8 @@ jobs:
       run:
         working-directory: src/${{ matrix.service }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
@@ -95,7 +95,7 @@ jobs:
           echo "### ${{ matrix.service }}: line coverage ${rate}% (floor 85%)" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.service }}
           path: src/${{ matrix.service }}/coverage.xml
@@ -105,8 +105,8 @@ jobs:
     name: Repository tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
@@ -136,8 +136,8 @@ jobs:
     env:
       ISSUE4_POSTGRES_URL: postgresql+psycopg://ci:ci@localhost:5432/ci
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
@@ -157,8 +157,8 @@ jobs:
       SYSTEM_TEST_URL: http://localhost:3000
       SYSTEM_TEST_API_URL: http://localhost:9000
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
