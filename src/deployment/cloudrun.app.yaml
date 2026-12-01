@@ -1,3 +1,5 @@
+# JSON annotations and startup shell lines stay whole, so the line-length rule is off for this file.
+# yamllint disable rule:line-length
 apiVersion: serving.knative.dev/v1
 kind: Service
 metadata:

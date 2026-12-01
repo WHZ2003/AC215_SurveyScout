@@ -1,0 +1,180 @@
+# Continuous integration (MS4): build, lint and test on every push and pull request.
+#
+#   lint         make check-fast: ruff format and lint, yamllint, pyproject and lockfile checks, hadolint
+#   frontend     ESLint with no warnings allowed, then the Next.js production build
+#   unit         each Python service's suite with its 85% coverage floor; coverage in the job summary
+#   repository   checks that compose, the Dockerfiles and the locks agree with each other
+#   integration  the API and the review workflow against a real PostgreSQL service container
+#   system       the whole stack from docker compose, driven through a browser with Playwright
+#
+# No job needs an API key: the system test runs the stack with the offline model.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_LOCKED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+  FORCE_COLOR: "1"
+
+jobs:
+  lint:
+    name: Lint and config checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+      - name: Format, lint, YAML, pyproject, lockfile and Dockerfile checks
+        run: make check-fast
+
+  frontend:
+    name: Frontend lint and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/frontend-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: src/frontend-app/package-lock.json
+      - name: Install dependencies from package-lock.json
+        run: npm ci --no-audit --no-fund
+      - name: ESLint (no warnings allowed)
+        run: npm run lint -- --max-warnings 0
+      - name: Production build
+        run: npm run build
+
+  unit:
+    name: Unit tests (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - common
+          - data-collector
+          - data-processor
+          - mcp-service
+          - api-service
+          - card-service
+          - model-deploy
+          - model-training
+          - ml-workflow
+    defaults:
+      run:
+        working-directory: src/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+      - name: Run the suite with its coverage floor (pyproject.toml)
+        run: uv run pytest -q -p no:cacheprovider --cov-report=term-missing --cov-report=xml:coverage.xml
+      - name: Coverage summary
+        if: always()
+        run: |
+          [ -f coverage.xml ] || exit 0
+          rate=$(python3 -c 'import xml.etree.ElementTree as e
+          print(round(float(e.parse("coverage.xml").getroot().get("line-rate")) * 100, 1))')
+          echo "### ${{ matrix.service }}: line coverage ${rate}% (floor 85%)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.service }}
+          path: src/${{ matrix.service }}/coverage.xml
+          if-no-files-found: ignore
+
+  repository:
+    name: Repository tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+      - name: Compose, Dockerfiles and locks agree
+        run: uv run --group test pytest -q -p no:cacheprovider tests
+
+  integration:
+    name: Integration tests (API + PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: src/api-service
+    env:
+      ISSUE4_POSTGRES_URL: postgresql+psycopg://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+      - name: HTTP API, review workflow and memory store on PostgreSQL
+        run: uv run pytest -v -p no:cacheprovider --no-cov tests/test_api_postgres.py tests/test_memory_postgres.py
+
+  system:
+    name: System tests (compose stack + browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # A small live library and the offline model: no keys, no paid calls
+      LLM_PROVIDER: offline
+      RELEVANCE_PROVIDER: offline
+      COLLECT_MAX_RESULTS: "40"
+      COLLECT_REFERENCES: "false"
+      SYSTEM_TEST_URL: http://localhost:3000
+      SYSTEM_TEST_API_URL: http://localhost:9000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+      - name: Build the images and run the pipeline and the app with one command
+        run: docker compose up --build --detach
+      - name: Wait for the frontend
+        run: timeout 300 bash -c 'until curl -sf http://localhost:3000/ > /dev/null; do sleep 5; done'
+      - name: Install Chromium for Playwright
+        run: uv run --group system playwright install --with-deps chromium
+      - name: Search, review, project knowledge and error pages through the browser
+        run: uv run --group system pytest -v -p no:cacheprovider tests/system
+      - name: Service status and logs
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color --tail 200
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes

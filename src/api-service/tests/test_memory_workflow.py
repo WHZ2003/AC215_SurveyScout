@@ -211,8 +211,7 @@ def test_restart_recovers_checkpoint_and_skips_completed_external_work(tmp_path)
     asyncio.run(Harness(recovered, library, None, OfflineDecider(), new_db).run())
     assert recovered.status == "done"
     assert not any(
-        tool == "search_papers" and args["query"] == query_before
-        for tool, args in library.calls
+        tool == "search_papers" and args["query"] == query_before for tool, args in library.calls
     )
     assert recovered.seen and len(recovered.seen) == len(set(recovered.seen))
     assert len(recovered.cards) == len({c.arxiv_id for c in recovered.cards})

@@ -1,3 +1,5 @@
+# Build arguments stay on one line each, so the line-length rule is off for this file.
+# yamllint disable rule:line-length
 steps:
   - name: gcr.io/cloud-builders/docker
     args: [build, -t, '${_REGISTRY}/frontend:${_TAG}', --build-arg, 'NEXT_PUBLIC_API_URL=', --build-arg, 'API_INTERNAL_URL=http://127.0.0.1:9000', src/frontend-app]
