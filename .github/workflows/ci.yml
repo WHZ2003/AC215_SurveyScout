@@ -36,6 +36,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
+          cache-suffix: ${{ github.job }}  # one cache per job: parallel jobs never race
       - name: Format, lint, YAML, pyproject, lockfile and Dockerfile checks
         run: make check-fast
 
@@ -84,6 +85,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
+          cache-suffix: ${{ github.job }}-${{ matrix.service }}  # one cache per job: parallel jobs never race
       - name: Run the suite with its coverage floor (pyproject.toml)
         run: uv run pytest -q -p no:cacheprovider --cov-report=term-missing --cov-report=xml:coverage.xml
       - name: Coverage summary
@@ -110,6 +112,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
+          cache-suffix: ${{ github.job }}  # one cache per job: parallel jobs never race
       - name: Compose, Dockerfiles and locks agree
         run: uv run --group test pytest -q -p no:cacheprovider tests
 
@@ -141,6 +144,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
+          cache-suffix: ${{ github.job }}  # one cache per job: parallel jobs never race
       - name: HTTP API, review workflow and memory store on PostgreSQL
         run: uv run pytest -v -p no:cacheprovider --no-cov tests/test_api_postgres.py tests/test_memory_postgres.py
 
@@ -162,6 +166,10 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
+          cache-suffix: ${{ github.job }}  # one cache per job: parallel jobs never race
+      - name: Let the containers' user write the bind-mounted data directory
+        # The checkout belongs to the runner's user (uid 1001); the images run as uid 1000.
+        run: chmod -R a+rwX data
       - name: Build the images and run the pipeline and the app with one command
         run: docker compose up --build --detach
       - name: Wait for the frontend
