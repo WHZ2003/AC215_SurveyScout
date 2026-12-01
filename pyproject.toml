@@ -11,6 +11,8 @@ dependencies = []
 [dependency-groups]
 # Repository-level tests: the compose file, the Dockerfiles and the layout agree with each other
 test = ["pytest>=8.4", "pyyaml>=6.0"]
+# System tests: a browser drives the running stack (tests/system, run by CI after compose up)
+system = ["pytest>=8.4", "playwright>=1.49"]
 # Format, lint and config checks used by `make check` and the pre-commit hook (L09)
 lint = [
     "hadolint-bin>=2.12; sys_platform != 'win32'",
