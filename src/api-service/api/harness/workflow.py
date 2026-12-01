@@ -883,7 +883,7 @@ class Harness:
         """Judge the open pairs of several queued papers in one LLM call, then adjudicate the
         uncertain ones in one more. screen_one then finds them decided and only cards papers.
         """
-        state, question = self.state, self.config.question
+        state = self.state
         items: list[tuple[Paper, list[Subtopic]]] = []
         pairs = 0
         for paper in papers:
@@ -904,7 +904,36 @@ class Harness:
                 break
             items.append((paper, topics))
             pairs += len(topics)
-        if self.state.research_policy != "legacy":
+        await self.screen_within_budget(items)
+
+    async def screen_within_budget(self, items: list[tuple[Paper, list[Subtopic]]]) -> None:
+        """Screen the items in one call, halving the window into whole papers until it fits.
+
+        Complete abstracts can make a full window exceed the input budget. The oversized request
+        never reaches the model, so a smaller window is safe, as synthesis splits a section; the
+        papers left out are screened by the next window. A single paper that cannot fit, or an
+        overflow after a model call of this window already ran, still stops for the user.
+        """
+        calls = self.state.budget.llm_calls
+        try:
+            await self.screen_items(items)
+        except NeedsSplitError:
+            if len(items) < 2 or self.state.budget.llm_calls != calls:
+                raise
+            kept = items[: len(items) // 2]
+            self.state.log(
+                "screen_split",
+                "Screening window split into fewer whole papers; input budget unchanged.",
+                papers=[paper.arxiv_id for paper, _ in items],
+                kept=[paper.arxiv_id for paper, _ in kept],
+            )
+            self.save()
+            await self.screen_within_budget(kept)
+
+    async def screen_items(self, items: list[tuple[Paper, list[Subtopic]]]) -> None:
+        """One screening call over the items, then one adjudication call for uncertain pairs."""
+        state, question = self.state, self.config.question
+        if state.research_policy != "legacy":
             await scope.screen(self, items)
             return
         if len(items) < 2:

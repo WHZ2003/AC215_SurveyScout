@@ -13,7 +13,7 @@ from api.harness.scope import (
     ScopedPaperScreen,
     ScopeJudgement,
 )
-from api.harness.workflow import BudgetExceededError, Harness
+from api.harness.workflow import BudgetExceededError, Harness, NeedsSplitError
 from api.memory import canonical
 from api.storage import Storage
 from tests.fakes import FakeLibrary
@@ -266,3 +266,49 @@ def test_boolean_adjudication_does_not_add_a_second_score_threshold():
     asyncio.run(h.screen_batch(h.state.subtopics[0], papers))
     assert h.llm.calls == 2
     assert all(d["include"] for d in h.state.decisions.values())
+
+
+def long_papers(size=3000):
+    """Two papers whose complete abstracts are long enough to make a screening call large."""
+    filler = " ".join(["evaluation"] * (size // 11))
+    return [
+        Paper(
+            arxiv_id=i,
+            title="Retrieval benchmark",
+            snippet=f"{QUOTE}. {filler}",
+            found_by="test",
+            subtopic_id="s1",
+        )
+        for i in ["p1", "p2"]
+    ]
+
+
+def screening_tokens(papers):
+    """The estimated input of one screening call over these papers, under an ample budget."""
+    h, _ = setup(Model(), input_token_budget=100000)
+    asyncio.run(h.screen_batch(h.state.subtopics[0], papers))
+    return h.storage.artifact(h.state.context_ids[0])["estimated_tokens"]
+
+
+def test_oversized_screening_batch_splits_into_whole_papers():
+    papers = long_papers()
+    one, both = screening_tokens(papers[:1]), screening_tokens(papers)
+    budget = (one + both) // 2  # one paper fits; the batch of two does not
+    model = Model()
+    h, _ = setup(model, input_token_budget=budget)
+    asyncio.run(h.screen_batch(h.state.subtopics[0], papers))
+    assert model.calls == 1  # the oversized request never reached the model
+    assert h.state.config.input_token_budget == budget
+    assert {canonical([t.id, "p1"]) for t in h.state.subtopics} <= set(h.state.decisions)
+    assert not any(canonical([t.id, "p2"]) in h.state.decisions for t in h.state.subtopics)
+    assert any(e.kind == "screen_split" for e in h.state.events)
+    assert h.state.active_step is None
+
+
+def test_single_oversized_screening_paper_still_stops_before_any_model_call():
+    papers = long_papers()
+    model = Model()
+    h, _ = setup(model, input_token_budget=screening_tokens(papers[:1]) - 1)
+    with pytest.raises(NeedsSplitError):
+        asyncio.run(h.screen_batch(h.state.subtopics[0], papers))
+    assert model.calls == 0 and h.state.budget.llm_calls == 0
