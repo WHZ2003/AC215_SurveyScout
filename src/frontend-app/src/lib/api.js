@@ -8,8 +8,18 @@ async function request(path, options = {}) {
     ...options,
   });
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`${response.status}: ${detail}`);
+    // FastAPI answers {"detail": ...}; show that sentence, not the raw JSON body.
+    const body = await response.text();
+    let detail = body;
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed?.detail !== undefined) detail = typeof parsed.detail === "string" ? parsed.detail : JSON.stringify(parsed.detail);
+    } catch {
+      // not JSON: keep the text as it came
+    }
+    const error = new Error(detail || response.statusText || `HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
   }
   return response.json();
 }

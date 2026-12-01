@@ -39,9 +39,13 @@ function linkCitations(text) {
   });
 }
 
+// Per-request provider telemetry and step bookkeeping: kept, but folded away from the progress log.
+const TECHNICAL_EVENTS = new Set(["api_attempt", "uncertain_request"]);
+
 export default function RunPage({ params }) {
   const [state, setState] = useState(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
+  const [showTechnical, setShowTechnical] = useState(false);
   const [resumeError, setResumeError] = useState("");
   const [resuming, setResuming] = useState(false);
   const [inputBudget, setInputBudget] = useState(null);
@@ -56,15 +60,24 @@ export default function RunPage({ params }) {
         setState(next);
         if (next.status === "queued" || next.status === "running") timer = setTimeout(poll, 1500);
       } catch (e) {
-        setError(e.message);
+        setError(e);
       }
     }
     poll();
     return () => clearTimeout(timer);
   }, [params.id]);
 
-  if (error) return <p className="error">{error}</p>;
-  if (!state) return <p className="muted">Loading...</p>;
+  if (error) return (
+    <div className="panel">
+      <h2>{error.status === 404 ? "Review not found" : "This review could not be loaded"}</h2>
+      <p className="error" role="alert">{error.message}</p>
+      <p><a href="/">Back to the reviews</a></p>
+    </div>
+  );
+  if (!state) return <p className="muted" role="status">Loading the review...</p>;
+
+  const technical = state.events.filter((e) => TECHNICAL_EVENTS.has(e.kind));
+  const progress = state.events.filter((e) => !TECHNICAL_EVENTS.has(e.kind));
 
   const maxAccepted = Math.max(1, ...state.subtopics.map((s) => s.accepted));
   const budget = state.budget;
@@ -102,7 +115,7 @@ export default function RunPage({ params }) {
         {(state.coverage_version ?? 1) < 2 && <p>This saved review used legacy first-retrieval topic assignment. Other topics showing zero do not establish a lack of relevant papers. Start a new review to recompute topic matches with the corrected workflow.</p>}
         {state.status === "needs_split" && (
           <div>
-            <p>Synthesis automatically splits large sections into complete-paper batches. Resume to retry with saved progress. If a single paper still exceeds the budget, you can increase the input limit below; the model limit still applies.</p>
+            <p>Screening and synthesis automatically split oversized batches into complete papers. Resume to retry with saved progress. If a single paper still exceeds the budget, you can increase the input limit below; the model limit still applies.</p>
             <label htmlFor="input-budget">Input token budget (conservative estimate)</label>
             <input id="input-budget" type="number" min={state.config.input_token_budget} max={100000}
               value={inputBudget ?? state.config.input_token_budget}
@@ -178,10 +191,25 @@ export default function RunPage({ params }) {
         <div className="panel">
           <h2>Log</h2>
           <div className="log">
-            {state.events.map((e, i) => (
+            {progress.length === 0 && <div className="muted">No progress yet.</div>}
+            {progress.map((e, i) => (
               <div key={i}>{e.kind}: {e.message}</div>
             ))}
           </div>
+          {technical.length > 0 && (
+            <>
+              <button type="button" className="secondary" onClick={() => setShowTechnical(!showTechnical)}>
+                {showTechnical ? "Hide" : "Show"} {technical.length} provider and checkpoint events
+              </button>
+              {showTechnical && (
+                <div className="log">
+                  {technical.map((e, i) => (
+                    <div key={i}>{e.kind}: {e.message}</div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
         </div>
       </div>
 

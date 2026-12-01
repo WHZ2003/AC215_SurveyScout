@@ -18,6 +18,7 @@ export default function Home() {
   const [mode, setMode] = useState("hybrid");
   const [reviewMode, setReviewMode] = useState("graph");
   const [results, setResults] = useState(null);
+  const [searching, setSearching] = useState(false);
   const [showContext, setShowContext] = useState(false);
   const [project, setProject] = useState("");
   const [memoryMode, setMemoryMode] = useState("improved");
@@ -52,10 +53,13 @@ export default function Home() {
   async function search(event) {
     event.preventDefault();
     setError("");
+    setSearching(true);
     try {
       setResults(await api.search({ query, k: 8, mode }));
     } catch (e) {
       setError(e.message);
+    } finally {
+      setSearching(false);
     }
   }
 
@@ -96,15 +100,16 @@ export default function Home() {
           <select id="review-mode" value={reviewMode} onChange={(e) => setReviewMode(e.target.value)}>
             {["graph", "hybrid", "semantic", "keyword"].map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
-          <button type="submit" disabled={starting || question.length < 10}>
+          <button type="submit" disabled={starting || question.trim().length < 10}>
             {starting ? "Starting..." : "Start review"}
           </button>
+          {question.trim().length < 10 && <p className="muted">Enter a research question of at least 10 characters to start a review.</p>}
         </form>
 
         <form className="panel" onSubmit={search}>
           <h2>Search the library</h2>
           <p className="muted">One retrieval step. Hybrid combines meaning and BM25; graph also matches concepts and follows related papers. Semantic and keyword use a single ranking.</p>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input aria-label="Search query" value={query} onChange={(e) => setQuery(e.target.value)} />
           <div className="row">
             <div>
               <label htmlFor="mode">Retrieval</label>
@@ -116,8 +121,14 @@ export default function Home() {
               </select>
             </div>
           </div>
-          <button type="submit">Search</button>
-          {results && (
+          <button type="submit" disabled={searching || !query.trim()}>
+            {searching ? "Searching..." : "Search"}
+          </button>
+          {searching && <p className="muted" role="status">Searching the library...</p>}
+          {results && !searching && results.results.length === 0 && (
+            <p className="muted">No papers matched. Try other words or another retrieval mode.</p>
+          )}
+          {results && !searching && results.results.length > 0 && (
             <div style={{ marginTop: 12 }}>
               {results.results.map((r) => (
                 <div className="result" key={r.arxiv_id}>
