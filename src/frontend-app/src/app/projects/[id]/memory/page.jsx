@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 // The route segment arrives still percent-encoded ("run%3Aabc"); api.js encodes it again.
@@ -53,12 +53,12 @@ export default function ProjectMemory({ params }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     const [memories, history] = await Promise.all([api.memories(project), api.memoryAudit(project)]);
     setItems(memories);
     setAudit(history);
-  }
-  useEffect(() => { refresh().catch((e) => { setItems([]); setError(e.message); }); }, [project]);
+  }, [project]);
+  useEffect(() => { refresh().catch((e) => { setItems([]); setError(e.message); }); }, [refresh]);
 
   const shown = (items ?? []).filter((m) => `${m.content} ${m.scope.paper_id || ""}`.toLowerCase().includes(query.toLowerCase()));
 
@@ -83,7 +83,7 @@ export default function ProjectMemory({ params }) {
       {error && <p className="error" role="alert">{error}</p>}
       {items === null && !error && <p className="muted" role="status">Loading project knowledge...</p>}
       {items?.length === 0 && !error && <p className="muted">No saved knowledge in this project yet.</p>}
-      {items?.length > 0 && shown.length === 0 && <p className="muted">No saved claims match "{query}".</p>}
+      {items?.length > 0 && shown.length === 0 && <p className="muted">No saved claims match &ldquo;{query}&rdquo;.</p>}
       {items?.length > 0 && <p className="muted">{shown.length} of {items.length} saved claims shown.</p>}
     </div>
     {shown.map((m) => <div className="panel" key={m.memory_id}>
