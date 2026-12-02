@@ -4,7 +4,9 @@
 
 **A coverage-tracked literature-review harness over a versioned arXiv library**
 
-[Live application](https://surveyscout-6diii3o43q-uc.a.run.app) | [Quick start](#quick-start) | [MS2 deliverables](#milestone-2-deliverables) | [MS3 training and pipeline](#milestone-3-model-training-and-pipeline) | [Architecture](docs/architecture.md) | [Evidence](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7ed2d458956e0b0e10ee545dde2c113b047c43f/docs/evidence/README.md)
+[Live application](https://surveyscout-6diii3o43q-uc.a.run.app) | [Quick start](#quick-start) | [MS4 deliverables](#milestone-4-deliverables) | [Application design](docs/design.md) | [Testing](#testing) | [MS3 training and pipeline](#milestone-3-model-training-and-pipeline) | [MS2 deliverables](#milestone-2-deliverables) | [Architecture](docs/architecture.md)
+
+[![CI](https://github.com/WHZ2003/AC215_SurveyScout/actions/workflows/ci.yml/badge.svg?branch=milestone4)](https://github.com/WHZ2003/AC215_SurveyScout/actions/workflows/ci.yml?query=branch%3Amilestone4)
 
 </div>
 
@@ -18,10 +20,179 @@ Optional [retrieval and reranking experiments](#retrieval-experiments) compare Q
 local Cross-Encoder reranking, and query variants. **BM25 + MiniLM remains the default.**
 The bounded reranking experiments run locally without paid API calls.
 
-## Changes since Milestone 2
+## Milestone 4 deliverables
 
-`milestone3` is the submitted branch and holds the work of all three members. Milestone 2 is
-the commit `d7ed2d4` on the `milestone2` branch.
+`milestone4` is the submitted branch. Milestone 3 is the `milestone3` branch, and Milestone 2
+is the commit `d7ed2d4` on the `milestone2` branch.
+
+| MS4 deliverable | Where it is |
+|---|---|
+| **1. Application design document** | [docs/design.md](docs/design.md): the screens and user flow, solution and technical architecture, data flow diagram, sequence diagram, API contract and code organization |
+| **2. APIs and frontend** | the [API](src/api-service) (FastAPI, contract in [design.md](docs/design.md#6-api-contract)) and the [frontend](src/frontend-app) (Next.js), each in its own container; [Using the application](#using-the-application): components, setup, usage, local addresses and an end-to-end screenshot |
+| **3. Continuous integration** | [.github/workflows/ci.yml](.github/workflows/ci.yml): build, lint and test on every push and pull request; [Continuous integration](#continuous-integration) |
+| **4. Automated tests with coverage** | unit, integration and system tests, all run by CI, with a coverage report per service; every backend suite is above 85% ([Testing](#testing)) |
+| **5. Test documentation** | [Testing](#testing): the tools, what each level covers, and how to run each one by hand |
+
+What changed since Milestone 3:
+
+| Area | Change |
+|---|---|
+| Frontend | every page has loading, empty and error states; API errors appear as the sentence from FastAPI, not as JSON; the project knowledge page shows each relevance decision as a verdict, its reason and the quoted evidence, with the full record one click away |
+| Bug fixes | the project knowledge page encoded the project id twice and always showed no claims; a screening batch over the input budget stopped the whole review as `needs_split`, and is now split into fewer whole papers |
+| Tests | an integration test of the HTTP API on a real PostgreSQL, and browser system tests of the whole compose stack |
+| Tooling | GitHub Actions CI; ESLint for the frontend; hadolint passes on every Dockerfile |
+
+## Using the application
+
+**Components.** `make run` starts these containers ([docker-compose.yml](docker-compose.yml)); the
+[design document](docs/design.md#3-technical-architecture) shows how they connect.
+
+| Container | Role | Address on the laptop |
+|---|---|---|
+| frontend-app | Next.js user interface | http://localhost:3000 |
+| api-service | FastAPI: search, reviews, project memory; OpenAPI docs | http://localhost:9000/docs |
+| mcp-service | the library's tools over MCP | http://localhost:8080/mcp |
+| postgres | library tables, runs and project memory | inside the compose network |
+| chromadb | chunk vectors | http://localhost:8001 |
+| data-collector, data-processor | build the library, then exit | |
+
+**Setup.** Follow the [Quick start](#quick-start): clone, optionally copy `.env.example` to `.env`
+and add an LLM key, then `make run`. Without a key everything runs with the offline rules; with
+`DEEPSEEK_API_KEY` (or a Gemini or OpenAI key) the reviews use that model.
+
+**Usage.**
+
+1. Open http://localhost:3000. The Library panel shows the papers, chunks and versions indexed.
+2. **Search the library**: type a query, pick a retrieval mode (hybrid, semantic, keyword or
+   graph) and press Search. "Show RAG context" shows the text a prompt would receive.
+3. **Start a review**: type a research question and, for related questions, a project name;
+   choose the number of search rounds and optional year and category filters.
+4. The review page updates while the review runs: the question's interpretation, the subtopics
+   with their coverage, the accepted papers with the query that found each and the subtopics it
+   supports, and the log.
+5. When the run is done, read the report: one section per subtopic, every citation linked to
+   arXiv. Export it as Markdown or BibTeX. A run that hit a budget can be resumed from its page.
+6. **Inspect and manage project knowledge** lists the claims the project's reviews saved, with
+   their evidence; a claim can be edited, archived or marked unsupported. "Start a new question
+   in this project" asks a follow-up that reuses them.
+
+The same interface runs on Cloud Run at the [live application](https://surveyscout-6diii3o43q-uc.a.run.app)
+([deployment](src/deployment/CLOUD_RUN.md)).
+
+**End to end**: a review run on the local stack with DeepSeek on 2026-12-01, from the question to
+the cited report ([the whole page](docs/images/ms4_report_full.png)). It took 2 search rounds and
+46 LLM calls, accepted 8 papers and wrote 4 sections. On the way it split 4 screening batches
+that exceeded the input budget into fewer whole papers, where before this milestone the run
+would have stopped as `needs_split`.
+
+![The report of a finished review, with linked citations](docs/images/ms4_report.png)
+
+More screens are in the [design document](docs/design.md#1-user-interface-and-user-flow).
+
+## Testing
+
+| Tool | Used for |
+|---|---|
+| pytest | every Python test |
+| pytest-cov | line coverage of each service, with a floor of 85% (`--cov-fail-under=85` in each `pyproject.toml`) |
+| FastAPI `TestClient`, in-memory fakes of the library and the LLM | API and harness tests with no network, keys or running services |
+| PostgreSQL 16 | integration tests against a real database |
+| Playwright for Python, with Chromium | system tests through a browser |
+| ESLint (`next/core-web-vitals`) and `next build` | the frontend |
+| ruff, yamllint, validate-pyproject, `uv lock --check`, hadolint | code style and the configuration files (`make check-fast`) |
+
+| Level | What it checks | Where | Needs |
+|---|---|---|---|
+| Unit | each service on its own: collection, chunking, indexing, retrieval tools, every harness step (planning, screening and its whole-paper splits, cards, synthesis, citation checks, budgets, resume), project memory rules and every API route | `src/<service>/tests/` | uv |
+| Repository | compose, the Dockerfiles and the lockfiles agree | `tests/test_repository.py` | uv |
+| Integration | the HTTP API runs a review on PostgreSQL, and a new API process reads back the same run, report and project knowledge; concurrent memory edits lose nothing | `src/api-service/tests/test_api_postgres.py`, `test_memory_postgres.py` | a PostgreSQL server |
+| System | the whole compose stack through a browser: health and library size, search results, a review from the form to its report and project knowledge, and the not-found page | `tests/system/` | the running stack, Chromium |
+
+Coverage of the backend suites on 2026-12-01, from a clean checkout of this branch (line
+coverage, from `pytest --cov`; CI prints the same numbers in each run's summary):
+
+| Service | Unit tests | Line coverage |
+|---|---:|---:|
+| common | 79 | 96% |
+| data-collector | 27 | 98% |
+| data-processor | 99 | 88% |
+| mcp-service | 34 | 96% |
+| api-service | 221 | 92% |
+| card-service | 7 | 99% |
+| model-deploy | 2 | 99% |
+| model-training | 5 | 97% |
+| ml-workflow | 4 | 97% |
+
+With the 11 repository checks, 5 integration tests and 4 system tests, CI runs 498 tests.
+
+### Running the tests by hand
+
+Unit tests of one service, with its coverage report (`uv` creates the environment from the
+service's `uv.lock`):
+
+```bash
+cd src/api-service                 # or any other service in src/
+uv run pytest                      # prints the coverage table and fails below 85%
+uv run pytest --cov-report=html    # also writes htmlcov/index.html
+```
+
+Every suite at once, with the lint and configuration checks, or inside the Docker images only:
+
+```bash
+make check          # lint, config files, Dockerfiles, then every suite (needs uv)
+make test-images    # every suite in its service's dev image (needs Docker only)
+```
+
+Integration tests against a throwaway PostgreSQL (use another host port if 5432 is taken):
+
+```bash
+docker run -d --name surveyscout-test-pg -p 5432:5432 \
+  -e POSTGRES_USER=ci -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=ci postgres:16-alpine
+cd src/api-service
+ISSUE4_POSTGRES_URL=postgresql+psycopg://ci:ci@localhost:5432/ci \
+  uv run pytest --no-cov tests/test_api_postgres.py tests/test_memory_postgres.py
+docker rm -f surveyscout-test-pg
+```
+
+Without `ISSUE4_POSTGRES_URL` these tests are skipped. System tests against the running stack,
+started here with the offline model and a small library, as CI does:
+
+```bash
+LLM_PROVIDER=offline RELEVANCE_PROVIDER=offline COLLECT_MAX_RESULTS=40 COLLECT_REFERENCES=false \
+  docker compose up --build --detach
+uv run --group system playwright install chromium
+SYSTEM_TEST_URL=http://localhost:3000 uv run --group system pytest -v tests/system
+```
+
+Without `SYSTEM_TEST_URL` they are skipped. The offline model admits no papers (the scope check
+needs a model), so the system tests check that the services work together and every page
+works, not the quality of a review. The frontend checks:
+
+```bash
+cd src/frontend-app
+npm ci
+npm run lint -- --max-warnings 0
+npm run build
+```
+
+## Continuous integration
+
+[GitHub Actions](https://github.com/WHZ2003/AC215_SurveyScout/actions/workflows/ci.yml?query=branch%3Amilestone4)
+runs [ci.yml](.github/workflows/ci.yml) on every push and pull request. No job needs an API key.
+
+| Job | What it runs |
+|---|---|
+| Lint and config checks | `make check-fast`: ruff format and lint, yamllint, pyproject and lockfile checks, hadolint |
+| Frontend lint and build | `npm ci`, ESLint with no warnings allowed, the Next.js production build |
+| Unit tests (9 jobs, one per service) | the service's suite with its 85% coverage floor; the coverage percentage goes to the job summary and `coverage.xml` is uploaded as an artifact |
+| Repository tests | `tests/test_repository.py` |
+| Integration tests | the PostgreSQL tests above, against a `postgres:16-alpine` service container |
+| System tests | `docker compose up --build` with the offline model and a 40-paper library, then the Playwright tests in Chromium; the compose logs are printed if a test fails |
+
+A failing job fails the run. The coverage of each service is in the run's summary page, and the
+reports are under its artifacts.
+
+## Milestone 3: changes since Milestone 2
 
 | Area | What is new | Where it is |
 |---|---|---|
@@ -121,7 +292,7 @@ about three minutes ([log](https://github.com/WHZ2003/AC215_SurveyScout/blob/d7e
 Prerequisites: Docker Desktop with Compose v2, and `make`.
 
 ```bash
-git clone --branch milestone3 https://github.com/WHZ2003/AC215_SurveyScout.git
+git clone --branch milestone4 https://github.com/WHZ2003/AC215_SurveyScout.git
 cd AC215_SurveyScout
 cp .env.example .env    # optional: model keys; with none, every step runs offline
 make run                # collect, process, then serve the app
@@ -257,8 +428,9 @@ make check                           # lint, config files, Dockerfiles, then eve
 
 Each Python Dockerfile has three stages: `build` (uv installs the locked environment), `dev`
 (adds the tests) and `run`. The tests need no network, keys or running services, with an 85%
-coverage floor per suite. On 2026-11-12, from a clean checkout, the nine service suites passed
-476 tests (4 skipped) and the repository checks in `tests/` passed 11. Keys live in `.env`,
+coverage floor per suite. On 2026-12-01, from a clean checkout, the nine service suites passed
+478 tests and the repository checks in `tests/` passed 11; the 5 PostgreSQL tests and the 4
+system tests skip unless their database or stack is given ([Testing](#testing)). Keys live in `.env`,
 which git ignores, and each container receives only the variables it lists in `docker-compose.yml`
 ([secrets and the GCP service account](docs/environment.md#secrets)).
 
@@ -278,8 +450,10 @@ src/
   model-deploy/      Cloud Run relevance API, deployment and verification scripts
   card-service/      Cloud Run card API: serves the tuned card writer
   deployment/        scripts for the GCP VM deployment
+tests/               repository checks; tests/system: browser tests of the running stack
+.github/workflows/   CI (ci.yml)
 docker-compose.yml   the full pipeline and app (make run)
 setup.md             setup step by step in PowerShell
-docs/                design, setup, data versions, memory, evidence
+docs/                application design, architecture, setup, data versions, memory, evidence
 data/                pipeline output, not in git
 ```

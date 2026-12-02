@@ -7,6 +7,9 @@ the relevance classifier, API models in the review workflow, and Codex over MCP 
 Since MS3 one model is fine-tuned: a small Gemini model that writes the paper cards
 ([model-training](../src/model-training/README.md)).
 
+The application around it (screens, API contract, data flow, sequence and code organization) is
+described in [design.md](design.md).
+
 The MS1 design this refines:
 
 ![MS1 workflow: components by type, decision points, the re-planning loop, failure handling](images/workflow_ms1.png)
@@ -134,7 +137,7 @@ in `api/harness/context.py`, and tests check them.
 | a citation is not a card | verifier regex | removed and listed; the section is rewritten once |
 | the LLM budget runs low | calls left versus sections to write | searching stops early so the report is still written by the model |
 | the LLM budget is used anyway | counter in the harness | stop as `partial`: the report so far is shown, and the run resumes with a larger budget |
-| a context exceeds the input budget | estimate before the call | the section is split into whole-paper batches, or the run stops as `needs_split` |
+| a context exceeds the input budget | estimate before the call | the screening window or the section is split into fewer whole papers; only a single paper that is still too large stops the run as `needs_split` |
 | the service stops mid-run | lease and checkpoint | the run becomes `interrupted` and can be resumed |
 | the library is unreachable or a tool errors | exception | the run ends `failed` with the error |
 | the index is rebuilt while serving | `index.json` version changes | the MCP server reopens the collection |
@@ -184,5 +187,5 @@ coverage it finds and may grep a term or follow a paper's citations.
 |---|---|
 | MS2 (10/20) | containers, compose, versioned data, RAG pipeline with hybrid retrieval, MCP tools, the persistent harness, the app |
 | MS3 (11/12) | gold sets and the evaluation runner; relevance baselines; W&B tracking; Vertex AI pipeline; Cloud Run |
-| MS4 (12/1) | React views for the report and the comparison; CI with GitHub Actions |
+| MS4 (12/1) | the application design ([design.md](design.md)); loading, empty and error states; integration and browser system tests; CI with GitHub Actions |
 | MS5 (12/11) | Kubernetes; CI/CD; scheduled re-collection and re-indexing with a quality gate |
