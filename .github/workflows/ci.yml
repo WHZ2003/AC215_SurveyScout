@@ -1,7 +1,8 @@
 # Continuous integration (MS4): build, lint and test on every push and pull request.
 #
 #   lint         make check-fast: ruff format and lint, yamllint, pyproject and lockfile checks, hadolint
-#   frontend     ESLint with no warnings allowed, then the Next.js production build
+#   frontend     ESLint with no warnings allowed, the unit tests (Vitest, jsdom) with an 85%
+#                coverage floor, then the Next.js production build
 #   unit         each Python service's suite with its 85% coverage floor; coverage in the job summary
 #   repository   checks that compose, the Dockerfiles and the locks agree with each other
 #   integration  the API and the review workflow against a real PostgreSQL service container
@@ -42,7 +43,7 @@ jobs:
         run: make check-fast
 
   frontend:
-    name: Frontend lint and build
+    name: Frontend lint, unit tests and build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -58,6 +59,21 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: ESLint (no warnings allowed)
         run: npm run lint -- --max-warnings 0
+      - name: Unit tests with the coverage floor (vitest.config.mjs)
+        run: npm run coverage
+      - name: Coverage summary
+        if: always()
+        run: |
+          [ -f coverage/coverage-summary.json ] || exit 0
+          rate=$(node -p 'require("./coverage/coverage-summary.json").total.lines.pct')
+          echo "### frontend-app: line coverage ${rate}% (floor 85%)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-frontend-app
+          path: src/frontend-app/coverage/coverage-summary.json
+          if-no-files-found: ignore
       - name: Production build
         run: npm run build
 

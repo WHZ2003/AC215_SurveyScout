@@ -120,7 +120,7 @@ flowchart TB
 | Retrieval | all-MiniLM-L6-v2 embeddings in Chroma, BM25 over titles and abstracts (`src/common`), reciprocal rank fusion, citation and concept graph | hybrid by default |
 | Storage | PostgreSQL 16 (papers, graph, runs, artifacts, memory), Chroma (vectors), files in `data/` | data versions tracked with DVC on GCS |
 | Packaging | one Dockerfile and one `pyproject.toml` + `uv.lock` per service; npm `package-lock.json` | multi-stage builds, non-root user 1000 |
-| CI | GitHub Actions | lint, frontend build, 9 unit suites, integration on PostgreSQL, system tests in a browser ([README](../README.md#continuous-integration)) |
+| CI | GitHub Actions | lint, frontend unit tests and build, 9 Python unit suites, integration on PostgreSQL, system tests in a browser ([README](../README.md#continuous-integration)) |
 
 **Two deployments, one set of images.** Locally, `docker compose` runs every service and the
 browser calls the API at `http://localhost:9000`. On Cloud Run
@@ -259,6 +259,7 @@ src/
     src/app/runs/[id]/          the review page: progress, report, exports, resume
     src/app/projects/[id]/memory/  project knowledge
     src/lib/api.js              the one HTTP client
+    src/__tests__/              unit tests of the client and the pages (Vitest)
   api-service/                  FastAPI
     api/service.py              the app factory: settings, providers, storage, routers
     api/routers/                one module per resource: health, search, papers, reviews, memory

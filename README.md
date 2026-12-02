@@ -30,7 +30,7 @@ is the commit `d7ed2d4` on the `milestone2` branch.
 | **1. Application design document** | [docs/design.md](docs/design.md): the screens and user flow, solution and technical architecture, data flow diagram, sequence diagram, API contract and code organization |
 | **2. APIs and frontend** | the [API](src/api-service) (FastAPI, contract in [design.md](docs/design.md#6-api-contract)) and the [frontend](src/frontend-app) (Next.js), each in its own container; [Using the application](#using-the-application): components, setup, usage, local addresses and an end-to-end screenshot |
 | **3. Continuous integration** | [.github/workflows/ci.yml](.github/workflows/ci.yml): build, lint and test on every push and pull request; [Continuous integration](#continuous-integration) |
-| **4. Automated tests with coverage** | unit, integration and system tests, all run by CI, with a coverage report per service; every backend suite is above 85% ([Testing](#testing)) |
+| **4. Automated tests with coverage** | unit, integration and system tests for the API and the frontend, all run by CI, with a coverage report per service; every backend suite and the frontend suite are above 85% ([Testing](#testing)) |
 | **5. Test documentation** | [Testing](#testing): the tools, what each level covers, and how to run each one by hand |
 
 What changed since Milestone 3:
@@ -39,7 +39,7 @@ What changed since Milestone 3:
 |---|---|
 | Frontend | every page has loading, empty and error states; API errors appear as the sentence from FastAPI, not as JSON; the project knowledge page shows each relevance decision as a verdict, its reason and the quoted evidence, with the full record one click away |
 | Bug fixes | the project knowledge page encoded the project id twice and always showed no claims; a screening batch over the input budget stopped the whole review as `needs_split`, and is now split into fewer whole papers |
-| Tests | an integration test of the HTTP API on a real PostgreSQL, and browser system tests of the whole compose stack |
+| Tests | an integration test of the HTTP API on a real PostgreSQL, browser system tests of the whole compose stack, and unit tests of the frontend (the API client and the three pages) |
 | Card writer | the model tuned in Milestone 3 can write the library's cards: `CARD_PROVIDER=service` makes the data-processor ask the [card API](src/card-service/README.md) for each card ([data-processor](src/data-processor/README.md)). The default stays the keyless heuristic writer |
 | Tooling | GitHub Actions CI; ESLint for the frontend; hadolint passes on every Dockerfile |
 
@@ -99,32 +99,37 @@ More screens are in the [design document](docs/design.md#1-user-interface-and-us
 | FastAPI `TestClient`, in-memory fakes of the library and the LLM | API and harness tests with no network, keys or running services |
 | PostgreSQL 16 | integration tests against a real database |
 | Playwright for Python, with Chromium | system tests through a browser |
-| ESLint (`next/core-web-vitals`) and `next build` | the frontend |
+| Vitest with React Testing Library, in jsdom | unit tests of the frontend's API client and pages, with a line-coverage floor of 85% (`vitest.config.mjs`) |
+| ESLint (`next/core-web-vitals`) and `next build` | the frontend's lint and production build |
 | ruff, yamllint, validate-pyproject, `uv lock --check`, hadolint | code style and the configuration files (`make check-fast`) |
 
 | Level | What it checks | Where | Needs |
 |---|---|---|---|
 | Unit | each service on its own: collection, chunking, indexing, retrieval tools, every harness step (planning, screening and its whole-paper splits, cards, synthesis, citation checks, budgets, resume), project memory rules and every API route | `src/<service>/tests/` | uv |
-| Repository | compose, the Dockerfiles and the lockfiles agree | `tests/test_repository.py` | uv |
+| Unit, frontend | the API client (URLs, request bodies, FastAPI's `detail` as the error message) and each page with the API replaced by a fake: loading, empty and error states, the search and review forms, polling, resume limits, exports, and editing project knowledge | `src/frontend-app/src/__tests__/` | Node 20, npm |
+| Repository | compose, the Dockerfiles and the lockfiles agree; the system test's snapshot matches what CI asks the collector for | `tests/test_repository.py` | uv |
 | Integration | the HTTP API runs a review on PostgreSQL, and a new API process reads back the same run, report and project knowledge; concurrent memory edits lose nothing | `src/api-service/tests/test_api_postgres.py`, `test_memory_postgres.py` | a PostgreSQL server |
 | System | the whole compose stack through a browser: health and library size, search results, a review from the form to its report and project knowledge, and the not-found page | `tests/system/` | the running stack, Chromium |
 
-Coverage of the backend suites on 2026-12-01, from a clean checkout of this branch (line
-coverage, from `pytest --cov`; CI prints the same numbers in each run's summary):
+Coverage of each suite on 2026-12-02, from a CI run of this branch (line coverage, from
+`pytest --cov` and, for the frontend, Vitest's v8 coverage; CI prints the same numbers in each
+run's summary):
 
 | Service | Unit tests | Line coverage |
 |---|---:|---:|
 | common | 79 | 96% |
 | data-collector | 27 | 98% |
-| data-processor | 99 | 88% |
+| data-processor | 107 | 88% |
 | mcp-service | 34 | 96% |
 | api-service | 221 | 92% |
 | card-service | 7 | 99% |
 | model-deploy | 2 | 99% |
 | model-training | 5 | 97% |
 | ml-workflow | 4 | 97% |
+| frontend-app | 40 | 95% |
 
-With the 12 repository checks, 5 integration tests and 4 system tests, CI runs 499 tests.
+With the 12 repository checks, 5 integration tests and 4 system tests, CI runs 547 tests:
+507 in Python and 40 in the frontend.
 
 ### Running the tests by hand
 
@@ -177,6 +182,8 @@ works, not the quality of a review. The frontend checks:
 cd src/frontend-app
 npm ci
 npm run lint -- --max-warnings 0
+npm test             # the unit tests, in jsdom: no browser and no API needed
+npm run coverage     # the same with the coverage table; fails below 85% of lines
 npm run build
 ```
 
@@ -189,7 +196,7 @@ or a third-party website: the system test's papers come from a snapshot in the r
 | Job | What it runs |
 |---|---|
 | Lint and config checks | `make check-fast`: ruff format and lint, yamllint, pyproject and lockfile checks, hadolint |
-| Frontend lint and build | `npm ci`, ESLint with no warnings allowed, the Next.js production build |
+| Frontend lint, unit tests and build | `npm ci`, ESLint with no warnings allowed, the Vitest unit tests with their 85% coverage floor (the percentage goes to the job summary), the Next.js production build |
 | Unit tests (9 jobs, one per service) | the service's suite with its 85% coverage floor; the coverage percentage goes to the job summary and `coverage.xml` is uploaded as an artifact |
 | Repository tests | `tests/test_repository.py` |
 | Integration tests | the PostgreSQL tests above, against a `postgres:16-alpine` service container |

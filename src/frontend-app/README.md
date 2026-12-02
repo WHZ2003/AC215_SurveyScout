@@ -17,6 +17,16 @@ argument.
 
 With everything else, from the repository root: `make run`, then open http://localhost:3000.
 
+Unit tests (Vitest and React Testing Library in jsdom; the API is replaced by a fake, so
+nothing else needs to run):
+
+```bash
+cd src/frontend-app
+npm ci
+npm test             # 40 tests: src/__tests__/
+npm run coverage     # with the coverage table; fails below 85% of lines
+```
+
 For development with hot reload:
 
 ```bash
