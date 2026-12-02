@@ -1,0 +1,22 @@
+{
+  "kind": "raw-arxiv",
+  "version_id": "arxiv-20261202-896a7ee9",
+  "created_at": "2026-12-02T20:00:24.780081Z",
+  "inputs": {},
+  "params": {
+    "source": "arxiv-api",
+    "categories": [
+      "cs.CL",
+      "cs.LG"
+    ],
+    "date_from": "2024-01-01",
+    "date_to": "2024-12-31",
+    "max_results": 40
+  },
+  "counts": {
+    "papers": 40
+  },
+  "files": {
+    "papers.jsonl": "131bdf004cdfb45ff2690a5d972ff67cd903d237378e8403c456a5d61fdbf388"
+  }
+}

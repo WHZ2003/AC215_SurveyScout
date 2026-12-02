@@ -1,9 +1,12 @@
 """System test: the whole stack, driven through a browser the way a user would.
 
 Runs only when SYSTEM_TEST_URL names a running frontend. CI starts the stack with
-docker compose, a small library and the offline model (no API keys). To run it locally:
+docker compose, the offline model (no API keys) and the 40-paper snapshot in
+tests/system/fixtures, which the collector reuses instead of calling arXiv. To run it locally:
 
-    LLM_PROVIDER=offline RELEVANCE_PROVIDER=offline docker compose up --build --detach
+    mkdir -p data/raw && cp -R tests/system/fixtures/raw/arxiv data/raw/arxiv
+    LLM_PROVIDER=offline RELEVANCE_PROVIDER=offline COLLECT_MAX_RESULTS=40 \
+        COLLECT_REFERENCES=false docker compose up --build --detach
     uv run --group system playwright install chromium
     SYSTEM_TEST_URL=http://localhost:3000 uv run --group system pytest tests/system
 

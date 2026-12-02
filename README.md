@@ -123,7 +123,7 @@ coverage, from `pytest --cov`; CI prints the same numbers in each run's summary)
 | model-training | 5 | 97% |
 | ml-workflow | 4 | 97% |
 
-With the 11 repository checks, 5 integration tests and 4 system tests, CI runs 498 tests.
+With the 12 repository checks, 5 integration tests and 4 system tests, CI runs 499 tests.
 
 ### Running the tests by hand
 
@@ -155,9 +155,13 @@ docker rm -f surveyscout-test-pg
 ```
 
 Without `ISSUE4_POSTGRES_URL` these tests are skipped. System tests against the running stack,
-started here with the offline model and a small library, as CI does:
+started here with the offline model and a small library, as CI does. The first line copies the
+40-paper snapshot kept in [tests/system/fixtures](tests/system/fixtures) into `data/raw`; the
+collector reuses a snapshot made with the same parameters, so it does not call arXiv. Skip
+that line to keep the library you already have:
 
 ```bash
+mkdir -p data/raw && cp -R tests/system/fixtures/raw/arxiv data/raw/arxiv
 LLM_PROVIDER=offline RELEVANCE_PROVIDER=offline COLLECT_MAX_RESULTS=40 COLLECT_REFERENCES=false \
   docker compose up --build --detach
 uv run --group system playwright install chromium
@@ -178,7 +182,8 @@ npm run build
 ## Continuous integration
 
 [GitHub Actions](https://github.com/WHZ2003/AC215_SurveyScout/actions/workflows/ci.yml?query=branch%3Amilestone4)
-runs [ci.yml](.github/workflows/ci.yml) on every push and pull request. No job needs an API key.
+runs [ci.yml](.github/workflows/ci.yml) on every push and pull request. No job needs an API key
+or a third-party website: the system test's papers come from a snapshot in the repository.
 
 | Job | What it runs |
 |---|---|
@@ -187,7 +192,7 @@ runs [ci.yml](.github/workflows/ci.yml) on every push and pull request. No job n
 | Unit tests (9 jobs, one per service) | the service's suite with its 85% coverage floor; the coverage percentage goes to the job summary and `coverage.xml` is uploaded as an artifact |
 | Repository tests | `tests/test_repository.py` |
 | Integration tests | the PostgreSQL tests above, against a `postgres:16-alpine` service container |
-| System tests | `docker compose up --build` with the offline model and a 40-paper library, then the Playwright tests in Chromium; the compose logs are printed if a test fails |
+| System tests | seeds the 40-paper snapshot from `tests/system/fixtures`, runs `docker compose up --build` with the offline model, then the Playwright tests in Chromium; the compose logs are printed if a test fails |
 
 A failing job fails the run. The coverage of each service is in the run's summary page, and the
 reports are under its artifacts.

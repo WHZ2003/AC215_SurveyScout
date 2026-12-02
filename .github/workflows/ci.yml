@@ -7,7 +7,8 @@
 #   integration  the API and the review workflow against a real PostgreSQL service container
 #   system       the whole stack from docker compose, driven through a browser with Playwright
 #
-# No job needs an API key: the system test runs the stack with the offline model.
+# No job needs an API key or a third-party website: the system test runs the stack with the
+# offline model and a paper snapshot kept in the repository (tests/system/fixtures).
 name: CI
 
 on:
@@ -153,7 +154,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # A small live library and the offline model: no keys, no paid calls
+      # A small library and the offline model: no keys, no paid calls. COLLECT_MAX_RESULTS
+      # matches the seeded snapshot's parameters, so the collector reuses it (see below).
       LLM_PROVIDER: offline
       RELEVANCE_PROVIDER: offline
       COLLECT_MAX_RESULTS: "40"
@@ -167,6 +169,10 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
           cache-suffix: ${{ github.job }}  # one cache per job: parallel jobs never race
+      - name: Seed the paper snapshot, so the collector does not call arXiv
+        # The collector reuses a snapshot whose parameters match its own instead of fetching.
+        # A live fetch made this job depend on arXiv, which answers 403 to some CI runners.
+        run: mkdir -p data/raw && cp -R tests/system/fixtures/raw/arxiv data/raw/arxiv
       - name: Let the containers' user write the bind-mounted data directory
         # The checkout belongs to the runner's user (uid 1001); the images run as uid 1000.
         run: chmod -R a+rwX data

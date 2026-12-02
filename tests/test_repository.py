@@ -1,5 +1,7 @@
 """Checks that the pieces of the repository agree with each other: compose, Dockerfiles, locks."""
 
+import hashlib
+import json
 import re
 import tomllib
 from pathlib import Path
@@ -137,3 +139,31 @@ def test_python_images_build_with_uv_and_ship_without_it():
 def test_secrets_are_never_in_the_repository():
     tracked_like = [p for p in ROOT.rglob("*service-account*.json") if ".venv" not in p.parts]
     assert tracked_like == []
+
+
+def test_system_test_snapshot_matches_what_the_ci_collector_asks_for():
+    """The collector reuses a snapshot only when its parameters are equal; otherwise CI would
+    go back to fetching from arXiv without saying so."""
+    fixtures = ROOT / "tests/system/fixtures/raw/arxiv"
+    folder = fixtures / (fixtures / "LATEST").read_text().strip()
+    manifest = json.loads((folder / "manifest.json").read_text())
+    papers = folder / "papers.jsonl"
+    assert hashlib.sha256(papers.read_bytes()).hexdigest() == manifest["files"]["papers.jsonl"]
+    assert len(papers.read_text().splitlines()) == manifest["counts"]["papers"]
+
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+    job = ci["jobs"]["system"]
+    assert any("tests/system/fixtures/raw/arxiv" in step.get("run", "") for step in job["steps"])
+
+    def setting(name: str) -> str:  # the job's value, else the default in docker-compose.yml
+        declared = COMPOSE["services"]["data-collector"]["environment"][name]
+        default = re.fullmatch(r"\$\{" + name + r":-(.*)\}", declared).group(1)
+        return job["env"].get(name, default)
+
+    assert manifest["params"] == {
+        "source": "arxiv-api",
+        "categories": sorted(setting("COLLECT_CATEGORIES").split(",")),
+        "date_from": setting("COLLECT_DATE_FROM"),
+        "date_to": setting("COLLECT_DATE_TO"),
+        "max_results": int(setting("COLLECT_MAX_RESULTS")),
+    }
