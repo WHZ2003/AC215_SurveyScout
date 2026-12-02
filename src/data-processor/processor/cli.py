@@ -1,7 +1,7 @@
 """Command line of the data processor. Run `python -m processor.cli help` for the commands.
 
     build-library   raw snapshots -> library/papers/*.md and library/manifest.json
-    cards           write missing paper cards (heuristic, openai, deepseek, or none)
+    cards           write missing paper cards (heuristic, openai, deepseek, service, or none)
     index-db        library -> PostgreSQL tables (papers, authors, categories, citations, cards)
     chunk           library -> processed/chunks-<method>.jsonl
     embed           chunks -> processed/embeddings-<method>-<embedder>.jsonl
@@ -124,7 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
         command = commands.add_parser(name)
         command.add_argument("--snapshot", default="latest", help="raw paper snapshot version")
         command.add_argument(
-            "--provider", default=None, help="card provider: heuristic|openai|deepseek|none"
+            "--provider", default=None, help="card provider: heuristic|openai|deepseek|service|none"
         )
         command.add_argument("--limit", type=int, default=None, help="at most N new cards")
         command.add_argument(

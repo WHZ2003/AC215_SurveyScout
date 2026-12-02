@@ -2,15 +2,20 @@
 
 Following the TF's advice, every paper gets a fixed-schema card when it enters the library, so
 the review workflow later reads short cards instead of raw abstracts (context engineering, L07).
-Three writers exist: two LLM writers (OpenAI structured output, and DeepSeek JSON mode, the
-review's default provider) and a heuristic writer that picks sentences by cue words; the
-heuristic needs no key and makes the pipeline run offline.
+Four writers exist: two LLM writers (OpenAI structured output, and DeepSeek JSON mode, the
+review's default provider), the card API (the Gemini model tuned in model-training, served by
+card-service), and a heuristic writer that picks sentences by cue words; the heuristic needs
+no key and makes the pipeline run offline.
 """
 
 import json
 import logging
 import os
 import re
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Protocol
 
@@ -153,10 +158,80 @@ class DeepSeekCardWriter:
         return PaperCard(arxiv_id=record.arxiv_id, **draft.model_dump(), generated_by=self.name)
 
 
+def post_json(url: str, body: dict, headers: dict[str, str], timeout: float) -> dict:
+    """POST a JSON body and return the JSON answer; an error status raises HTTPError."""
+    request = urllib.request.Request(  # noqa: S310 - the caller accepts http(s) URLs only
+        url,
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json", **headers},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+        return json.load(response)
+
+
+class CardServiceWriter:
+    """Ask the card API for a card: the Gemini model tuned in model-training (MS3).
+
+    The API (src/card-service) builds the model request itself, with the prompt and the schema
+    the model was tuned on, and returns only complete cards, so this writer sends the title and
+    the abstract and nothing else. Reads CARD_SERVICE_URL, and CARD_SERVICE_ID_TOKEN when the
+    service is private (a Google identity token, sent as a bearer token).
+    """
+
+    name = "card-service"
+    RETRIED = (502, 503, 504)  # the model failed or the instance was starting: worth another try
+
+    def __init__(
+        self,
+        url: str | None = None,  # the service's base URL; CARD_SERVICE_URL when omitted
+        token: str | None = None,  # an identity token; CARD_SERVICE_ID_TOKEN when omitted
+        post: Callable[[str, dict, dict[str, str], float], dict] = post_json,  # faked in tests
+        attempts: int = 3,
+        timeout: float = 60,
+        wait: Callable[[float], None] = time.sleep,
+    ) -> None:
+        """Keep the endpoint; a missing or non-HTTP URL stops the pipeline before any call."""
+        url = (url if url is not None else os.environ.get("CARD_SERVICE_URL", "")).rstrip("/")
+        if not url:
+            raise ValueError("CARD_SERVICE_URL is required for CARD_PROVIDER=service")
+        if not url.startswith(("https://", "http://")):
+            raise ValueError("CARD_SERVICE_URL must start with https:// or http://")
+        token = token if token is not None else os.environ.get("CARD_SERVICE_ID_TOKEN", "")
+        self._url = f"{url}/card"
+        self._headers = {"Authorization": f"Bearer {token}"} if token else {}
+        self._post = post
+        self._attempts = attempts
+        self._timeout = timeout
+        self._wait = wait
+
+    def card(self, record: PaperRecord) -> PaperCard:
+        """Write one card with the tuned model; the card names the model version that wrote it."""
+        body = {"arxiv_id": record.arxiv_id, "title": record.title, "abstract": record.abstract}
+        for attempt in range(1, self._attempts + 1):
+            try:
+                answer = self._post(self._url, body, self._headers, self._timeout)
+                break
+            except urllib.error.HTTPError as error:
+                if error.code not in self.RETRIED or attempt == self._attempts:
+                    raise
+            except urllib.error.URLError:  # no connection, or a timeout
+                if attempt == self._attempts:
+                    raise
+            self._wait(2.0 * attempt)
+        draft = CardDraft.model_validate(answer["card"])
+        return PaperCard(
+            arxiv_id=record.arxiv_id, **draft.model_dump(), generated_by=answer["model_version"]
+        )
+
+
+PROVIDERS = "heuristic, openai, deepseek, service or none"
+
+
 def make_writer(
     provider: str, model: str, deepseek_model: str = "deepseek-flash"
 ) -> CardWriter | None:
-    """The writer for a provider name: heuristic, openai, deepseek, or none."""
+    """The writer for a provider name: heuristic, openai, deepseek, service, or none."""
     if provider == "none":
         return None
     if provider == "heuristic":
@@ -165,7 +240,9 @@ def make_writer(
         return OpenAICardWriter(model)
     if provider == "deepseek":
         return DeepSeekCardWriter(deepseek_model)
-    raise ValueError(f"Unknown card provider {provider!r}; use heuristic, openai, deepseek or none")
+    if provider == "service":
+        return CardServiceWriter()
+    raise ValueError(f"Unknown card provider {provider!r}; use {PROVIDERS}")
 
 
 def write_missing_cards(

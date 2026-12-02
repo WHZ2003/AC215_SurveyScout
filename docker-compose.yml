@@ -89,6 +89,9 @@ services:
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}  # only read by CARD_PROVIDER=deepseek
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      # Only read by CARD_PROVIDER=service: the card API of the model tuned in MS3 (card-service)
+      CARD_SERVICE_URL: ${CARD_SERVICE_URL:-}
+      CARD_SERVICE_ID_TOKEN: ${CARD_SERVICE_ID_TOKEN:-}
     volumes:
       - ./data:/data
       - model_cache:/home/app/.cache  # the local embedding model, downloaded once

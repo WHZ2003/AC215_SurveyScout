@@ -40,6 +40,7 @@ What changed since Milestone 3:
 | Frontend | every page has loading, empty and error states; API errors appear as the sentence from FastAPI, not as JSON; the project knowledge page shows each relevance decision as a verdict, its reason and the quoted evidence, with the full record one click away |
 | Bug fixes | the project knowledge page encoded the project id twice and always showed no claims; a screening batch over the input budget stopped the whole review as `needs_split`, and is now split into fewer whole papers |
 | Tests | an integration test of the HTTP API on a real PostgreSQL, and browser system tests of the whole compose stack |
+| Card writer | the model tuned in Milestone 3 can write the library's cards: `CARD_PROVIDER=service` makes the data-processor ask the [card API](src/card-service/README.md) for each card ([data-processor](src/data-processor/README.md)). The default stays the keyless heuristic writer |
 | Tooling | GitHub Actions CI; ESLint for the frontend; hadolint passes on every Dockerfile |
 
 ## Using the application
@@ -248,7 +249,7 @@ deployment of the model they produce.
 What was trained: a small Gemini model that writes the five-sentence paper cards, by
 distillation from a larger teacher model. What came out: the tuned models match the base model
 on the test papers and do not beat it, so the tuned endpoints stay experiments and the
-data-processor's card writer is unchanged
+data-processor's default card writer is unchanged
 ([numbers and reading](src/model-training/README.md#results)).
 
 The tuned model is deployed behind its own Cloud Run API, the
@@ -258,8 +259,9 @@ period, so the teaching staff can call it with `curl` and no Google account
 ([commands](src/card-service/README.md#the-deployed-service)); it was private before, and public
 access will be removed afterwards. It runs as a service account whose only role is Vertex AI User, and
 writes one structured log line per request to Cloud Logging. This closes the loop of this
-section: data, training job, evaluation, deployed API. The review application above does not
-call this service yet: it uses DeepSeek, and connecting the two is planned, not done.
+section: data, training job, evaluation, deployed API. Since Milestone 4 the data-processor can
+write the library's cards through this service (`CARD_PROVIDER=service`); it is an option, and
+the default card writer and the review's own model calls (DeepSeek) are unchanged.
 
 Changes since MS2 in this part: `src/model-training` and `src/ml-workflow` are services with
 their own lockfile and Dockerfile instead of placeholders; `src/card-service` is new; the card

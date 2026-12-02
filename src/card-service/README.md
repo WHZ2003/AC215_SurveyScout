@@ -229,9 +229,11 @@ docker run --rm surveyscout-card-service-dev
 - Serving the tuned model is not a claim that it is better. In the
   [evaluation](../model-training/README.md#results) the tuned models match the base model and do
   not beat it. `CARD_MODEL` can name either, so the choice is one deployment setting.
-- The data-processor does not call this API yet: its card writers are still the heuristic and
-  the provider APIs (OpenAI, DeepSeek). Planned: a card writer that calls `POST /card` with an
-  identity token.
+- The data-processor can write the library's cards with this API: `CARD_PROVIDER=service` and
+  `CARD_SERVICE_URL` ([data-processor](../data-processor/README.md), added in Milestone 4). It
+  is an option, not the default: `make run` stays keyless with the heuristic writer, and each
+  card from this API is a paid model call. The reviews read the library's cards, so cards
+  written this way reach the review workflow.
 - One card per request; no batch endpoint, no cache, no rate limit beyond Cloud Run's maximum of
   one instance.
 - No alert is configured on the error rate.

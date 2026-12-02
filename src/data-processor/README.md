@@ -28,9 +28,16 @@ itself when nothing changed, so running the pipeline again is cheap.
 - **The embedder is recorded** in the collection metadata and in `processed/index.json`. The
   mcp-service embeds queries with the same model, from `surveyscout_common.embeddings`.
 - **Cards** are written once per paper by `heuristic` (sentence selection, free), `openai`
-  (structured output) or `deepseek` (JSON mode validated against the card schema, the review's
-  default provider). A model writer replaces heuristic cards; `CARD_LIMIT` bounds the cost and
-  `CARD_WORKERS` model calls run at once.
+  (structured output), `deepseek` (JSON mode validated against the card schema, the review's
+  default provider) or `service` (the [card API](../card-service/README.md): the Gemini model
+  tuned in Milestone 3). A model writer replaces heuristic cards; `CARD_LIMIT` bounds the cost
+  and `CARD_WORKERS` model calls run at once.
+- **`service` cards.** The writer posts the title and the abstract to `POST /card` and stores
+  the answer with the model version the API reports (`generated_by`, for example
+  `gemini-3.5-flash-lite-cards-e3-r8`), so every card in the library names the model that wrote
+  it. The API builds the model request and returns only complete cards, so the processor holds
+  no prompt for this writer. A 502, 503, 504 or a network error is tried three times; any other
+  error fails that card only, and the next run writes it again.
 
 ## Run
 
@@ -39,6 +46,8 @@ make pipeline                          # from the repository root: collect, then
 src/data-processor/docker-shell.sh   # the dev image on the compose network, code mounted
 python -m processor.cli all
 python -m processor.cli cards --provider deepseek --limit 50
+CARD_SERVICE_URL=https://surveyscout-cards-699068972939.us-central1.run.app \
+  python -m processor.cli cards --provider service --limit 5    # the tuned model, 5 paid calls
 python -m processor.cli index-db       # copy the new cards into PostgreSQL
 ```
 
@@ -56,7 +65,8 @@ cd src/data-processor && uv run pytest
 | `CHROMA_HOST`, `CHROMA_PORT` | the Chroma server; empty host means a local folder | `chromadb`, `8000` |
 | `EMBEDDER` | `minilm`, `openai`, `vertex`, `hashing` | `minilm` |
 | `CHUNK_METHOD`, `CHUNK_SIZE`, `CHUNK_OVERLAP` | `recursive`, `char` or `semantic`; size and overlap in characters | `recursive`, `1000`, `100` |
-| `CARD_PROVIDER`, `CARD_LIMIT`, `CARD_WORKERS` | card writer (`heuristic`, `openai`, `deepseek`, `none`), how many new cards, model calls at once | `heuristic`, all, `8` |
+| `CARD_PROVIDER`, `CARD_LIMIT`, `CARD_WORKERS` | card writer (`heuristic`, `openai`, `deepseek`, `service`, `none`), how many new cards, model calls at once | `heuristic`, all, `8` |
+| `CARD_SERVICE_URL`, `CARD_SERVICE_ID_TOKEN` | for `service` cards: the base URL of the card API, and a Google identity token while that service is private | unset, unset |
 | `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL` | for `deepseek` cards; the official endpoint or OpenRouter | unset, `deepseek-flash`, `https://api.deepseek.com` |
 | `GRAPH_EXTRACTOR` | `heuristic`, `openai`, or `none`; local bootstrap always uses `heuristic` | `heuristic` |
 | `GRAPH_MAX_DF_RATIO`, `GRAPH_NEIGHBORS` | common-concept exclusion (minimum document-frequency cutoff 2), maximum concept neighbors per paper | `0.1`, `10` |

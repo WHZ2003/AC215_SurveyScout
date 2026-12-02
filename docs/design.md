@@ -108,6 +108,7 @@ flowchart TB
     DC -->|data/raw| DP
     DP --> PG
     DP --> CH
+    DP -.->|HTTPS, optional:<br/>CARD_PROVIDER=service| CARD[card-service on Cloud Run<br/>the Gemini model tuned in MS3]
 ```
 
 | Layer | Technology | Notes |
@@ -138,6 +139,8 @@ flowchart LR
         S2[Semantic Scholar] --> C
         C --> RAW[(data/raw/arxiv/VERSION<br/>data/raw/s2/VERSION)]
         RAW --> P[data-processor]
+        P -.->|title, abstract| CW[card writer:<br/>heuristic by default, or the<br/>card API of the tuned model]
+        CW -.->|five-field card| P
         P --> LIB[(data/library/papers/ID.md<br/>metadata, abstract, card)]
         P --> PGT[(PostgreSQL<br/>papers, authors, citations,<br/>concepts, communities)]
         P --> VEC[(Chroma<br/>chunk vectors)]
@@ -164,6 +167,13 @@ What each store holds and who writes it:
 | PostgreSQL, library tables | data-processor | mcp-service | papers, authors, categories, citations, cards, concepts |
 | Chroma | data-processor | mcp-service | chunk embeddings, one collection per chunking method and embedder |
 | PostgreSQL, run tables | api-service | api-service | run state with its leases, every model context, the evidence each decision quoted, project claims and their versions |
+
+**Where the Milestone 3 model enters.** Every paper gets a five-field card when it enters the
+library, and the review reads these cards. The card writer is a setting of the data-processor
+(`CARD_PROVIDER`): the default is a heuristic that needs no key, and `service` asks the
+[card API](../src/card-service/README.md) for each card, which is the Gemini model tuned and
+deployed in Milestone 3. A card records the model version that wrote it, and a review that
+reuses it records its source as `library:<model version>`.
 
 ## 5. Sequence: one review
 
