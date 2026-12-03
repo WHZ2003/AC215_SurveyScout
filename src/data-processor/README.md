@@ -38,6 +38,12 @@ itself when nothing changed, so running the pipeline again is cheap.
   it. The API builds the model request and returns only complete cards, so the processor holds
   no prompt for this writer. A 502, 503, 504 or a network error is tried three times; any other
   error fails that card only, and the next run writes it again.
+- **Checked against the deployed API** (2026-12-02): on the 40-paper snapshot of
+  `tests/system/fixtures`, `cards --provider service --limit 3` wrote 3 cards with 0 failures in
+  about 9 seconds (`2501.00656`, `2501.00658`, `2501.00659`); each has the five fields and
+  `generated_by: gemini-3.5-flash-lite-cards-e3-r8`, and the rebuilt library manifest counts
+  `cards: 3`. The unit tests cover the rest (retries, errors, an incomplete answer) with a fake
+  server; CI makes no call to the API.
 
 ## Run
 
