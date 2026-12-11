@@ -2,23 +2,25 @@
 
 Application: https://surveyscout-6diii3o43q-uc.a.run.app
 
-Verified revision: `surveyscout-00005-wgn`, deployed on 2026-12-11 from commit `497564a`
-(Cloud Build tag `m4-497564a-20261211`):
+Verified revision: `surveyscout-00006-fjq`, deployed on 2026-12-11 from commit `72f6568`
+(Cloud Build tag `m4-72f6568-20261211`):
 
-- frontend `sha256:b8ac981b8935c17f969a6125f6f462735fdae3985237db4322c8a899f19e78b5`
-- api `sha256:e2fb359fd3f70413cff25c95becef6bbe3982efa41624cd35c0afbe512f2220c`
+- frontend `sha256:9c593ae6944c6e01ae75f9cb278ea3f64d2f873d7e6ddf2c7150feb75968958b`
+- api `sha256:d50d85b8f39b3edfb801650f32b5f71be2651fca25c48782ccb6631a9307f1fa`
 
-This revision carries the Milestone 4 frontend and screening fixes, and opens a claim's evidence
-and version history inside that claim. Checked after rollout: `/api/v1/status`, search, the
-existing review history, a review page, and on the project knowledge page of
-`smoke-test-20261211b` (381 claims) the version history and evidence of the second claim, which
-open directly under its buttons.
+This revision accepts planner anchor quotes shortened with an ellipsis. Checked after rollout:
+three reviews of "How is long-context retrieval in large language models evaluated?" all
+finished; two of them were anchored by elided quotes such as `How is ... evaluated?`, which
+the previous revisions rejected at planning.
 
-The earlier revision `surveyscout-00004-8br` (source of commit `014a0ac`, 2026-12-11) was checked
-with: the project knowledge page of `run:2a25f0c08758` (114 of 114 claims shown), the not-found
-page of a missing review, and a new review at the default input budget that split its screening
-windows into whole papers and finished. It and `surveyscout-00003-75d` (images built on
-2026-11-12) remain available for rollback. The
+Earlier revisions on 2026-12-11, each still available for rollback:
+
+| Revision | Source | Checked after rollout |
+|---|---|---|
+| `surveyscout-00005-wgn` | commit `497564a` | `/api/v1/status`, search, review history and pages; on the project knowledge page of `smoke-test-20261211b` (381 claims), a claim's version history and evidence open under its buttons |
+| `surveyscout-00004-8br` | source of commit `014a0ac` | the project knowledge page of `run:2a25f0c08758` (114 of 114 claims shown), the not-found page of a missing review, and a review at the default input budget that split its screening windows into whole papers and finished |
+
+`surveyscout-00003-75d` (images built on 2026-11-12) also remains available. The
 [public homepage screenshot](../../docs/images/cloudrun_app_20261112.jpg) shows the first
 revision, `surveyscout-00001-ct7`, on 2026-11-12.
 
