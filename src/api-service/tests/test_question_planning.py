@@ -160,6 +160,54 @@ def test_model_cannot_invent_user_anchor():
     assert s.config.question == QUESTION
 
 
+def test_quote_shortened_with_ellipsis_keeps_exact_pieces():
+    from api.harness.planner import quoted_in
+
+    # Observed from deepseek-flash on 2026-11-20: a whole-question quote shortened with "...".
+    assert quoted_in("Compare RAG ... cost and accuracy", QUESTION)
+    assert quoted_in("Compare RAG and long-context methods…", QUESTION)
+    assert not quoted_in("cost and accuracy ... Compare RAG", QUESTION)  # out of order
+    assert not quoted_in("Compare RAG ... latency", QUESTION)  # invented piece
+    assert not quoted_in("compare rag and long-context", QUESTION)  # case still matters
+    assert not quoted_in("...", QUESTION)
+    assert not quoted_in("   ", QUESTION)
+
+
+def test_quotes_observed_on_the_demo_question():
+    from api.harness.planner import quoted_in
+
+    # Replaying one planner prompt 20 times on deepseek-flash (2026-12-11): 5 plans failed the
+    # exact-substring check, 4 of them only because the model elided words with "...".
+    question = "How is long-context retrieval in large language models evaluated?"
+    for elided in [
+        "How is ... evaluated?",
+        "How is ... evaluated",
+        "long-context retrieval ... evaluated",
+        "How is long-context retrieval ... evaluated?",
+    ]:
+        assert elided not in question
+        assert quoted_in(elided, question)
+    # The fifth reordered the question's words: a paraphrase, still rejected.
+    assert not quoted_in("long-context retrieval in large language models is evaluated", question)
+
+
+def test_elided_anchor_plans_and_invented_one_still_fails():
+    async def elided(*args):
+        value = draft()
+        value.aspects[0].quote = "Compare RAG ... on cost and accuracy"
+        return value
+
+    assert len(asyncio.run(plan_state(state(), elided))) == 1
+
+    async def invented(*args):
+        value = draft()
+        value.aspects[0].quote = "Compare RAG ... on latency"
+        return value
+
+    with pytest.raises(ProviderError, match="aspect quote"):
+        asyncio.run(plan_state(state(), invented))
+
+
 def test_offline_does_not_claim_expansion():
     s = state()
     assert asyncio.run(plan_state(s, None))

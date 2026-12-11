@@ -276,6 +276,29 @@ def explicit_constraints(state: RunState) -> dict:
     }
 
 
+ELLIPSIS = re.compile(r"\s*(?:\.\.\.|…)\s*")
+
+
+def quoted_in(quote: str, source: str) -> bool:
+    """An exact quote, or one shortened with an ellipsis whose pieces appear verbatim in order."""
+    if not quote.strip():
+        return False
+    if quote in source:
+        return True
+    if not ELLIPSIS.search(quote):
+        return False
+    pieces = [p for p in ELLIPSIS.split(quote) if p.strip()]
+    if not pieces:
+        return False
+    position = 0
+    for piece in pieces:
+        found = source.find(piece, position)
+        if found < 0:
+            return False
+        position = found + len(piece)
+    return True
+
+
 def validate_anchors(draft: ConstrainedPlanDraft, state: RunState) -> None:
     """An exact anchor establishes provenance, not semantic correctness."""
     constraints = explicit_constraints(state)
@@ -285,7 +308,7 @@ def validate_anchors(draft: ConstrainedPlanDraft, state: RunState) -> None:
             if a.source == "question"
             else str(constraints.get(a.constraint_key) or "")
         )
-        if a.quote not in original:
+        if not quoted_in(a.quote, original):
             raise ProviderError(
                 "Planner aspect quote is not present in original question/explicit constraint"
             )
@@ -368,7 +391,7 @@ async def plan_state(state: RunState, ask: Ask | None) -> list[Subtopic]:
             state.config.question,
             *(str(v) for v in explicit_constraints(state).values() if v is not None),
         ]
-        if any(not q.strip() or not any(q in src for src in sources) for q in draft.filter_quotes):
+        if any(not any(quoted_in(q, src) for src in sources) for q in draft.filter_quotes):
             raise ProviderError("Filter extraction is not an exact quote of user input")
     normalized = merge_exact_topics(draft) if newer else {}
     if isinstance(draft, ExpandedPlanDraft):
@@ -377,7 +400,7 @@ async def plan_state(state: RunState, ask: Ask | None) -> list[Subtopic]:
             *(str(v) for v in explicit_constraints(state).values() if v is not None),
         ]
         if any(
-            not q.strip() or not any(q in src for src in sources)
+            not any(quoted_in(q, src) for src in sources)
             for q in draft.expansion.explicit_constraints
         ):
             raise ProviderError("Expansion explicit constraint is not an exact quote of user input")
