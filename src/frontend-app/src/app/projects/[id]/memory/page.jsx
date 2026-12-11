@@ -73,6 +73,11 @@ export default function ProjectMemory({ params }) {
     finally { setBusy(false); }
   }
 
+  // Evidence and history open inside the claim they belong to, so the reader sees them where they clicked.
+  function showDetail(item, title, request) {
+    request.then((data) => setDetail({ memoryId: item.memory_id, title, data })).catch((e) => setError(e.message));
+  }
+
   return <div>
     <div className="panel">
       <h2>Project knowledge: {project}</h2>
@@ -98,10 +103,14 @@ export default function ProjectMemory({ params }) {
       <button disabled={busy} onClick={() => { setEditing(m.memory_id); setText(m.content); }}>Edit</button>{" "}
       <button className="secondary" disabled={busy || m.status !== "active"} onClick={() => update(m, { status: "archived" })}>Archive</button>{" "}
       <button className="secondary" disabled={busy || m.status !== "active"} onClick={() => update(m, { status: "unsupported" })}>Mark unsupported</button>{" "}
-      <button className="secondary" onClick={() => api.memoryHistory(project, m.memory_id).then(setDetail).catch((e) => setError(e.message))}>Version history</button>
-      {(m.dependency_refs?.length ? m.dependency_refs : m.evidence_refs).map((r) => <button className="secondary" key={r.evidence_id} onClick={() => api.evidence(r.evidence_id).then(setDetail).catch((e) => setError(e.message))}>Read {r.source_type} evidence</button>)}
+      <button className="secondary" onClick={() => showDetail(m, "Version history", api.memoryHistory(project, m.memory_id))}>Version history</button>
+      {(m.dependency_refs?.length ? m.dependency_refs : m.evidence_refs).map((r) => <button className="secondary" key={r.evidence_id} onClick={() => showDetail(m, "Evidence", api.evidence(r.evidence_id))}>Read {r.source_type} evidence</button>)}
+      {detail?.memoryId === m.memory_id && <div className="result">
+        <h3>{detail.title}</h3>
+        <button onClick={() => setDetail(null)}>Close</button>
+        <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 400, overflow: "auto" }}>{JSON.stringify(detail.data, null, 2)}</pre>
+      </div>}
     </div>)}
-    {detail && <div className="panel"><h2>Evidence or history</h2><button onClick={() => setDetail(null)}>Close</button><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(detail, null, 2)}</pre></div>}
     {audit && <div className="panel">
       <h2>Knowledge maintenance</h2>
       <p className="muted">Project revision {audit.revision}. Research reports remain available when maintenance fails.</p>

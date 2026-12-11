@@ -146,14 +146,33 @@ describe("the project knowledge page", () => {
     api.memoryHistory.mockResolvedValue([{ revision: 1 }, { revision: 3 }]);
     render(<ProjectMemory params={{ id: "p" }} />);
     await user.click(await screen.findByRole("button", { name: "Read paper evidence" }));
-    expect(await screen.findByRole("heading", { name: "Evidence or history" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Evidence" })).toBeInTheDocument();
     expect(screen.getByText(/real repository issues/)).toBeInTheDocument();
     expect(api.evidence).toHaveBeenCalledWith("e1");
 
     await user.click(screen.getByRole("button", { name: "Version history" }));
-    await waitFor(() => expect(api.memoryHistory).toHaveBeenCalledWith("p", "m1"));
+    expect(await screen.findByRole("heading", { name: "Version history" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Evidence" })).not.toBeInTheDocument();
+    expect(api.memoryHistory).toHaveBeenCalledWith("p", "m1");
     await user.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("heading", { name: "Evidence or history" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Version history" })).not.toBeInTheDocument();
+  });
+
+  it("shows the history inside the claim it belongs to, not after every other claim", async () => {
+    const user = userEvent.setup();
+    api.memories.mockResolvedValue([
+      memory(),
+      memory({ memory_id: "m2", content: "Retrieval helps long contexts.", scope: { paper_id: "2502.00002" } }),
+    ]);
+    api.memoryHistory.mockResolvedValue([{ revision: 1, content: "Retrieval helps long contexts." }]);
+    render(<ProjectMemory params={{ id: "p" }} />);
+    const first = (await screen.findByText("Agents are evaluated on repository tasks.")).closest(".panel");
+    const second = screen.getByText("Retrieval helps long contexts.").closest(".panel");
+
+    await user.click(within(second).getByRole("button", { name: "Version history" }));
+    expect(await within(second).findByRole("heading", { name: "Version history" })).toBeInTheDocument();
+    expect(within(first).queryByRole("heading", { name: "Version history" })).not.toBeInTheDocument();
+    expect(api.memoryHistory).toHaveBeenCalledWith("p", "m2");
   });
 
   it("lists maintenance jobs and retries a failed one", async () => {
