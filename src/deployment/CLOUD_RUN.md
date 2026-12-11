@@ -2,8 +2,19 @@
 
 Application: https://surveyscout-6diii3o43q-uc.a.run.app
 
-Verified revision: `surveyscout-00001-ct7`. See the
-[public homepage screenshot](../../docs/images/cloudrun_app_20261112.jpg).
+Verified revision: `surveyscout-00004-8br`, deployed on 2026-12-11 from the source of commit
+`014a0ac` (Cloud Build tag `m4-5ded686-20261211`, named after a local commit with the same tree):
+
+- frontend `sha256:27db810e2d3db325b610a76e32e113d792dae84efbb23ebab0a09d1ab473ccb7`
+- api `sha256:48c843805555014fd4238790d40fc7e68d407bda67a9b067b631a2d0da1adf8c`
+
+This revision carries the Milestone 4 frontend and screening fixes. Checked after rollout:
+`/api/v1/status`, search, the existing review history, the project knowledge page of
+`run:2a25f0c08758` (114 of 114 claims shown), the not-found page of a missing review, and a
+new review at the default input budget that split its screening windows into whole papers and
+finished. The previous revision, `surveyscout-00003-75d` (images built on 2026-11-12), remains
+available for rollback. The [public homepage screenshot](../../docs/images/cloudrun_app_20261112.jpg)
+shows the first revision, `surveyscout-00001-ct7`, on 2026-11-12.
 
 The `surveyscout` service in `jovial-root-508703-n0`, `us-central1`, runs the Next.js
 frontend and the real RAG API as two containers. The browser uses `/api/v1/...` on the
