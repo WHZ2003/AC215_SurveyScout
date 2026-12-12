@@ -63,7 +63,49 @@ for secret in surveyscout-cloudrun-deepseek surveyscout-cloudrun-database; do
 done
 ```
 
-## Build and deploy
+## Continuous deployment
+
+Every push to `main` deploys to this cluster once all CI jobs have passed: the `deploy` job of
+[ci.yml](../../../.github/workflows/ci.yml) builds both images on the runner, pushes them to
+Artifact Registry tagged `gke-<commit>`, pins their digests with `set-images.py`, runs
+`kubectl apply -k`, waits for both rollouts and checks `/api/v1/status` through the frontend
+inside the cluster. The run's summary lists the deployed digests and Pods. Pull requests and other
+branches run the tests only.
+
+The job signs in with Workload Identity Federation, without a stored key:
+
+| Piece | Setting |
+|---|---|
+| Pool and provider | `github` / `surveyscout-main`, issuer `https://token.actions.githubusercontent.com` |
+| Provider condition | `assertion.repository == 'WHZ2003/AC215_SurveyScout' && assertion.ref == 'refs/heads/main'`: only this repository's `main` branch gets a token |
+| Service account | `surveyscout-github-deploy`, with `roles/container.developer` on the project and `roles/artifactregistry.writer` on the `surveyscout` repository only |
+| Impersonation | `roles/iam.workloadIdentityUser` for `principalSet://…/workloadIdentityPools/github/attribute.repository/WHZ2003/AC215_SurveyScout` |
+
+Created with:
+
+```bash
+P=jovial-root-508703-n0
+SA=surveyscout-github-deploy@$P.iam.gserviceaccount.com
+gcloud services enable sts.googleapis.com iamcredentials.googleapis.com --project=$P
+gcloud iam service-accounts create surveyscout-github-deploy --project=$P
+gcloud projects add-iam-policy-binding $P --member="serviceAccount:$SA" \
+  --role=roles/container.developer --condition=None
+gcloud artifacts repositories add-iam-policy-binding surveyscout --project=$P --location=us-central1 \
+  --member="serviceAccount:$SA" --role=roles/artifactregistry.writer
+gcloud iam workload-identity-pools create github --project=$P --location=global
+gcloud iam workload-identity-pools providers create-oidc surveyscout-main --project=$P \
+  --location=global --workload-identity-pool=github \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+  --attribute-condition="assertion.repository == 'WHZ2003/AC215_SurveyScout' && assertion.ref == 'refs/heads/main'"
+gcloud iam service-accounts add-iam-policy-binding $SA --project=$P --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/152050839370/locations/global/workloadIdentityPools/github/attribute.repository/WHZ2003/AC215_SurveyScout"
+```
+
+The deployed digests live in the cluster, not in the repository: `kustomization.yaml` keeps the
+digests of the last manual deploy, and CI overwrites them in its own checkout before applying.
+
+## Build and deploy by hand
 
 Build both images from a clean checkout, with the frontend pointed at the API Service:
 
@@ -80,18 +122,17 @@ Set the two digests the build printed, then apply:
 ```bash
 gcloud container clusters get-credentials surveyscout-gke --region=us-central1 \
   --project=jovial-root-508703-n0
-cd src/deployment/k8s
-kustomize edit set image \
-  surveyscout-api=us-central1-docker.pkg.dev/jovial-root-508703-n0/surveyscout/api@sha256:API_DIGEST \
-  surveyscout-frontend=us-central1-docker.pkg.dev/jovial-root-508703-n0/surveyscout/frontend@sha256:FRONTEND_DIGEST
-kubectl apply -k .
+REGISTRY=us-central1-docker.pkg.dev/jovial-root-508703-n0/surveyscout
+python3 src/deployment/k8s/set-images.py \
+  --api "$REGISTRY/api@sha256:API_DIGEST" --frontend "$REGISTRY/frontend@sha256:FRONTEND_DIGEST"
+kubectl apply -k src/deployment/k8s
 kubectl -n surveyscout rollout status deployment/surveyscout-api
 kubectl -n surveyscout rollout status deployment/surveyscout-frontend
 ```
 
-On a new cluster the `SecretProviderClass` kind appears a few seconds after the Secret Manager
-add-on starts; if the first `apply` reports that the kind is missing, run it again.
-`kustomization.yaml` holds the digests deployed last.
+`set-images.py` refuses anything but these two repositories pinned by SHA-256. On a new cluster
+the `SecretProviderClass` kind appears a few seconds after the Secret Manager add-on starts; if
+the first `apply` reports that the kind is missing, run it again.
 
 ## Use and check it privately
 

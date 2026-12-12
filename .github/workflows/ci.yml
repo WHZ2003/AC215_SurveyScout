@@ -7,9 +7,13 @@
 #   repository   checks that compose, the Dockerfiles and the locks agree with each other
 #   integration  the API and the review workflow against a real PostgreSQL service container
 #   system       the whole stack from docker compose, driven through a browser with Playwright
+#   deploy       on a push to main, once every job above has passed: build both images, push them
+#                to Artifact Registry and roll them out to the GKE cluster (src/deployment/k8s)
 #
-# No job needs an API key or a third-party website: the system test runs the stack with the
-# offline model and a paper snapshot kept in the repository (tests/system/fixtures).
+# No test job needs an API key or a third-party website: the system test runs the stack with the
+# offline model and a paper snapshot kept in the repository (tests/system/fixtures). The deploy job
+# signs in to Google Cloud with Workload Identity Federation: GitHub's OIDC token for this
+# repository's main branch is exchanged for a short-lived token, so no key is stored in GitHub.
 name: CI
 
 on:
@@ -21,7 +25,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push cancels an older run, except on main, where a deploy may be in progress.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   UV_LOCKED: "1"
@@ -208,3 +213,74 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down --volumes
+
+  deploy:
+    name: Deploy to GKE (main only)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint, frontend, unit, repository, integration, system]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write  # GitHub's OIDC token, exchanged by Workload Identity Federation
+    concurrency:
+      group: deploy-gke
+      cancel-in-progress: false
+    env:
+      REGISTRY: us-central1-docker.pkg.dev/jovial-root-508703-n0/surveyscout
+      TAG: gke-${{ github.sha }}
+      WIF_PROVIDER: projects/152050839370/locations/global/workloadIdentityPools/github/providers/surveyscout-main
+      DEPLOY_ACCOUNT: surveyscout-github-deploy@jovial-root-508703-n0.iam.gserviceaccount.com
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sign in to Google Cloud without a stored key
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_ACCOUNT }}
+          token_format: access_token
+      - name: Build both images and push them to Artifact Registry
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          echo "$ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin https://us-central1-docker.pkg.dev
+          docker build -t "$REGISTRY/api:$TAG" src/api-service
+          # The frontend forwards /api/... to the API Service; the address is fixed at build time.
+          docker build -t "$REGISTRY/frontend:$TAG" --build-arg NEXT_PUBLIC_API_URL= \
+            --build-arg API_INTERNAL_URL=http://surveyscout-api:9000 src/frontend-app
+          docker push "$REGISTRY/api:$TAG"
+          docker push "$REGISTRY/frontend:$TAG"
+          digest() { docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/$1:$TAG"; }
+          echo "API_IMAGE=$(digest api)" >> "$GITHUB_ENV"
+          echo "FRONTEND_IMAGE=$(digest frontend)" >> "$GITHUB_ENV"
+      - name: Get the cluster's credentials
+        uses: google-github-actions/get-gke-credentials@v3
+        with:
+          cluster_name: surveyscout-gke
+          location: us-central1
+          project_id: jovial-root-508703-n0
+      - name: Pin the new images and roll them out
+        # A rollout replaces the API Pod: reviews running on GKE stop and can be resumed.
+        run: |
+          python3 src/deployment/k8s/set-images.py --api "$API_IMAGE" --frontend "$FRONTEND_IMAGE"
+          kubectl apply -k src/deployment/k8s
+          kubectl -n surveyscout rollout status deployment/surveyscout-api --timeout=600s
+          kubectl -n surveyscout rollout status deployment/surveyscout-frontend --timeout=300s
+      - name: Smoke test inside the cluster (frontend → API → library)
+        env:
+          CHECK: >-
+            fetch('http://127.0.0.1:3000/api/v1/status')
+            .then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))
+        run: kubectl -n surveyscout exec deploy/surveyscout-frontend -- node -e "$CHECK"
+      - name: Deployment summary
+        if: always()
+        run: |
+          {
+            echo "### GKE deployment (surveyscout-gke, us-central1)"
+            echo "- api: \`${API_IMAGE:-not built}\`"
+            echo "- frontend: \`${FRONTEND_IMAGE:-not built}\`"
+            echo '```'
+            kubectl -n surveyscout get deployments,pods -o wide 2>&1 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

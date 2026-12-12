@@ -201,6 +201,7 @@ or a third-party website: the system test's papers come from a snapshot in the r
 | Repository tests | `tests/test_repository.py` |
 | Integration tests | the PostgreSQL tests above, against a `postgres:16-alpine` service container |
 | System tests | seeds the 40-paper snapshot from `tests/system/fixtures`, runs `docker compose up --build` with the offline model, then the Playwright tests in Chromium; the compose logs are printed if a test fails |
+| Deploy to GKE (main only) | on a push to `main`, after every job above has passed: builds both images, pushes them to Artifact Registry and rolls them out to the GKE cluster, then checks the API through the frontend inside the cluster; signs in with Workload Identity Federation, so no key is stored in GitHub ([details](src/deployment/k8s/README.md#continuous-deployment)) |
 
 A failing job fails the run. The coverage of each service is in the run's summary page, and the
 reports are under its artifacts.

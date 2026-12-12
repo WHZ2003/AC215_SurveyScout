@@ -1,5 +1,5 @@
 # kubectl apply -k src/deployment/k8s deploys SurveyScout to GKE. The images are pinned by digest:
-# a deployment sets them with `kustomize edit set image` (or the digests below) before applying.
+# set-images.py writes new ones before applying (CI does this on every push to main).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: surveyscout
