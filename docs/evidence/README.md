@@ -43,3 +43,10 @@ corpus; the earlier 500-paper review runs predate the graph integration.
 | [synthesis_budget_recovery.json](synthesis_budget_recovery.json), [synthesis_budget_recovered.png](synthesis_budget_recovered.png) | an oversized synthesis split into batches and resumed |
 | [local_gemini_review.json](local_gemini_review.json) | an early Gemini review |
 | [container_api_tests.txt](container_api_tests.txt), [container_repository_tests.txt](container_repository_tests.txt), [local_tests.txt](local_tests.txt), [memory_tests.txt](memory_tests.txt), [synthesis_budget_tests.txt](synthesis_budget_tests.txt), [topic_coverage_tests.txt](topic_coverage_tests.txt), [precommit_checks.json](precommit_checks.json) | test and check logs of those dates; the current suites run with `make check` |
+
+## Kubernetes scaling on GKE, 2026-12-11
+
+| File | What it shows |
+|---|---|
+| [k8s/scaling-frontend-20261211.txt](k8s/scaling-frontend-20261211.txt) | `kubectl scale` of the frontend Deployment 1 → 3 → 1 on the Autopilot cluster `surveyscout-gke`: three Pods on two nodes, three endpoints behind the Service, back to one Pod |
+| [k8s/scaling-api-20261211.txt](k8s/scaling-api-20261211.txt) | the API Deployment 1 → 2 → 1 with no review running: two endpoints behind the Service, status requests answered through it, back to one Pod |

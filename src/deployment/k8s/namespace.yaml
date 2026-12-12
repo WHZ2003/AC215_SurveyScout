@@ -1,0 +1,5 @@
+# Everything SurveyScout runs on GKE lives in one namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: surveyscout

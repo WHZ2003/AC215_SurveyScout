@@ -2,7 +2,7 @@
 # yamllint disable rule:line-length
 steps:
   - name: gcr.io/cloud-builders/docker
-    args: [build, -t, '${_REGISTRY}/frontend:${_TAG}', --build-arg, 'NEXT_PUBLIC_API_URL=', --build-arg, 'API_INTERNAL_URL=http://127.0.0.1:9000', src/frontend-app]
+    args: [build, -t, '${_REGISTRY}/frontend:${_TAG}', --build-arg, 'NEXT_PUBLIC_API_URL=', --build-arg, 'API_INTERNAL_URL=${_API_INTERNAL_URL}', src/frontend-app]
     id: frontend
     waitFor: ['-']
   - name: gcr.io/cloud-builders/docker
@@ -15,4 +15,7 @@ images:
 substitutions:
   _REGISTRY: us-central1-docker.pkg.dev/jovial-root-508703-n0/surveyscout
   _TAG: cloudrun-app
+  # Where Next.js forwards /api/...: the API container beside it on Cloud Run (the default), or
+  # the API Service on GKE (http://surveyscout-api:9000). It is fixed when the image is built.
+  _API_INTERNAL_URL: http://127.0.0.1:9000
 timeout: 1200s

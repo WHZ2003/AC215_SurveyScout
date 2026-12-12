@@ -1,0 +1,47 @@
+# Manual scaling of the SurveyScout frontend on GKE Autopilot (cluster surveyscout-gke, us-central1)
+# Recorded 2026-12-12T00:24:54Z. Commands and their unedited output.
+
+[ 00:24:54Z ] $ kubectl -n surveyscout get deployments
+NAME                   READY   UP-TO-DATE   AVAILABLE   AGE
+surveyscout-api        1/1     1            1           4m14s
+surveyscout-frontend   1/1     1            1           4m14s
+
+[ 00:24:54Z ] $ kubectl -n surveyscout get pods -l app=surveyscout-frontend -o wide
+NAME                                   READY   STATUS    RESTARTS   AGE     IP            NODE                                             NOMINATED NODE   READINESS GATES
+surveyscout-frontend-8db5ff88f-rn5mh   1/1     Running   0          4m14s   10.182.0.11   gk3-surveyscout-gke-nap-2k5i4pg9-0922caad-qzhv   <none>           <none>
+
+[ 00:24:55Z ] $ kubectl -n surveyscout scale deployment/surveyscout-frontend --replicas=3
+deployment.apps/surveyscout-frontend scaled
+
+[ 00:24:55Z ] $ kubectl -n surveyscout rollout status deployment/surveyscout-frontend --timeout=480s
+Waiting for deployment "surveyscout-frontend" rollout to finish: 1 of 3 updated replicas are available...
+Waiting for deployment "surveyscout-frontend" rollout to finish: 2 of 3 updated replicas are available...
+deployment "surveyscout-frontend" successfully rolled out
+
+[ 00:25:09Z ] $ kubectl -n surveyscout get pods -l app=surveyscout-frontend -o wide
+NAME                                   READY   STATUS    RESTARTS   AGE     IP             NODE                                             NOMINATED NODE   READINESS GATES
+surveyscout-frontend-8db5ff88f-bzb9b   1/1     Running   0          15s     10.182.0.133   gk3-surveyscout-gke-nap-2k5i4pg9-e61b002e-6jbc   <none>           <none>
+surveyscout-frontend-8db5ff88f-rn5mh   1/1     Running   0          4m29s   10.182.0.11    gk3-surveyscout-gke-nap-2k5i4pg9-0922caad-qzhv   <none>           <none>
+surveyscout-frontend-8db5ff88f-srwv7   1/1     Running   0          15s     10.182.0.22    gk3-surveyscout-gke-nap-2k5i4pg9-0922caad-qzhv   <none>           <none>
+
+[ 00:25:10Z ] $ kubectl -n surveyscout get endpointslices -l kubernetes.io/service-name=surveyscout-frontend
+NAME                         ADDRESSTYPE   PORTS   ENDPOINTS                              AGE
+surveyscout-frontend-8hrn8   IPv4          3000    10.182.0.11,10.182.0.22,10.182.0.133   4m30s
+
+[ 00:25:10Z ] $ kubectl -n surveyscout scale deployment/surveyscout-frontend --replicas=1
+deployment.apps/surveyscout-frontend scaled
+
+[ 00:25:11Z ] $ kubectl -n surveyscout rollout status deployment/surveyscout-frontend --timeout=300s
+deployment "surveyscout-frontend" successfully rolled out
+
+[ 00:25:11Z ] $ kubectl -n surveyscout get pods -l app=surveyscout-frontend -o wide
+NAME                                   READY   STATUS        RESTARTS   AGE     IP             NODE                                             NOMINATED NODE   READINESS GATES
+surveyscout-frontend-8db5ff88f-bzb9b   1/1     Running       0          16s     10.182.0.133   gk3-surveyscout-gke-nap-2k5i4pg9-e61b002e-6jbc   <none>           <none>
+surveyscout-frontend-8db5ff88f-rn5mh   0/1     Completed     0          4m30s   10.182.0.11    gk3-surveyscout-gke-nap-2k5i4pg9-0922caad-qzhv   <none>           <none>
+surveyscout-frontend-8db5ff88f-srwv7   1/1     Terminating   0          16s     10.182.0.22    gk3-surveyscout-gke-nap-2k5i4pg9-0922caad-qzhv   <none>           <none>
+
+[ 00:25:12Z ] $ kubectl -n surveyscout get deployments
+NAME                   READY   UP-TO-DATE   AVAILABLE   AGE
+surveyscout-api        1/1     1            1           4m32s
+surveyscout-frontend   1/1     1            1           4m32s
+

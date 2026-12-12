@@ -1,0 +1,113 @@
+# The FastAPI backend. It reaches the existing data VM (MCP on 8080, PostgreSQL on 5432) over the
+# VPC, exactly as the Cloud Run service does, so both deployments share the library and the memory.
+# Reviews run inside the process that started them: scaling down a replica interrupts its reviews,
+# which the Resume flow can continue from their saved steps.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: surveyscout-api
+  labels:
+    app: surveyscout-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: surveyscout-api
+  template:
+    metadata:
+      labels:
+        app: surveyscout-api
+    spec:
+      serviceAccountName: surveyscout-api
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: api
+          image: surveyscout-api
+          command: [/bin/sh]
+          args:
+            - -c
+            - |
+              # The secrets arrive as files; the application reads them from the environment.
+              DEEPSEEK_API_KEY="$(cat /var/run/secrets/surveyscout/deepseek-api-key)"
+              MEMORY_DATABASE_URL="$(cat /var/run/secrets/surveyscout/memory-database-url)"
+              export DEEPSEEK_API_KEY MEMORY_DATABASE_URL
+              # Wait for the data VM's PostgreSQL, as the Cloud Run service does.
+              probe="import socket; socket.create_connection(('10.42.0.2', 5432), timeout=2).close()"
+              for attempt in $(seq 1 45); do
+                python -c "$probe" 2>/dev/null && break
+                sleep 2
+              done
+              exec uvicorn api.service:app --host 0.0.0.0 --port 9000
+          ports:
+            - name: http
+              containerPort: 9000
+          env:
+            - name: MCP_URL
+              value: http://10.42.0.2:8080/mcp
+            - name: LLM_PROVIDER
+              value: deepseek
+            - name: RELEVANCE_PROVIDER
+              value: llm
+            - name: DEEPSEEK_MODEL
+              value: deepseek-flash
+            - name: DEEPSEEK_BASE_URL
+              value: https://api.deepseek.com
+            - name: DEEPSEEK_MAX_OUTPUT_TOKENS
+              value: "2048"
+            - name: ALLOWED_ORIGINS
+              value: ""
+          # One vCPU, as on Cloud Run. Screening keeps the process busy for seconds at a time, so the
+          # probes allow slow answers: with the default 1 s timeout the liveness probe restarted the
+          # container in the middle of a review.
+          resources:
+            requests:
+              cpu: "1"
+              memory: 1Gi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          startupProbe:
+            httpGet:
+              path: /api/v1/status
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 48
+          readinessProbe:
+            httpGet:
+              path: /api/v1/status
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 4
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - name: secrets
+              mountPath: /var/run/secrets/surveyscout
+              readOnly: true
+      volumes:
+        - name: secrets
+          csi:
+            driver: secrets-store-gke.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: surveyscout-api-secrets
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: surveyscout-api
+spec:
+  type: ClusterIP
+  selector:
+    app: surveyscout-api
+  ports:
+    - name: http
+      port: 9000
+      targetPort: http

@@ -1,0 +1,44 @@
+# Manual scaling of the SurveyScout API on GKE Autopilot (cluster surveyscout-gke, us-central1)
+# Recorded 2026-12-12T00:33:57Z. Commands and their unedited output. Scaled only with no review running.
+
+[ 00:33:57Z ] $ curl -s http://localhost:8088/api/v1/reviews | python -c "import json,sys; print('running reviews:', sum(r['status']=='running' for r in json.load(sys.stdin)))"
+running reviews: 0
+
+[ 00:33:58Z ] $ kubectl -n surveyscout get pods -l app=surveyscout-api -o wide
+NAME                               READY   STATUS    RESTARTS   AGE     IP            NODE                                             NOMINATED NODE   READINESS GATES
+surveyscout-api-5558d47ccf-tfbk6   1/1     Running   0          4m47s   10.182.0.23   gk3-surveyscout-gke-nap-2k5i4pg9-0922caad-qzhv   <none>           <none>
+
+[ 00:33:59Z ] $ kubectl -n surveyscout scale deployment/surveyscout-api --replicas=2
+deployment.apps/surveyscout-api scaled
+
+[ 00:33:59Z ] $ kubectl -n surveyscout rollout status deployment/surveyscout-api --timeout=480s
+Waiting for deployment "surveyscout-api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "surveyscout-api" rollout to finish: 1 of 2 updated replicas are available...
+deployment "surveyscout-api" successfully rolled out
+
+[ 00:34:17Z ] $ kubectl -n surveyscout get pods -l app=surveyscout-api -o wide
+NAME                               READY   STATUS    RESTARTS   AGE    IP             NODE                                             NOMINATED NODE   READINESS GATES
+surveyscout-api-5558d47ccf-gvsjp   1/1     Running   0          18s    10.182.0.134   gk3-surveyscout-gke-nap-2k5i4pg9-e61b002e-6jbc   <none>           <none>
+surveyscout-api-5558d47ccf-tfbk6   1/1     Running   0          5m6s   10.182.0.23    gk3-surveyscout-gke-nap-2k5i4pg9-0922caad-qzhv   <none>           <none>
+
+[ 00:34:17Z ] $ kubectl -n surveyscout get endpointslices -l kubernetes.io/service-name=surveyscout-api
+NAME                    ADDRESSTYPE   PORTS   ENDPOINTS                  AGE
+surveyscout-api-x6j7g   IPv4          9000    10.182.0.23,10.182.0.134   13m
+
+[ 00:34:17Z ] $ for i in 1 2 3 4 5 6; do curl -s -o /dev/null -w '%{http_code} ' http://localhost:8088/api/v1/status; done
+200 200 200 200 200 200 
+[ 00:34:19Z ] $ kubectl -n surveyscout scale deployment/surveyscout-api --replicas=1
+deployment.apps/surveyscout-api scaled
+
+[ 00:34:19Z ] $ kubectl -n surveyscout rollout status deployment/surveyscout-api --timeout=300s
+deployment "surveyscout-api" successfully rolled out
+
+[ 00:34:40Z ] $ kubectl -n surveyscout get pods -l app=surveyscout-api -o wide
+NAME                               READY   STATUS    RESTARTS   AGE     IP            NODE                                             NOMINATED NODE   READINESS GATES
+surveyscout-api-5558d47ccf-tfbk6   1/1     Running   0          5m29s   10.182.0.23   gk3-surveyscout-gke-nap-2k5i4pg9-0922caad-qzhv   <none>           <none>
+
+[ 00:34:40Z ] $ kubectl -n surveyscout get deployments
+NAME                   READY   UP-TO-DATE   AVAILABLE   AGE
+surveyscout-api        1/1     1            1           14m
+surveyscout-frontend   1/1     1            1           14m
+

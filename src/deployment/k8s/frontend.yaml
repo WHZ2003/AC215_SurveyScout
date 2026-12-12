@@ -1,0 +1,56 @@
+# The Next.js frontend. Its image is built with API_INTERNAL_URL=http://surveyscout-api:9000, so the
+# browser calls /api/v1/... on the frontend's origin and Next.js forwards them to the API Service.
+# The Service is ClusterIP: the public URL stays on Cloud Run until traffic is moved on purpose.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: surveyscout-frontend
+  labels:
+    app: surveyscout-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: surveyscout-frontend
+  template:
+    metadata:
+      labels:
+        app: surveyscout-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: surveyscout-frontend
+          ports:
+            - name: http
+              containerPort: 3000
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 250m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: surveyscout-frontend
+spec:
+  type: ClusterIP
+  selector:
+    app: surveyscout-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
