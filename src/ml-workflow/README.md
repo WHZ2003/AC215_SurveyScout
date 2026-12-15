@@ -105,7 +105,7 @@ pipeline without anyone at a keyboard. `workflow.cli decide` makes the decision
 
 | Event | Retrains when | Reason |
 |---|---|---|
-| push to `main` touching `src/model-training`, `src/ml-workflow` or the shared card schema | always | the code that builds, tunes or judges the model changed |
+| push to `main` touching `src/model-training`, `src/ml-workflow` or the shared card schema | unless the pushed commit's message contains `[skip retrain]` | the code that builds, tunes or judges the model changed |
 | schedule, Mondays 07:00 UTC | the bucket's latest paper snapshot (`data/raw/arxiv/LATEST`) is not the one the model in production was trained on (`production.json`) | new data |
 | Run workflow (by hand) | always | an experiment or a rerun |
 

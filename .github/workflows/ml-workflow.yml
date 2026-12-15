@@ -1,7 +1,8 @@
 # ML workflow (MS5): retrain, validate and deploy the card writer without anyone at a keyboard.
 #
 #   push to main   the training code changed (model-training, ml-workflow, the shared card schema):
-#                  retrain, because the code may change the model
+#                  retrain, because the code may change the model; "[skip retrain]" in the pushed
+#                  commit's message skips it
 #   schedule       every Monday: retrain only if the bucket holds a paper snapshot that the model
 #                  in production was not trained on (new data); otherwise nothing runs
 #   by hand        Actions > ML workflow > Run workflow
@@ -96,6 +97,8 @@ jobs:
           cache-suffix: ${{ github.job }}
       - name: Decide whether to retrain (new code, new data or by hand)
         id: decide
+        env:
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}  # read as data, never as code
         run: uv run python -m workflow.cli decide --event "$GITHUB_EVENT_NAME"
       - name: Build the model-training image the steps run
         if: steps.decide.outputs.run == 'true'

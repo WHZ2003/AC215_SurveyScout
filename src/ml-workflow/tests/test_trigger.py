@@ -48,6 +48,15 @@ def test_decide(event, files, run, why):
     assert why in decision.reason
 
 
+def test_a_push_can_skip_retraining():
+    assert trigger.decide("push", bucket({}), "docs: typo [skip retrain]").run is False
+    assert trigger.decide("push", bucket({}), "fix: the gate").run is True
+    args = cli.build_parser().parse_args(
+        ["decide", "--event", "push", "--message", "x [skip retrain]"]
+    )
+    assert cli.run_decide(args).run is False
+
+
 def test_decide_writes_the_github_output(tmp_path, monkeypatch):
     output, summary = tmp_path / "output", tmp_path / "summary"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))

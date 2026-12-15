@@ -102,7 +102,7 @@ def run_decide(args: argparse.Namespace, read: object = None) -> trigger.Decisio
     if read is None and args.event == "schedule":
         _require(args, "project", "bucket")
         read = trigger.bucket_reader(args.bucket, args.project)
-    decision = trigger.decide(args.event, read or (lambda path: None))  # type: ignore[arg-type]
+    decision = trigger.decide(args.event, read or (lambda path: None), args.message)  # type: ignore[arg-type]
     log.info("Retrain: %s (%s)", "yes" if decision.run else "no", decision.reason)
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a") as handle:
@@ -142,6 +142,8 @@ def build_parser() -> argparse.ArgumentParser:
     decide = commands.add_parser("decide", help="whether an event should retrain")
     decide.add_argument("--event", default=env("GITHUB_EVENT_NAME", "workflow_dispatch"),
                         help="push, schedule or workflow_dispatch")  # fmt: skip
+    decide.add_argument("--message", default=env("HEAD_COMMIT_MESSAGE", ""),
+                        help="pushed commit message; [skip retrain] skips a push")  # fmt: skip
 
     commands.add_parser("help", help="show this help")
     return parser

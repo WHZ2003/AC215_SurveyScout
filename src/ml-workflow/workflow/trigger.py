@@ -1,6 +1,7 @@
 """When to retrain: decide whether a GitHub Actions event should start a pipeline run.
 
-    push               the training code changed on main: retrain, the code may change the model
+    push               the training code changed on main: retrain, the code may change the model,
+                       unless the pushed commit's message says [skip retrain]
     workflow_dispatch  someone asked for a run: retrain
     schedule           retrain only when the bucket holds a paper snapshot that the model in
                        production was not trained on, that is, when there is new data
@@ -17,6 +18,7 @@ from dataclasses import dataclass
 
 log = logging.getLogger(__name__)
 
+SKIP = "[skip retrain]"  # in a commit message: push the code without paying for a training run
 LATEST_SNAPSHOT = "data/raw/arxiv/LATEST"
 PRODUCTION = "data/training/production.json"
 
@@ -29,9 +31,11 @@ class Decision:
     reason: str
 
 
-def decide(event: str, read: Callable[[str], str | None]) -> Decision:
+def decide(event: str, read: Callable[[str], str | None], message: str = "") -> Decision:
     """Decide for one event; `read` returns a bucket file's text, or None when it is missing."""
     if event == "push":
+        if SKIP in message:
+            return Decision(False, f"the pushed commit asks to {SKIP[1:-1]}")
         return Decision(True, "the training code changed on main")
     if event == "workflow_dispatch":
         return Decision(True, "started by hand")
