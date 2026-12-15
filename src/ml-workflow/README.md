@@ -116,16 +116,38 @@ whether the new model was deployed is visible in the run's `validate` and `deplo
 `production.json`.
 
 The job signs in with Workload Identity Federation, as the GKE deploy job of the CI workflow
-does: no key is stored in GitHub. It is skipped until these repository variables are set
-(Settings > Secrets and variables > Actions > Variables):
+does: no key is stored in GitHub. The names it needs are written in the workflow file; they name
+resources and are not secrets.
 
-| Variable | Value |
+| Setting in the workflow | Value |
 |---|---|
-| `ML_WIF_PROVIDER` | the workload identity provider for this repository's `main` branch |
-| `ML_DEPLOY_ACCOUNT` | the account GitHub acts as: Artifact Registry Writer, Vertex AI User, Storage Object Viewer on the bucket, Service Account User on the pipeline's account |
-| `ML_PROJECT`, `ML_BUCKET` | the project and bucket of the training data |
-| `ML_PIPELINE_ACCOUNT` | `surveyscout-pipeline@<project>.iam.gserviceaccount.com` |
-| `ML_WANDB_SECRET` | the Secret Manager version of the W&B key (optional) |
+| workload identity provider | `projects/699068972939/locations/global/workloadIdentityPools/github/providers/surveyscout-main`, which accepts only tokens of `WHZ2003/AC215_SurveyScout` on `refs/heads/main` |
+| account GitHub acts as | `surveyscout-github-ml`: Vertex AI User, Artifact Registry Writer on `surveyscout`, Storage Object Admin and Legacy Bucket Reader on the training bucket, Service Account User on `surveyscout-pipeline` |
+| project, bucket | `surveyscout-ac215`, `surveyscout-ac215-training` |
+| pipeline account | `surveyscout-pipeline` (it also holds Cloud Run Developer on `surveyscout-cards`, for `deploy`) |
+| W&B key | the Secret Manager secret `wandb-api-key`, read by the pipeline's steps only |
+
+The one-time setup, for another project:
+
+```bash
+export N=$(gcloud projects describe $GOOGLE_CLOUD_PROJECT --format='value(projectNumber)')
+export GH=surveyscout-github-ml@$GOOGLE_CLOUD_PROJECT.iam.gserviceaccount.com
+gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+gcloud iam workload-identity-pools create github --location global
+gcloud iam workload-identity-pools providers create-oidc surveyscout-main --location global \
+  --workload-identity-pool github --issuer-uri https://token.actions.githubusercontent.com \
+  --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+  --attribute-condition "assertion.repository == 'WHZ2003/AC215_SurveyScout' && assertion.ref == 'refs/heads/main'"
+gcloud iam service-accounts create surveyscout-github-ml
+gcloud iam service-accounts add-iam-policy-binding $GH --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/github/attribute.repository/WHZ2003/AC215_SurveyScout"
+gcloud projects add-iam-policy-binding $GOOGLE_CLOUD_PROJECT --member serviceAccount:$GH --role roles/aiplatform.user
+gcloud artifacts repositories add-iam-policy-binding surveyscout --location $REGION \
+  --member serviceAccount:$GH --role roles/artifactregistry.writer
+gcloud storage buckets add-iam-policy-binding gs://$GCS_BUCKET --member serviceAccount:$GH --role roles/storage.objectAdmin
+gcloud storage buckets add-iam-policy-binding gs://$GCS_BUCKET --member serviceAccount:$GH --role roles/storage.legacyBucketReader
+gcloud iam service-accounts add-iam-policy-binding $SA --member serviceAccount:$GH --role roles/iam.serviceAccountUser
+```
 
 ## Credentials
 
@@ -273,8 +295,7 @@ Cloud Run Admin API. Run `uv run pytest` to run the checked-in suite.
   laptop with the same settings, which re-attaches to the finished job and costs nothing.
 - The gate, the deploy step and the GitHub trigger are covered by tests with fakes, but have not
   yet run end to end in the cloud: the recorded run above predates them. A full run costs about
-  1.65 USD, and the GitHub job waits for the one-time setup under
-  [Automated retraining](#automated-retraining).
+  1.65 USD. The cloud setup for it (identity pool, accounts and roles) was done on 2026-12-14.
 - The model in production before Milestone 5 was deployed by hand, so there is no
   `production.json` yet. The first gated run therefore skips the production check; or record the
   current model first with `trainer.cli validate` and `trainer.cli deploy` on the recorded job.

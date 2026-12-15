@@ -11,8 +11,9 @@
 # evaluate, validate, deploy. The validate step is the quality gate; a model that misses a
 # threshold fails the run there and never reaches the card API (src/ml-workflow/README.md).
 #
-# `retrain` signs in to Google Cloud with Workload Identity Federation (no key stored in GitHub)
-# and is skipped until the repository variables below are set; the one-time setup is in
+# `retrain` signs in to Google Cloud with Workload Identity Federation: GitHub's OIDC token for this
+# repository's main branch is exchanged for a short-lived token of surveyscout-github-ml, so no key
+# is stored in GitHub. The names below are resource names, not secrets; the one-time setup is in
 # src/ml-workflow/README.md under "Automated retraining".
 name: ML workflow
 
@@ -63,17 +64,18 @@ jobs:
   retrain:
     name: Decide, then retrain on Vertex AI
     needs: test
-    if: vars.ML_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
       id-token: write  # GitHub's OIDC token, exchanged by Workload Identity Federation
     env:
-      GOOGLE_CLOUD_PROJECT: ${{ vars.ML_PROJECT }}
-      GCS_BUCKET: ${{ vars.ML_BUCKET }}
-      PIPELINE_SERVICE_ACCOUNT: ${{ vars.ML_PIPELINE_ACCOUNT }}
-      WANDB_SECRET: ${{ vars.ML_WANDB_SECRET }}
+      GOOGLE_CLOUD_PROJECT: surveyscout-ac215
+      GCS_BUCKET: surveyscout-ac215-training
+      PIPELINE_SERVICE_ACCOUNT: surveyscout-pipeline@surveyscout-ac215.iam.gserviceaccount.com
+      WANDB_SECRET: projects/surveyscout-ac215/secrets/wandb-api-key/versions/latest
+      WIF_PROVIDER: projects/699068972939/locations/global/workloadIdentityPools/github/providers/surveyscout-main
+      DEPLOY_ACCOUNT: surveyscout-github-ml@surveyscout-ac215.iam.gserviceaccount.com
       REGION: us-central1
     defaults:
       run:
@@ -84,8 +86,8 @@ jobs:
         id: auth
         uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: ${{ vars.ML_WIF_PROVIDER }}
-          service_account: ${{ vars.ML_DEPLOY_ACCOUNT }}
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_ACCOUNT }}
           token_format: access_token
       - uses: astral-sh/setup-uv@v7
         with:
