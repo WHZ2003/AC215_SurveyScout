@@ -1,14 +1,22 @@
 # ml-workflow
 
 Runs the training workflow of the card writer as one automated pipeline on **Vertex AI
-Pipelines**: data preprocessing, model training and evaluation, in order, with one command.
+Pipelines**: data preprocessing, model training, evaluation, a quality gate and deployment, in
+order, with one command. Since Milestone 5 the pipeline also starts by itself: GitHub Actions
+retrains when the training code changes on `main` or when new data reaches the bucket
+([Automated retraining](#automated-retraining)), and only a model that passes the gate replaces
+the one the card API serves ([Quality gate](#quality-gate)).
 
 ```mermaid
 flowchart LR
+    G{{GitHub Actions<br/>code change, new data,<br/>or by hand}} --> L
     L[label<br/>teacher writes the<br/>missing reference cards] --> B[build<br/>train / validation / test<br/>files, versioned]
     B --> T[tune<br/>supervised tuning job<br/>on Vertex AI, W&B run]
-    T --> E[evaluate<br/>heuristic vs base vs tuned<br/>on the test papers]
-    L & B & T & E <--> D[(gs://bucket/data<br/>mounted at /gcs/bucket/data)]
+    T --> E[evaluate<br/>heuristic, base, production<br/>and tuned on the test papers]
+    E --> V{validate<br/>quality gate}
+    V -- passes --> P[deploy<br/>card API on Cloud Run<br/>serves the new model]
+    V -- fails --> X[run fails;<br/>production unchanged]
+    L & B & T & E & V & P <--> D[(gs://bucket/data<br/>mounted at /gcs/bucket/data)]
 ```
 
 | Step | Course term | What runs | Reads | Writes |
@@ -16,7 +24,9 @@ flowchart LR
 | `label` | data preprocessing | `trainer.cli label` | the paper snapshot | `training/teacher/<teacher>/cards.jsonl` |
 | `build` | data preprocessing | `trainer.cli build` | papers and teacher cards | `training/<dataset>/{train,val,test}.jsonl`, manifest |
 | `tune` | model training | `trainer.cli tune` | the dataset | a Vertex AI tuning job, `jobs/<job>/job.json`, a W&B run |
-| `evaluate` | evaluation | `trainer.cli evaluate` | the test split, the tuned endpoint | `evaluation.json`, scores in the same W&B run |
+| `evaluate` | evaluation | `trainer.cli evaluate` | the test split, the tuned endpoint and the endpoint in production | `evaluation.json`, scores in the same W&B run |
+| `validate` | model validation | `trainer.cli validate` | `evaluation.json` | `validation.json`; exits with an error when a check fails |
+| `deploy` | deployment | `trainer.cli deploy` | `validation.json`, `job.json` | a new Cloud Run revision of the card API; `training/production.json` and its history |
 
 ## Design
 
@@ -36,6 +46,86 @@ flowchart LR
   run is its own W&B run.
 - **Two regions.** The pipeline runs in `us-central1`; Gemini models are called and tuned in the
   multi-region `us` (`GOOGLE_CLOUD_LOCATION`), where the current models are served.
+
+## Quality gate
+
+`validate` decides whether a tuned model may replace the one in production. Every number comes
+from `evaluate`, which scores all systems on the **same held-out test papers** (46 in the
+recorded dataset). The measures are defined in
+[`trainer/metrics.py`](../model-training/trainer/metrics.py); the thresholds are in
+[`trainer/release.py`](../model-training/trainer/release.py) (`Thresholds`).
+
+| Check | Metric | Threshold | Recorded model (adapter 8) | Why |
+|---|---|---|---|---|
+| answers are cards | `valid`: share of answers that parse as a complete five-field card | ≥ 0.98 | 1.00 | a broken answer is a missing card in the library |
+| agrees with the teacher | `rouge_l`: ROUGE-L F1 with the teacher's card, mean of the five fields | ≥ 0.60 | 0.640 | the purpose of distillation |
+| stays on the paper | `support`: share of the card's words found in the title or abstract | ≥ 0.85 | 0.874 | catches a model that drifts from the source |
+| invents no numbers | `invented`: numbers per card not in the title or abstract | ≤ 0.05 | 0.000 | an invented result in a card ends up in a review |
+| better than not tuning | `rouge_l` of the tuned model vs the base model | at most 0.02 lower | 0.640 vs 0.637 | otherwise the base model would do |
+| no regression | `rouge_l` of the tuned model vs the model in production | at most 0.01 lower | (first gated run) | a new model must not be worse than the current one |
+
+The absolute floors sit a little below the recorded run, so the usual run-to-run noise passes
+and a clearly worse model does not. The two relative checks compare like with like: the base
+model and the model in production answer the same test papers in the same `evaluate` step.
+When `production.json` does not exist yet, the production check is left out.
+
+A failed check makes `validate` exit with an error. The pipeline run then fails at that step and
+`deploy` never starts, so the card API keeps serving the model it had. The verdict, with every
+check, its value and its limit, is saved as `validation.json` next to the job.
+
+## Deployment
+
+`deploy` serves the validated model from the card API
+([card-service](../card-service/README.md), Cloud Run service `surveyscout-cards`):
+
+1. It refuses a job without a passed `validation.json` (a second lock behind the pipeline order),
+   and does nothing when the job is already in production.
+2. It changes only `CARD_MODEL` (the tuned endpoint) and `MODEL_VERSION` (the job name) through
+   the Cloud Run Admin API. The image, the account and the scaling stay as deployed; Cloud Run
+   starts a new revision and moves the traffic once it is ready.
+3. It calls `GET /health` and checks that the service answers with the new `MODEL_VERSION`.
+4. It writes `data/training/production.json` (job, endpoint, dataset, paper snapshot, scores,
+   revision) and appends the same record to `production-history.jsonl`. A rollback is
+   `trainer.cli deploy --dataset <d> --job <earlier job>`.
+
+The pipeline's service account needs two more roles for this step, once:
+
+```bash
+gcloud run services add-iam-policy-binding surveyscout-cards --region $REGION \
+  --member=serviceAccount:$SA --role=roles/run.developer
+gcloud iam service-accounts add-iam-policy-binding surveyscout-cards@$GOOGLE_CLOUD_PROJECT.iam.gserviceaccount.com \
+  --member=serviceAccount:$SA --role=roles/iam.serviceAccountUser
+```
+
+## Automated retraining
+
+[`.github/workflows/ml-workflow.yml`](../../.github/workflows/ml-workflow.yml) starts the
+pipeline without anyone at a keyboard. `workflow.cli decide` makes the decision
+([`workflow/trigger.py`](workflow/trigger.py)):
+
+| Event | Retrains when | Reason |
+|---|---|---|
+| push to `main` touching `src/model-training`, `src/ml-workflow` or the shared card schema | always | the code that builds, tunes or judges the model changed |
+| schedule, Mondays 07:00 UTC | the bucket's latest paper snapshot (`data/raw/arxiv/LATEST`) is not the one the model in production was trained on (`production.json`) | new data |
+| Run workflow (by hand) | always | an experiment or a rerun |
+
+The workflow first runs the model-training and ml-workflow suites; then, only if `decide` says
+yes, it builds the model-training image for this commit, pushes it to Artifact Registry and
+submits the pipeline with `--no-wait`. The run itself continues on Vertex AI (about 35 minutes);
+whether the new model was deployed is visible in the run's `validate` and `deploy` steps and in
+`production.json`.
+
+The job signs in with Workload Identity Federation, as the GKE deploy job of the CI workflow
+does: no key is stored in GitHub. It is skipped until these repository variables are set
+(Settings > Secrets and variables > Actions > Variables):
+
+| Variable | Value |
+|---|---|
+| `ML_WIF_PROVIDER` | the workload identity provider for this repository's `main` branch |
+| `ML_DEPLOY_ACCOUNT` | the account GitHub acts as: Artifact Registry Writer, Vertex AI User, Storage Object Viewer on the bucket, Service Account User on the pipeline's account |
+| `ML_PROJECT`, `ML_BUCKET` | the project and bucket of the training data |
+| `ML_PIPELINE_ACCOUNT` | `surveyscout-pipeline@<project>.iam.gserviceaccount.com` |
+| `ML_WANDB_SECRET` | the Secret Manager version of the W&B key (optional) |
 
 ## Credentials
 
@@ -166,9 +256,12 @@ stderr, and Vertex AI marks everything from stderr as an error. Read the message
 
 ## Tests
 
-The tests compile the real pipeline and check step ordering,
+The tests compile the real pipeline and check step ordering (deploy only after validate),
 disabled caching, environment settings and submission parameters. Submission uses a fake
-`PipelineJob`; no cloud job is launched. Run `uv run pytest` to run the checked-in suite.
+`PipelineJob`; no cloud job is launched. `test_trigger.py` checks every retraining decision
+(code change, new snapshot, same snapshot, no snapshot, by hand) against a fake bucket. The
+gate and the deploy step are tested in model-training (`tests/test_release.py`) with a fake
+Cloud Run Admin API. Run `uv run pytest` to run the checked-in suite.
 
 ## Limits and next steps
 
@@ -178,5 +271,14 @@ disabled caching, environment settings and submission parameters. Submission use
   bucket owned by Google, and the pipeline's service account got a 403 there. The step logs the
   error and goes on. The curves of the recorded run were added by running `tune` again from a
   laptop with the same settings, which re-attaches to the finished job and costs nothing.
-- A run is started by hand. A schedule, and a quality gate that only promotes a tuned model that
-  beats the current one on the test split, are planned with the deployment work.
+- The gate, the deploy step and the GitHub trigger are covered by tests with fakes, but have not
+  yet run end to end in the cloud: the recorded run above predates them. A full run costs about
+  1.65 USD, and the GitHub job waits for the one-time setup under
+  [Automated retraining](#automated-retraining).
+- The model in production before Milestone 5 was deployed by hand, so there is no
+  `production.json` yet. The first gated run therefore skips the production check; or record the
+  current model first with `trainer.cli validate` and `trainer.cli deploy` on the recorded job.
+- New data reaches the bucket by hand (`gcloud storage rsync` of a snapshot, step 2 above); the
+  weekly check then picks it up. Collecting papers on a schedule is not automated.
+- With 46 test papers a difference of 0.01 in `rouge_l` is within noise; the thresholds stop a
+  clearly worse model, not a marginally worse one.

@@ -1,0 +1,114 @@
+# ML workflow (MS5): retrain, validate and deploy the card writer without anyone at a keyboard.
+#
+#   push to main   the training code changed (model-training, ml-workflow, the shared card schema):
+#                  retrain, because the code may change the model
+#   schedule       every Monday: retrain only if the bucket holds a paper snapshot that the model
+#                  in production was not trained on (new data); otherwise nothing runs
+#   by hand        Actions > ML workflow > Run workflow
+#
+# `test` runs the two suites first. `retrain` decides (workflow.cli decide), and only when it says
+# yes builds the model-training image and submits the Vertex AI pipeline: label, build, tune,
+# evaluate, validate, deploy. The validate step is the quality gate; a model that misses a
+# threshold fails the run there and never reaches the card API (src/ml-workflow/README.md).
+#
+# `retrain` signs in to Google Cloud with Workload Identity Federation (no key stored in GitHub)
+# and is skipped until the repository variables below are set; the one-time setup is in
+# src/ml-workflow/README.md under "Automated retraining".
+name: ML workflow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/model-training/**
+      - src/ml-workflow/**
+      - src/common/surveyscout_common/cards.py
+      - .github/workflows/ml-workflow.yml
+  schedule:
+    - cron: "0 7 * * 1"  # Mondays 07:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ml-workflow  # one retraining at a time; a tuning job is never cancelled half-way
+  cancel-in-progress: false
+
+env:
+  UV_LOCKED: "1"
+  FORCE_COLOR: "1"
+
+jobs:
+  test:
+    name: Tests (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        service: [model-training, ml-workflow]
+    defaults:
+      run:
+        working-directory: src/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+          cache-suffix: ${{ github.job }}-${{ matrix.service }}
+      - name: Run the suite with its coverage floor
+        run: uv run pytest -q -p no:cacheprovider
+
+  retrain:
+    name: Decide, then retrain on Vertex AI
+    needs: test
+    if: vars.ML_WIF_PROVIDER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write  # GitHub's OIDC token, exchanged by Workload Identity Federation
+    env:
+      GOOGLE_CLOUD_PROJECT: ${{ vars.ML_PROJECT }}
+      GCS_BUCKET: ${{ vars.ML_BUCKET }}
+      PIPELINE_SERVICE_ACCOUNT: ${{ vars.ML_PIPELINE_ACCOUNT }}
+      WANDB_SECRET: ${{ vars.ML_WANDB_SECRET }}
+      REGION: us-central1
+    defaults:
+      run:
+        working-directory: src/ml-workflow
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sign in to Google Cloud without a stored key
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.ML_WIF_PROVIDER }}
+          service_account: ${{ vars.ML_DEPLOY_ACCOUNT }}
+          token_format: access_token
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+          cache-suffix: ${{ github.job }}
+      - name: Decide whether to retrain (new code, new data or by hand)
+        id: decide
+        run: uv run python -m workflow.cli decide --event "$GITHUB_EVENT_NAME"
+      - name: Build the model-training image the steps run
+        if: steps.decide.outputs.run == 'true'
+        working-directory: .
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          TRAINER_IMAGE="$REGION-docker.pkg.dev/$GOOGLE_CLOUD_PROJECT/surveyscout/model-training:${GITHUB_SHA::12}"
+          echo "$ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://$REGION-docker.pkg.dev"
+          docker build -f src/model-training/Dockerfile -t "$TRAINER_IMAGE" src
+          docker push "$TRAINER_IMAGE"
+          echo "TRAINER_IMAGE=$TRAINER_IMAGE" >> "$GITHUB_ENV"
+      - name: Submit the pipeline (label, build, tune, evaluate, validate, deploy)
+        if: steps.decide.outputs.run == 'true'
+        run: |
+          uv run python -m workflow.cli run --no-wait
+          echo "Submitted with image \`$TRAINER_IMAGE\`; follow it in Vertex AI > Pipelines" \
+            >> "$GITHUB_STEP_SUMMARY"

@@ -1,4 +1,5 @@
-"""The training workflow as a Vertex AI pipeline: label -> build -> tune -> evaluate.
+"""The training workflow as a Vertex AI pipeline:
+label -> build -> tune -> evaluate -> validate -> deploy.
 
 Each step is a container component that runs one command of the model-training image
 (`python -m trainer.cli <command>`), so the pipeline runs exactly the code that runs by hand.
@@ -6,6 +7,9 @@ Each step is a container component that runs one command of the model-training i
 The steps share data through the bucket. Vertex AI mounts Cloud Storage in every step at
 /gcs/<bucket>, so DATA_DIR=/gcs/<bucket>/data is the same versioned data folder as ./data on a
 laptop, and each step finds the output of the step before it through its LATEST pointer.
+
+`validate` is the quality gate: it exits with an error when the tuned model misses a threshold,
+so the run fails there and `deploy` never starts. Only a model that passed reaches the card API.
 """
 
 from collections.abc import Callable
@@ -29,6 +33,8 @@ class Settings:
     wandb_project: str = "surveyscout"
     wandb_entity: str = ""
     wandb_secret: str = ""  # Secret Manager version with the W&B API key; empty: no tracking
+    card_service: str = "surveyscout-cards"  # the Cloud Run service that deploy points at the model
+    card_region: str = "us-central1"
 
     def environment(self) -> dict[str, str]:
         """The environment variables every step gets; the key itself is never one of them."""
@@ -39,6 +45,8 @@ class Settings:
             "GCS_BUCKET": self.bucket,
             "WANDB_PROJECT": self.wandb_project,
             "WANDB_DIR": SCRATCH,
+            "CARD_SERVICE": self.card_service,
+            "CARD_SERVICE_REGION": self.card_region,
         }
         if self.wandb_entity:
             variables["WANDB_ENTITY"] = self.wandb_entity
@@ -78,17 +86,28 @@ def build_pipeline(settings: Settings) -> Callable:
 
     @dsl.container_component
     def evaluate() -> dsl.ContainerSpec:
-        """Score the heuristic, the base model and the tuned model on the test papers."""
+        """Score the heuristic, the base, the production and the tuned model on the test papers."""
         return dsl.ContainerSpec(image=settings.image, command=COMMAND, args=["evaluate"])
+
+    @dsl.container_component
+    def validate() -> dsl.ContainerSpec:
+        """The quality gate: fail the run unless the tuned model meets every threshold."""
+        return dsl.ContainerSpec(image=settings.image, command=COMMAND, args=["validate"])
+
+    @dsl.container_component
+    def deploy() -> dsl.ContainerSpec:
+        """Point the card API at the validated model and record it as the model in production."""
+        return dsl.ContainerSpec(image=settings.image, command=COMMAND, args=["deploy"])
 
     @dsl.pipeline(
         name=PIPELINE_NAME,
-        description="Distil SurveyScout's paper-card writer: label, build, tune, evaluate",
+        description="Distil SurveyScout's paper-card writer: label, build, tune, evaluate, "
+        "validate, deploy",
     )
     def card_tuning(
         epochs: int = 3, adapter_size: int = 4, learning_rate_multiplier: float = 1.0
     ) -> None:
-        """The four steps in order; each starts when the one before it has succeeded."""
+        """The six steps in order; each starts when the one before it has succeeded."""
         steps = [
             label(),
             build(),
@@ -98,6 +117,8 @@ def build_pipeline(settings: Settings) -> Callable:
                 learning_rate_multiplier=learning_rate_multiplier,
             ),
             evaluate(),
+            validate(),
+            deploy(),
         ]
         for position, step in enumerate(steps):
             # A step reads and writes the shared data folder, so a cached result would be wrong

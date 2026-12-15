@@ -206,6 +206,13 @@ or a third-party website: the system test's papers come from a snapshot in the r
 A failing job fails the run. The coverage of each service is in the run's summary page, and the
 reports are under its artifacts.
 
+A second workflow, [ml-workflow.yml](.github/workflows/ml-workflow.yml), retrains the card writer
+on Vertex AI when its training code changes on `main`, when a new paper snapshot reaches the
+bucket (checked every Monday), or by hand. The pipeline evaluates the new model against the base
+model and the model in production on the same test papers, and a quality gate with documented
+thresholds decides whether it replaces the model the card API serves
+([ML workflow: quality gate, deployment and triggers](src/ml-workflow/README.md#quality-gate)).
+
 ## Milestone 3: changes since Milestone 2
 
 | Area | What is new | Where it is |

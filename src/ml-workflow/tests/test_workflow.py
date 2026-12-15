@@ -16,14 +16,21 @@ def test_compiled_pipeline_orders_uncached_steps(tmp_path):
     assert cli.main([*FLAGS, "compile", "--output", str(output)]) == 0
     pipeline = yaml.safe_load(output.read_text())
     tasks = pipeline["root"]["dag"]["tasks"]
-    assert list(tasks) == ["build", "evaluate", "label", "tune"]
+    assert sorted(tasks) == ["build", "deploy", "evaluate", "label", "tune", "validate"]
     assert tasks["build"]["dependentTasks"] == ["label"]
     assert tasks["tune"]["dependentTasks"] == ["build"]
     assert tasks["evaluate"]["dependentTasks"] == ["tune"]
+    assert tasks["validate"]["dependentTasks"] == ["evaluate"]
+    assert tasks["deploy"]["dependentTasks"] == ["validate"]  # only after the quality gate
+    executors = pipeline["deploymentSpec"]["executors"]
+    commands = {name: spec["container"]["args"][0] for name, spec in executors.items()}
+    assert commands["exec-deploy"] == "deploy" and commands["exec-validate"] == "validate"
     assert all(not t.get("cachingOptions", {}).get("enableCache", False) for t in tasks.values())
     env = Settings("img", "project", "bucket").environment()
     assert env["DATA_DIR"] == "/gcs/bucket/data"
     assert env["WANDB_MODE"] == "disabled"
+    assert env["CARD_SERVICE"] == "surveyscout-cards"
+    assert env["CARD_SERVICE_REGION"] == "us-central1"
     env = Settings(
         "img", "project", "bucket", wandb_entity="team", wandb_secret="secret"
     ).environment()

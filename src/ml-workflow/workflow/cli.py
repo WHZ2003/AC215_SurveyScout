@@ -2,6 +2,7 @@
 
     compile    write the pipeline definition to a YAML file (offline, nothing is submitted)
     run        compile, submit the pipeline to Vertex AI Pipelines and wait for it
+    decide     whether a GitHub Actions event should retrain (new code, new data, by hand)
 
 Every option has an environment variable:
 
@@ -13,6 +14,8 @@ Every option has an environment variable:
     GOOGLE_CLOUD_LOCATION       where Gemini models are called and tuned    us
     WANDB_SECRET                Secret Manager version with the W&B key     (empty: no tracking)
     WANDB_PROJECT, WANDB_ENTITY where the runs are logged                   surveyscout, default
+    CARD_SERVICE                the Cloud Run service of the card API       surveyscout-cards
+    CARD_SERVICE_REGION         its region                                  us-central1
 
 No key is passed here: the steps run as the service account, and the W&B key stays in Secret
 Manager, where only that account can read it.
@@ -27,6 +30,7 @@ from pathlib import Path
 
 from kfp import compiler
 
+from workflow import trigger
 from workflow.pipeline import PIPELINE_NAME, Settings, build_pipeline
 
 log = logging.getLogger("workflow")
@@ -51,6 +55,8 @@ def _settings(args: argparse.Namespace) -> Settings:
         wandb_project=args.wandb_project,
         wandb_entity=args.wandb_entity,
         wandb_secret=args.wandb_secret,
+        card_service=args.card_service,
+        card_region=args.card_region,
     )
 
 
@@ -91,6 +97,22 @@ def run_pipeline(args: argparse.Namespace, job_class: type | None = None) -> obj
     return job
 
 
+def run_decide(args: argparse.Namespace, read: object = None) -> trigger.Decision:
+    """Decide whether to retrain; GitHub Actions reads `run=true|false` from GITHUB_OUTPUT."""
+    if read is None and args.event == "schedule":
+        _require(args, "project", "bucket")
+        read = trigger.bucket_reader(args.bucket, args.project)
+    decision = trigger.decide(args.event, read or (lambda path: None))  # type: ignore[arg-type]
+    log.info("Retrain: %s (%s)", "yes" if decision.run else "no", decision.reason)
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a") as handle:
+            handle.write(f"run={str(decision.run).lower()}\n")
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a") as handle:
+            handle.write(f"### Retrain: {'yes' if decision.run else 'no'}\n{decision.reason}\n")
+    return decision
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Define the commands and their options."""
     env = os.environ.get
@@ -104,6 +126,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--wandb-secret", default=env("WANDB_SECRET", ""))
     parser.add_argument("--wandb-project", default=env("WANDB_PROJECT", "surveyscout"))
     parser.add_argument("--wandb-entity", default=env("WANDB_ENTITY", ""))
+    parser.add_argument("--card-service", default=env("CARD_SERVICE", "surveyscout-cards"))
+    parser.add_argument("--card-region", default=env("CARD_SERVICE_REGION", "us-central1"))
     commands = parser.add_subparsers(dest="command")
 
     compile_ = commands.add_parser("compile", help="write the pipeline definition")
@@ -114,6 +138,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--adapter-size", type=int, default=4, choices=[1, 2, 4, 8, 16])
     run.add_argument("--learning-rate-multiplier", type=float, default=1.0)
     run.add_argument("--no-wait", action="store_true", help="return once the run is submitted")
+
+    decide = commands.add_parser("decide", help="whether an event should retrain")
+    decide.add_argument("--event", default=env("GITHUB_EVENT_NAME", "workflow_dispatch"),
+                        help="push, schedule or workflow_dispatch")  # fmt: skip
 
     commands.add_parser("help", help="show this help")
     return parser
@@ -126,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser = build_parser()
     args = parser.parse_args(argv)
-    handlers = {"compile": run_compile, "run": run_pipeline}
+    handlers = {"compile": run_compile, "run": run_pipeline, "decide": run_decide}
     if args.command not in handlers:
         parser.print_help()
         return 0
