@@ -1,11 +1,14 @@
 """Command line of model training. Run `python -m trainer.cli help` for the commands.
 
-The four steps, in order:
+The six steps, in order:
 
     label      a large teacher model writes a reference card for every paper (cached)
     build      papers + teacher cards -> train.jsonl, val.jsonl and test.jsonl (offline)
     tune       upload the files, run a supervised tuning job on Vertex AI, track it in W&B
-    evaluate   compare the heuristic, the base model and the tuned model on the test split
+    evaluate   compare the heuristic, the base model, the model in production and the tuned
+               model on the test split
+    validate   the quality gate: the tuned model's scores against the thresholds (release.py)
+    deploy     point the card API on Cloud Run at a validated model and record it in production
 
 Every option has an environment variable:
 
@@ -17,6 +20,8 @@ Every option has an environment variable:
     BASE_MODEL              the model that is tuned                        gemini-3.5-flash-lite
     WANDB_PROJECT           Weights & Biases project                       surveyscout
     WANDB_ENTITY            Weights & Biases user or team                  (your default)
+    CARD_SERVICE            the Cloud Run service of the card API          surveyscout-cards
+    CARD_SERVICE_REGION     its region                                     us-central1
 
 Credentials are never passed here: Google uses Application Default Credentials and W&B uses
 `wandb login` or WANDB_API_KEY.
@@ -32,7 +37,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from surveyscout_common.manifest import Manifest, read_manifest, resolve_version, set_latest
-from trainer import dataset, metrics, tracking, tuning
+from trainer import dataset, metrics, release, tracking, tuning
 from trainer.models import GeminiCardModel, make_client, write_many
 
 log = logging.getLogger("trainer")
@@ -195,6 +200,11 @@ def run_evaluate(args: argparse.Namespace, client: object = None) -> dict:
     tuned = GeminiCardModel(record["endpoint"], client, STUDENT_THINKING)
     heuristic = dataset.read_library_cards(args.data_dir / "library" / "cards.jsonl")
     systems: dict[str, Callable] = {"base": base.write, "tuned": tuned.write}
+    production = release.read_production(args.data_dir / "training")
+    if production.get("endpoint") and production["endpoint"] != record["endpoint"]:
+        # The model in production answers the same test papers, so the gate compares like with like
+        systems[release.PRODUCTION] = GeminiCardModel(production["endpoint"], client,
+                                                      STUDENT_THINKING).write  # fmt: skip
     if all(paper.arxiv_id in heuristic for paper in test):
         systems = {"heuristic": lambda paper: heuristic[paper.arxiv_id]} | systems
 
@@ -212,6 +222,8 @@ def run_evaluate(args: argparse.Namespace, client: object = None) -> dict:
         log.info("%-9s %s", name, {key: round(value, 3) for key, value in row.items()})
 
     result = {"job": record["name"], "dataset": data.name, "papers": len(test), "scores": scores}
+    if release.PRODUCTION in systems:
+        result["production"] = production["job"]
     (folder / "evaluation.json").write_text(json.dumps(result, indent=2) + "\n")
     with (folder / "predictions.jsonl").open("w") as handle:
         for paper in test:
@@ -230,6 +242,27 @@ def run_evaluate(args: argparse.Namespace, client: object = None) -> dict:
     tracking.log_evaluation(run, scores, examples)
     run.finish()  # type: ignore[attr-defined]
     return result
+
+
+def run_validate(args: argparse.Namespace) -> dict:
+    """The quality gate; a model that fails it stops the pipeline before deploy."""
+    data = resolve_version(args.data_dir / "training", args.dataset)
+    verdict = release.validate(resolve_version(data / "jobs", args.job), release.Thresholds())
+    if not verdict["passed"]:
+        failed = ", ".join(c["name"] for c in verdict["checks"] if not c["passed"])
+        raise SystemExit(f"{verdict['job']} failed the quality gate ({failed}): not deployed")
+    log.info("%s passed the quality gate", verdict["job"])
+    return verdict
+
+
+def run_deploy(args: argparse.Namespace, service: release.CloudRunService | None = None) -> dict:
+    """Point the card API at a validated model and record it as the model in production."""
+    data = resolve_version(args.data_dir / "training", args.dataset)
+    if service is None:
+        _require(args, "project")
+        service = release.CloudRunService(args.project, args.card_region, args.card_service)
+    return release.deploy(args.data_dir / "training", resolve_version(data / "jobs", args.job),
+                          service)  # fmt: skip
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -270,6 +303,16 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--workers", type=int, default=8, help="parallel requests")
     evaluate.add_argument("--examples", type=int, default=10, help="example cards logged to W&B")
 
+    validate = commands.add_parser("validate", help="the quality gate of a tuned model")
+    validate.add_argument("--dataset", default="latest", help="training dataset version id")
+    validate.add_argument("--job", default="latest", help="tuning job name")
+
+    deploy = commands.add_parser("deploy", help="serve a validated model from the card API")
+    deploy.add_argument("--dataset", default="latest", help="training dataset version id")
+    deploy.add_argument("--job", default="latest", help="tuning job name")
+    deploy.add_argument("--card-service", default=env("CARD_SERVICE", "surveyscout-cards"))
+    deploy.add_argument("--card-region", default=env("CARD_SERVICE_REGION", "us-central1"))
+
     commands.add_parser("help", help="show this help")
     return parser
 
@@ -286,6 +329,8 @@ def main(argv: list[str] | None = None) -> int:
         "build": run_build,
         "tune": run_tune,
         "evaluate": run_evaluate,
+        "validate": run_validate,
+        "deploy": run_deploy,
     }
     if args.command not in handlers:
         parser.print_help()

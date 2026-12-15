@@ -204,6 +204,8 @@ uv run python -m trainer.cli label
 uv run python -m trainer.cli build
 uv run python -m trainer.cli tune
 uv run python -m trainer.cli evaluate
+uv run python -m trainer.cli validate   # the quality gate: exits with an error if a check fails
+uv run python -m trainer.cli deploy     # point the card API at the validated model (Cloud Run)
 ```
 
 Or in the dev image with the code mounted (the course's docker-shell pattern; it reads the
@@ -231,17 +233,26 @@ again, and other settings (`--epochs 5 --adapter-size 8`) make a new job and a n
 | `WANDB_PROJECT`, `WANDB_ENTITY` | where the run is logged | `surveyscout`, your default entity |
 | `WANDB_MODE` | `offline` records the run locally, `disabled` turns tracking off | online |
 | `WANDB_SECRET` | a Secret Manager version holding the W&B key, read at start when no key is in the environment; used by the [pipeline](../ml-workflow/README.md), whose steps have no `wandb login` | empty |
+| `CARD_SERVICE`, `CARD_SERVICE_REGION` | the Cloud Run service `deploy` changes | `surveyscout-cards`, `us-central1` |
 
 No key is passed on the command line or stored in the repository.
 
-The four commands also run in order as one Vertex AI pipeline: see
-[ml-workflow](../ml-workflow/README.md).
+The six commands also run in order as one Vertex AI pipeline. The thresholds of `validate`, what
+`deploy` changes, and the triggers that start the pipeline from GitHub Actions are in
+[ml-workflow](../ml-workflow/README.md#quality-gate).
+
+`evaluate` also scores the model in production (`training/production.json`, written by `deploy`)
+on the same test papers when there is one, so the gate can compare the new model with it.
 
 ## Tests
 
 The suite holds offline regression tests for reproducible dataset splits,
 model calls and token accounting, tuning job recovery, failure handling and evaluation.
 Cloud clients and tracking runs are mocked; no test needs credentials or a cloud project.
+`tests/test_release.py` covers the quality gate (each threshold, the base and production
+comparisons) and the deploy step against a fake Cloud Run Admin API: a model without a passed
+verdict is refused, only the two model settings change, and a failed rollout or a wrong
+`/health` answer is not recorded as production.
 Run `uv run pytest`, or use the `dev` image. The configured coverage floor remains 85%.
 
 ## Limits
